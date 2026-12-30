@@ -10,11 +10,11 @@ const RIGHT_TO_LEFT = new Set(['he', 'iw', 'ar', 'fa', 'ur', 'yi', 'ps', 'sd', '
 export const short = (language) => String(language ?? '').toLowerCase().split(/[-_]/)[0];
 export const languages = () => readdirSync(FOLDER).filter((f) => /^[a-z]{2,3}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort();
 
-/** The words of a language. One that is not there gets the English words, and keeps its own direction. */
-export function wordsOf(language) {
-  const code = short(language), own = /^[a-z]{2,3}$/.test(code) && existsSync(path.join(FOLDER, `${code}.json`));
+/** The words of a language, of this skill or out of the folder of another one. One that is not there gets the English words, and keeps its own direction. */
+export function wordsOf(language, folder = FOLDER) {
+  const code = short(language), own = /^[a-z]{2,3}$/.test(code) && existsSync(path.join(folder, `${code}.json`));
   const spoken = own ? code : 'en';
-  const all = readJson(path.join(FOLDER, `${spoken}.json`));
+  const all = readJson(path.join(folder, `${spoken}.json`));
   const get = (key) => key.split('.').reduce((at, step) => at?.[step], all);
   /** A sentence by its key. `{name}` is filled from `values`; with `n`, one is said as one. */
   const say = (key, values = {}) => {

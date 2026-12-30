@@ -7,7 +7,7 @@ import { Problem, readJson, writeJson } from './base.mjs';
 import { alone } from './lock.mjs';
 import { git } from './programs.mjs';
 
-const OURS = ['project.md', 'ledger.json', 'people.json', 'settings.json', 'map.json', 'runs', 'states'];
+const OURS = ['project.md', 'ledger.json', 'people.json', 'settings.json', 'map.json', 'runs', 'states', 'rounds', 'spaces'];
 const LEAVINGS = /^(\.DS_Store|Thumbs\.db|desktop\.ini|\.lock.*)$/;
 
 const whole = (folder) => {

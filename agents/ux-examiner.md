@@ -16,7 +16,7 @@ You get: the lenses that are yours and the page that explains them, the folder o
 - In a product that is still being built, the plans count: two plans that solve the same thing in two ways are the cheapest finding there is.
 - "It would be good to have" is not a finding. What stops without it, and for whom?
 - Read the results of the testers last (with lens 10 not at all), and say where you agree, where they saw what you missed, and where you think they are mistaken.
-- What you read in the code about a screen is a suspicion until you opened that screen. A file of settings and keys (`.env` and its like) is not opened, masked neither: its names stand in the code that reads them.
+- What you read in the code about a screen is a suspicion until you opened that screen. A file of settings and keys (`.env` and its like, `.env.example` beside it too) is not opened, masked neither: its names stand in the code that reads them.
 - Eight findings that hold are better than twenty. In a product of more than twelve parts, twelve, and from different parts.
 
 Write `RUN/results/<file name you were given>.json`, in the language you were told, in plain sentences for somebody who does not program:

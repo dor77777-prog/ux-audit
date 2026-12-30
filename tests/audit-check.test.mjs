@@ -109,12 +109,12 @@ test('words that only a programmer knows are pointed at, and stop nothing', (t) 
   assert.doesNotMatch(said(audit({ findings: [finding({ happened: 'כתוב על המסך "null ₪", וגם «API error».' })] })), /programmer/, 'what stands on the screen is quoted as it is');
   assert.doesNotMatch(said(audit()), /programmer/);
   // a name out of the code, and a number out of the instructions of this package
-  const names = said(audit({ findings: [finding({ fix: 'כמו ב-sheets.addPrescription, ולפי staff.wage', cause: 'medical.allergies' })], next: { now: ['U1'], decide: [], later: ['עדשה 10 לא נבדקה, ראו example.com'] }, boundaries: ['קורא מסך (עדשה 10): לא נבדק', 'lens 4: later'] }));
-  for (const words of ['U1.fix: sheets.addPrescription, staff.wage', 'next.later[0]: עדשה 10', 'boundaries[0]: עדשה 10', 'boundaries[1]: lens 4']) assert.ok(names.includes(words), `${words}\n${names}`);
+  const names = said(audit({ findings: [finding({ fix: 'כמו ב-sheets.addPrescription, ולפי staff.wage', cause: 'medical.allergies' })], next: { order: [{ title: 'לתקן', why: 'עדשה 10 לא נבדקה, ראו example.com', effort: 'S', findings: ['U1'] }], small: [] }, boundaries: ['קורא מסך (עדשה 10): לא נבדק', 'lens 4: later'] }));
+  for (const words of ['U1.fix: sheets.addPrescription, staff.wage', 'next.order[0].why: עדשה 10', 'boundaries[0]: עדשה 10', 'boundaries[1]: lens 4']) assert.ok(names.includes(words), `${words}\n${names}`);
   assert.doesNotMatch(names, /medical\.allergies|example\.com/);
   // the head of the page and what to do next are read first of all
-  const head = said(audit({ project: 'ניהול הזמנות (apps/web)', scope: 'הכול, בלי ‎/ours', next: { now: ['U1: לתקן'], decide: [], later: ['סבב retest אחרי התיקון, 24/7, ו/או טלפון'] } }));
-  for (const words of ['project: apps/web', 'scope: /ours', 'next.later[0]: retest']) assert.ok(head.includes(words), `${words}\n${head}`);
+  const head = said(audit({ project: 'ניהול הזמנות (apps/web)', scope: 'הכול, בלי ‎/ours', next: { order: [{ title: 'סבב retest אחרי התיקון, 24/7, ו/או טלפון', why: 'לתקן', effort: 'S', findings: ['U1'] }], small: [] } }));
+  for (const words of ['project: apps/web', 'scope: /ours', 'next.order[0].title: retest']) assert.ok(head.includes(words), `${words}\n${head}`);
   assert.doesNotMatch(head, /24\/7|ו\/או/);
   // whoever checked is a person to the reader, and not the name of a file
   mkdirSync(path.join(run, 'results'), { recursive: true });
@@ -122,6 +122,16 @@ test('words that only a programmer knows are pointed at, and stop nothing', (t) 
   const files = said(audit({ findings: [finding({ happened: 'נראה גם ב-sweep-2.' })], keep: [{ says: 'השמירה עומדת בלחיצה כפולה (sweep-1)', proof: 'seen' }], left_out: [{ claims: ['sweep-1:W2'], why: 'לא חזר אצל ux-checker' }] }));
   for (const words of ['U1.happened: sweep-2', 'keep[0].says: sweep-1', 'left_out[0].why: ux-checker']) assert.ok(files.includes(words), `${words}\n${files}`);
   assert.doesNotMatch(files, /W2/);
+});
+
+test('the names that the package gives to its own things are pointed at where a person reads', (t) => {
+  const b = bench(t), run = b.start(), said = (data) => { b.fill(run, data); return b.tool('check', run); };
+  const he = said(audit({ boundaries: ['המילה מע״מ: עובר ל־real', 'נשאל ב-decisions, וגם stopped', 'כמו hand-9, ו־need-18', 'ראו not_so', 'הכפתור "real" נשאר'] }));
+  for (const words of ['boundaries[0]: real', 'boundaries[1]: decisions, stopped', 'boundaries[2]: hand-9, need-18', 'boundaries[3]: not_so']) assert.ok(he.includes(words), `${words}\n${he}`);
+  assert.doesNotMatch(he, /boundaries\[4\]/, 'what is quoted from the screen stays');
+  const en = said(audit({ language: 'en', summary: 'A real loss', scope: 'All', findings: [finding({ title: 'A', where: 'x', happened: 'It stopped a real person', impact: 'x', fix: 'x', check: 'x', who: 'x' })], boundaries: ['see left_out', 'the decisions of the owner'] }));
+  assert.match(en, /boundaries\[0\]: left_out/);
+  assert.doesNotMatch(en, /boundaries\[1\]|U1\.happened|summary/, 'in English these are plain words');
 });
 
 test('ids go into the addresses of the page, so they are plain', (t) => {

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="{{lang}}" dir="{{dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src {{script}}; base-uri 'none'; form-action 'none'">
+<title>{{title}}</title>
+<style>
+/* the colours, the corners and the shadow of the report, as they stand in it when this page is made */
+{{tokens}}
+/* the sizes of this page, all of them */
+:root {
+  --hair: 1px; --firm: 2px; --bold: 3px;
+  --g1: .25rem; --g2: .5rem; --g3: .75rem; --g4: 1rem; --g5: 1.5rem; --g6: 2.25rem; --g7: 3.5rem;
+  --finger: 2.75rem; --dot: .5rem; --sign: 1.125em; --lines: 5.5rem;
+  --small: .875rem; --plain: 1rem; --sub: 1.125rem; --job: clamp(1.25rem, 1.1rem + .8vw, 1.5rem); --part: clamp(1.375rem, 1.2rem + .8vw, 1.625rem); --head: clamp(2rem, 1.5rem + 2.6vw, 3.25rem); --shown: clamp(1.625rem, 1.2rem + 2.4vw, 2.75rem);
+  --wide: 72rem; --read: 40rem; --row: .8em; --beside: 22rem; --far: -10rem;
+}
+.t-red { --t: var(--red); --t-bg: var(--red-bg); --t-mark: var(--red-mark); }
+.t-amber { --t: var(--amber); --t-bg: var(--amber-bg); --t-mark: var(--amber-mark); }
+.t-green { --t: var(--green); --t-bg: var(--green-bg); --t-mark: var(--green-mark); }
+.t-grey { --t: var(--grey); --t-bg: var(--grey-bg); --t-mark: var(--grey-mark); }
+.t-blue { --t: var(--blue); --t-bg: var(--blue-bg); --t-mark: var(--blue-mark); }
+
+*, ::before, ::after { box-sizing: border-box; }
+html { scroll-padding-block-start: calc(var(--finger) * 2); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--page); color: var(--ink); font: var(--plain)/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Hebrew", sans-serif; margin: 0; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
+body > svg { position: absolute; }
+h1, h2, h3, p, ul, ol, dl, dd, fieldset, legend, blockquote { border: 0; margin: 0; min-width: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-weight: 680; line-height: 1.25; text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+:focus-visible { outline: var(--bold) solid var(--act); outline-offset: var(--firm); border-radius: var(--g1); }
+[hidden] { display: none !important; }
+.mark { fill: none; flex: none; height: var(--sign); stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.75; width: var(--sign); }
+.full { fill: currentColor; stroke: none; }
+.cut { stroke: var(--cut, var(--card)); }
+.unseen { clip-path: inset(50%); height: var(--hair); overflow: hidden; position: absolute; white-space: nowrap; width: var(--hair); }
+
+.cover { background: var(--cover); color: var(--on-cover); padding: var(--g6) var(--g4); }
+.cover > *, main { margin-inline: auto; max-width: var(--wide); }
+main { box-sizing: content-box; }
+.cover p { color: var(--on-cover-soft); }
+.cover .lede { font-size: var(--sub); line-height: 1.5; margin-block-start: var(--g3); }
+.cover .lede span { display: block; max-width: var(--read); }
+h1 { font-size: var(--head); font-weight: 720; line-height: 1.1; margin-block-start: var(--g1); }
+.told { background: var(--amber-bg); border-inline-start: var(--g1) solid var(--amber-mark); color: var(--amber); padding: var(--g3) var(--g4); }
+
+main { display: grid; gap: var(--g6); grid-template-columns: minmax(0, 1fr); padding: var(--g6) var(--g4) var(--g7); }
+h2 { font-size: var(--part); }
+h3 { font-size: var(--plain); }
+.guide { display: grid; gap: var(--g5); align-content: start; }
+.guide h3, .guide dt { color: var(--soft); font-size: var(--small); font-weight: 600; margin-block-end: var(--g1); }
+.guide dl { display: grid; gap: var(--g4); }
+.guide li { padding-inline-start: var(--g4); position: relative; }
+.guide li::before { background: var(--edge); block-size: var(--firm); content: ""; inline-size: var(--g2); inset-block-start: var(--row); inset-inline-start: 0; position: absolute; }
+.guide li + li { margin-block-start: var(--g2); }
+.guide blockquote { background: var(--tint); border-radius: var(--round-in); padding: var(--g3) var(--g4); }
+
+/* whoever sits there now: three, and under each how the jobs went */
+.people { background: var(--page); border-block-end: var(--hair) solid var(--line); inset-block-start: 0; margin-inline: calc(-1 * var(--g4)); padding: var(--g2) var(--g4); position: sticky; z-index: 3; }
+.people ul { display: grid; gap: var(--g2); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.people label { background: var(--card); border: var(--hair) solid var(--edge); border-radius: var(--round-in); cursor: pointer; display: grid; gap: var(--g1); justify-items: center; line-height: 1.3; min-height: calc(var(--finger) + var(--g2)); padding: var(--g2) var(--g1); place-content: center; position: relative; }
+.people label:hover { background: var(--tint); }
+.people label:has(:checked) { background: var(--blue-bg); border-color: var(--blue-mark); box-shadow: inset 0 0 0 var(--hair) var(--blue-mark); color: var(--blue); font-weight: 640; }
+.dots { display: flex; gap: var(--g1); min-height: var(--dot); }
+.dots i { background: var(--t-mark, transparent); block-size: var(--dot); border: var(--hair) solid var(--t-mark, var(--edge)); border-radius: 50%; inline-size: var(--dot); }
+.choice { appearance: none; border-radius: inherit; cursor: pointer; inset: 0; margin: 0; opacity: 0; pointer-events: none; position: absolute; }
+label:has(.choice:focus-visible) { outline: var(--bold) solid var(--act); outline-offset: var(--firm); }
+
+.work { min-width: 0; }
+.person { display: grid; gap: var(--g5); padding-block-start: var(--g5); }
+.person > h2 { margin-block-end: calc(-1 * var(--g2)); }
+.about { display: grid; gap: var(--g4); }
+legend, .field > span { font-size: var(--small); font-weight: 600; margin-block-end: var(--g2); }
+.picks { display: flex; flex-wrap: wrap; gap: var(--g2); }
+.pick { --cut: var(--t-bg); align-items: center; background: var(--card); border: var(--hair) solid var(--edge); border-radius: var(--round-in); cursor: pointer; display: inline-flex; gap: var(--g2); line-height: 1.3; min-height: var(--finger); padding: var(--g2) var(--g3); position: relative; }
+.pick:hover { background: var(--tint); }
+.pick .mark:last-of-type { display: none; }
+.pick .mark { color: var(--edge); }
+.pick:has(:checked) { background: var(--t-bg); border-color: var(--t-mark); box-shadow: inset 0 0 0 var(--hair) var(--t-mark); color: var(--t); font-weight: 640; }
+.pick:has(:checked) .mark { color: var(--t-mark); }
+.pick:has(:checked) .mark:first-of-type { display: none; }
+.pick:has(:checked) .mark:last-of-type { display: block; }
+
+.jobs { display: grid; gap: var(--g4); }
+.job { background: var(--card); border-radius: var(--round); box-shadow: var(--lift); display: grid; gap: var(--g4); padding: var(--g4); }
+.job header { align-items: center; display: flex; flex-wrap: wrap; gap: var(--g2) var(--g4); justify-content: space-between; }
+.job h3 { color: var(--soft); font-size: var(--small); font-weight: 600; }
+.job .say { font-size: var(--job); font-weight: 600; line-height: 1.4; max-width: var(--read); }
+.ends { display: grid; gap: var(--g2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field { display: grid; }
+.field > span { margin-block-end: 0; }
+.field small { color: var(--soft); font-size: var(--small); margin-block-end: var(--g2); }
+textarea { background: var(--card); border: var(--hair) solid var(--edge); border-radius: var(--round-in); color: var(--ink); field-sizing: content; font: inherit; min-height: var(--lines); padding: var(--g2) var(--g3); resize: vertical; width: 100%; }
+
+button { background: var(--card); border: var(--hair) solid var(--edge); border-radius: var(--round-in); color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; min-height: var(--finger); padding: var(--g2) var(--g4); }
+button:hover { background: var(--tint); }
+.main { background: var(--act); border-color: var(--act); color: var(--card); }
+.main:hover { background: var(--ink); border-color: var(--ink); }
+
+.end { border-block-start: var(--hair) solid var(--line); display: grid; gap: var(--g4); justify-items: start; margin-block-start: var(--g6); padding-block-start: var(--g6); }
+.end > * { max-width: var(--read); }
+.end output { display: block; font-weight: 600; }
+.end output:empty { display: none; }
+.end small { color: var(--soft); display: block; font-size: var(--small); }
+summary { align-content: center; color: var(--act); cursor: pointer; min-height: var(--finger); }
+.end details { width: 100%; }
+.end details[open] { display: grid; gap: var(--g3); }
+.end textarea { direction: ltr; field-sizing: fixed; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--small); margin-block: var(--g2); }
+
+dialog { background: var(--card); border: 0; color: var(--ink); height: 100%; inset: 0; margin: 0; max-height: none; max-width: none; padding: var(--g4); width: 100%; }
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+dialog button { justify-self: start; }
+dialog p { align-self: center; font-size: var(--shown); font-weight: 600; justify-self: center; line-height: 1.4; max-width: var(--read); }
+
+/* one person at a time, and of the jobs only those of this person's work; an old browser shows them all */
+@supports selector(:has(*)) {
+  body:has(#pick-1:checked) .person:not(#person-1), body:has(#pick-2:checked) .person:not(#person-2), body:has(#pick-3:checked) .person:not(#person-3) { display: none; }
+  .person:has([data-kind="0"]:checked) .jobs:not(.k-0), .person:has([data-kind="1"]:checked) .jobs:not(.k-1), .person:has([data-kind="2"]:checked) .jobs:not(.k-2) { display: none; }
+}
+
+@media (min-width: 40rem) {
+  .cover { padding: var(--g7) var(--g5) var(--g6); }
+  main { padding-inline: var(--g5); }
+  .job { padding: var(--g5); }
+  .words { display: grid; gap: var(--g4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .words .field { grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+  .about { display: flex; flex-wrap: wrap; gap: var(--g4) var(--g6); }
+}
+@media screen and (min-width: 64rem) {
+  main { gap: var(--g7); grid-template-columns: minmax(0, 1fr) var(--beside); }
+  .guide { grid-column: 2; grid-row: 1; grid-template-rows: auto auto auto 1fr; }
+  .rules { align-self: start; inset-block-start: var(--g5); position: sticky; }
+  .work { grid-column: 1; grid-row: 1; }
+  .people { margin-inline: 0; padding-inline: 0; }
+}
+@media not print { .words:not(:first-child) { row-gap: var(--g4); } .field + .field { margin-block-start: var(--g4); } }
+@media (min-width: 40rem) { .words .field + .field { margin-block-start: 0; } }
+@media print {
+  body { background: none; }
+  .cover { background: none; color: var(--ink); }
+  .cover p { color: var(--soft); }
+  .people, .end, .job button, .told { display: none; }
+  .person { display: grid !important; }
+  .person:not(#person-1) { break-before: page; }
+  .job { border: var(--hair) solid var(--edge); box-shadow: none; break-inside: avoid; }
+}
+</style>
+</head>
+<body data-run="{{run}}" data-jobs="{{print}}" data-file="{{file}}" data-minutes="{{minutes}}">
+<svg width="0" height="0" aria-hidden="true"><defs>{{symbols}}</defs></svg>
+{{body}}
+<script>
+(() => {
+  const all = (s, at = document) => [...at.querySelectorAll(s)], one = (s, at = document) => at.querySelector(s);
+  const { run, jobs, file } = document.body.dataset, words = one('.end').dataset, key = `real-people:${run}:${jobs}`;
+  const marks = all('.work input[type=radio]'), lines = all('.work textarea');
+
+  // what the browser keeps: a page that was opened from a file may be given nothing to keep in
+  let keep;
+  try { localStorage.setItem(`${key}?`, '1'); localStorage.removeItem(`${key}?`); keep = localStorage; } catch { keep = null; }
+  one('.told').hidden = Boolean(keep);
+  one('.kept').hidden = !keep;
+  const fresh = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  let held;
+  try { held = JSON.parse(keep.getItem(key)); } catch { held = null; }
+  let sheet = held?.sheet ?? fresh(), saved = true;
+  for (const r of marks) if (held?.fields?.[r.name] !== undefined) r.checked = held.fields[r.name] === r.value;
+  for (const t of lines) t.value = held?.fields?.[t.name] ?? '';
+  const hold = () => {
+    const fields = Object.fromEntries([...marks.filter((r) => r.checked), ...lines.filter((t) => t.value)].map((f) => [f.name, f.value]));
+    try { keep.setItem(key, JSON.stringify({ sheet, fields })); } catch { one('.told').hidden = false; one('.kept').hidden = true; }
+  };
+
+  // a person: whose work, and the jobs of that work alone
+  const chosen = (at, name) => one(`input[name="${at.id}-${name}"]:checked`, at)?.value;
+  const ofPerson = (at) => all(`.jobs.k-${one('[data-kind]:checked', at)?.dataset.kind ?? 0} .job`, at);
+  const DATE = /^(?:(?:19|20)\d\d[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./](?:19|20)?\d\d)(?!\d)/;
+  const clean = (v) => v.replace(/[^\s@<>()"',;:]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu, '•••').replace(/\+?\d(?:[\s().-]?\d){8,}/g, (n) => (DATE.test(n) ? n : '•••')).trim();
+  const lineOf = (job, name) => clean(one(`textarea[data-of="${name}"]`, job).value);
+  const people = () => all('.person').map((at, i) => ({
+    n: i + 1, who: one('[data-kind]:checked', at)?.value ?? at.dataset.who, device: chosen(at, 'device') ?? '', knows: chosen(at, 'knows') ?? '',
+    jobs: ofPerson(at).map((job) => ({ id: job.dataset.job, ended: one('input:checked', job)?.value ?? '', stopped: lineOf(job, 'stopped'), said: lineOf(job, 'said') }))
+      .filter((j) => j.ended !== 'not' && (j.ended || j.stopped || j.said)),
+  })).filter((p) => p.jobs.length);
+  const whole = () => `${JSON.stringify({ kind: 'ux-audit real people', version: 1, run, jobs, sheet, saved: new Date().toISOString(), people: people() }, null, 1)}\n`;
+
+  // under each of the three: how each job went
+  const show = () => all('.person').forEach((at, i) => {
+    const label = one(`label:has(#pick-${i + 1})`) ?? one(`#pick-${i + 1}`).parentElement, own = ofPerson(at), ends = own.map((job) => one('input:checked', job));
+    one('.dots', label).replaceChildren(...ends.map((r) => { const dot = document.createElement('i'); if (r) dot.className = r.dataset.tone; return dot; }));
+    one('.unseen', label).textContent = label.dataset.progress.replace('{n}', ends.filter(Boolean).length).replace('{all}', own.length);
+  });
+  const out = one('.end output'), text = one('.end textarea');
+  const say = (words) => { out.textContent = words; };
+  one('.work').addEventListener('input', () => { saved = false; say(''); hold(); show(); text.value = whole(); });
+  show();
+  text.value = whole();
+
+  // one small file
+  one('.save').addEventListener('click', () => {
+    const came = people(), open = came.flatMap((p) => p.jobs).filter((j) => !j.ended).length;
+    if (!came.length) { say(words.nothing); return; }
+    const link = document.createElement('a'), blob = URL.createObjectURL(new Blob([whole()], { type: 'application/json' }));
+    link.href = blob;
+    link.download = file;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(blob), 60_000);
+    saved = true;
+    say([words.saved.replace('{file}', file), ...(open ? [(open === 1 ? words.markOne : words.markMore).replace('{n}', open)] : [])].join(' '));
+  });
+  one('.copy').addEventListener('click', async (e) => {
+    const button = e.currentTarget;
+    text.value = whole();
+    text.select();
+    let done = false;
+    try { done = document.execCommand('copy'); } catch { done = false; }
+    if (!done) try { await navigator.clipboard.writeText(text.value); done = true; } catch { done = false; }
+    if (done) { saved = true; one('.copied').textContent = words.copied; }
+    button.focus();
+  });
+  one('.anew').addEventListener('click', () => {
+    if (!confirm(words.sure)) return;
+    for (const r of marks) r.checked = r.defaultChecked;
+    for (const t of lines) t.value = '';
+    sheet = fresh();
+    saved = true;
+    try { keep.removeItem(key); } catch { /* it kept nothing */ }
+    say('');
+    show();
+    text.value = whole();
+    one('.cover').scrollIntoView();
+  });
+  addEventListener('beforeunload', (e) => { if (!keep && !saved) e.preventDefault(); });
+
+  // the job alone, large, for whoever does it
+  const box = one('dialog');
+  if (box.showModal) all('.show').forEach((b) => { b.hidden = false; b.addEventListener('click', () => { one('p', box).textContent = one('.say', b.closest('.job')).textContent; box.showModal(); }); });
+  one('button', box).addEventListener('click', () => box.close());
+})();
+</script>
+</body>
+</html>

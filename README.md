@@ -4,11 +4,13 @@
 
 You ask for a check. Claude works out what kind of project this is, starts it, makes a test user for every role, and plays them on the screen the way people are: a worker in a hurry, a buyer on a phone, a manager back from a holiday. Beside them one tester goes over every screen with the same list: sent empty, pressed twice, the connection falls, two people at once. **The jobs that matter most are given to a group:** three people who are not alike do the same thing, so that you see what stops everybody and what stops only whoever is new, in a hurry, or needs large letters. Each has a way of working, things they make sure of before they go on, and a small mistake of their own, as in life: a name misheard on the telephone, last year's price, two digits that changed places. The report says whether the screen noticed. When it is over each says how hard it was and whether they would use it again.
 
-You get a report: where they got stuck, what it costs you, the smallest change, a picture for every finding, conclusions, and proposals in order. It also says what nobody managed to get to, which places are dead (what works and no button leads to, and what looks as if it works and has nothing behind it), and up to five things worth trying with a real person.
+You get a report: where they got stuck, what it costs you, the smallest change, a picture of whatever a screen can show, conclusions, and what to do first, in order. It also says what nobody managed to get to, which places are dead (what works and no button leads to, and what looks as if it works and has nothing behind it), and up to five things worth trying with a real person.
+
+**Before the report reaches you, somebody who did not write it reads it,** sentence by sentence, against what the people really wrote down. What said more than was seen is mended, and what was forgotten on the way comes back in. The report says how many things did not fit, and what was done with them.
 
 **It never touches your code.** It ends with a report. Later you can send Claude to read it and propose the mends, and you decide.
 
-For systems with several roles (a clinic, a caterer, an office), online shops and Shopify, sites, phone apps, extensions and command lines. An address alone is enough, without the code: then it looks as a visitor and stops before paying and before sending.
+For systems with several roles (a clinic, a caterer, an office), online shops and Shopify, sites, phone apps, extensions and command lines. An address alone is enough, without the code.
 
 ## Install
 
@@ -31,7 +33,7 @@ Then open a new Claude Code session inside your project and write `/ux-audit doc
 
 | You write | What happens |
 | --- | --- |
-| `/ux-audit full` | Everything: all roles, a whole working day, and what passes between people |
+| `/ux-audit full` | Everything: all roles, the work of a day, a month and a year (simulated, nobody waits), and what passes between people |
 | `/ux-audit area orders` | One part, or one role, in depth |
 | `/ux-audit quick` | What changed since last time |
 | `/ux-audit retest` | What was mended: was it, and did something beside it break |
@@ -40,6 +42,27 @@ Then open a new Claude Code session inside your project and write `/ux-audit doc
 | `/ux-audit status` | What is still open |
 
 Your own words work too: "check the shop like a buyer who came from Instagram". With hundreds of skills installed Claude sees only their names, so begin with `/ux-audit` there: that always works.
+
+### Three more, for other moments
+
+- **A quick look:** `/ux-audit:quick-look`. A program, without a model, goes over every screen as every role, on a computer, a phone and an iPhone, and says what is broken: errors, links that lead nowhere, words that are cut, buttons that something covers, sums that do not add up, what one role can get that it should not. It tries every odd thing again twice before it tells it. A small product takes a few minutes and hardly any of your allowance. It presses nothing that saves, so it does not say whether the work can be done: for that there is the check with people.
+- **The guard:** `/ux-audit:guard`, before a change and after it. A program, without a model, walks again what the people of a check did, on a copy of your product, and says what broke, what is mended, and what a screen says differently. A button that is gone is told, and never passed over. For a system that is updated often there is also a short fixed round: a few steps that you decide on once, played after each update in a business for trying, also in the real system, with one line at the end that says passed or not. When the system is updated while it plays, it plays again on the new version and says so.
+- **Real people:** `/ux-audit:real-people`, after a check. It makes one page with a few jobs, for three people who do this work, a quarter of an hour each. What comes back from them is written beside the findings: what they met too, and what only they met. An extra, and never a condition.
+
+**`UX-AUDIT.md`, if you want one:** a page in your project that says how it is started for trying, who its people are, and what must never be touched. The check reads it first. It never writes it into your project by itself.
+
+## On the live system
+
+It can check what people already work with: a shop that sells, a system with customers. Nothing begins there before you answered one question. What is forbidden is more than an instruction: the testers' browser itself does not let it go out, and what it is not sure of it holds too.
+
+- **In a shop** it is a visitor: searches, compares, fills a basket and comes to the first page of the checkout. No order, no account, no mail and no phone.
+- **In a system that holds many businesses** (clinics, shops, studios) it opens one of its own: it signs up as a new customer does, brings in simulated staff, plays the whole work there from beginning to end, and closes it. No real business is entered. Messages go out to you alone, and only after your yes; what the system sends by itself when something is saved goes to phones and mails that are made up. A real charge is always held. One cannot sign up alone? It says what is missing, and it can be given a business that was prepared. At the end you can leave the business open instead, and after each update of the system the guard plays its short round inside it.
+- **In a system of one business** it asks you first: only look, or also make test records of its own. Each carries a mark in its name ("test 7"), each is written down as it is made, nobody else's record is touched, and all of them are removed at the end. It tries one first: what cannot be removed it does not make there, unless you said that it may stay.
+- **The password does not pass through it:** a window opens, and you sign in there yourself, as a test user.
+
+## On which models
+
+You choose: `/ux-audit full, the people on sonnet and the checkers on opus`, or in your own words. Four choices are ready: `strong` (the strong model for everybody who checks, which is how the quality was measured), `mixed` (people on several models, in one group too), `light` (cheaper), or one model for all. The choice is kept for the project, and the report says who ran on what. These are Claude's own models.
 
 ## When
 
@@ -55,7 +78,7 @@ Each project has a folder in `ux-audits` in your home folder, outside the code: 
 
 ## What it does not do
 
-It does not change code, pay, order, send, delete or release. On a real site it only looks. Nothing about your project goes to any service but Claude itself. Simulated people find much of what stops people, and are no replacement for a talk with a real customer; the report says what was not checked.
+It does not change code, pay, order, send, delete (but for the test records it made itself) or release. Nothing about your project goes to any service but Claude itself. Simulated people find much of what stops people, and are no replacement for a talk with a real customer; the report says what was not checked.
 
 ## For whoever changes the package
 

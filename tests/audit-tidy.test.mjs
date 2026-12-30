@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from '
 import path from 'node:path';
 import test from 'node:test';
 import { audit, bench } from './audit-bench.mjs';
+import { passwordOf } from '../skills/ux-audit/scripts/lib/person/passwords.mjs';
 
 /** A run with all that agents leave in it: pictures that no finding shows, a copy of the project, secrets, saved entries. */
 function used(b, run) {
@@ -13,6 +14,8 @@ function used(b, run) {
 test('after its report a run keeps what the report stands on, and lets go of everything else', (t) => {
   const b = bench(t), run = b.whole(audit());
   used(b, run);
+  passwordOf(run, 'owner');
+  assert.ok(existsSync(path.join(run, 'passwords.json')));
   const says = b.tool('tidy', run);
   assert.deepEqual(readdirSync(run).sort(), ['audit.json', 'cards', 'cast.json', 'plan.md', 'report.html', 'results', 'run.json', 'shots']);
   assert.deepEqual(readdirSync(path.join(run, 'shots')), ['S1-01.png']);

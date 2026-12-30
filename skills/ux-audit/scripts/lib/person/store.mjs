@@ -32,8 +32,8 @@ export const writeJson = (file, value) => writeWhole(file, `${JSON.stringify(val
 export const alive = (pid) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
 export const kill = (pid) => { try { if (pid) process.kill(pid, 'SIGKILL'); } catch { /* it is gone */ } };
 
-/** One at a time under a name. A lock whose holder died is taken over. */
-export async function withLock(name, work) {
+/** One at a time under a name. A lock whose holder died is taken over. `rest`: the time that is left, for a process that lives longer than one command. */
+export async function withLock(name, work, rest = left) {
   const locks = folder(home(), 'locks');
   const lock = join(locks, name);
   const mine = `${lock}.${process.pid}`;
@@ -49,10 +49,17 @@ export async function withLock(name, work) {
       try { renameSync(lock, `${mine}.dead`); rmSync(`${mine}.dead`, { recursive: true, force: true }); } catch { /* somebody else took it over */ }
       continue;
     }
-    if (left() <= 3000) { rmSync(mine, { recursive: true, force: true }); throw new Error('another command of this member is still working: try again'); }
+    if (rest() <= 3000) { rmSync(mine, { recursive: true, force: true }); throw new Error('another command of this member is still working: try again'); }
     await new Promise((r) => setTimeout(r, 50));
   }
-  try { return await work(); } finally { rmSync(lock, { recursive: true, force: true }); }
+  try { return await work(); } finally { letGo(lock, `${mine}.done`); }
+}
+
+/** Away in one step, and only then erased: an empty folder that still stands under the name would be taken by whoever waits, and be erased under their hands. */
+function letGo(lock, aside) {
+  let at = aside;
+  try { renameSync(lock, aside); } catch { at = lock; /* Windows, while somebody reads in it */ }
+  rmSync(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 });
 }
 
 /* Two checks may run on one computer at once, each with a `flow1-a` of its own: a member is a name in a run. */

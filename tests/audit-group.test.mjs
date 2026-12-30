@@ -90,3 +90,11 @@ test('a check without a group, or whose people were not dealt, says so among wha
   assert.match(page, /אפשר ליצור רק רשומה אחת/);
   assert.match(page, /נכתבו ביד/);
 });
+
+test('a group in which all were stuck, or nobody at all, sends the lead to the cards before the product', (t) => {
+  const three = (end, wrong) => Object.fromEntries(['A', 'B', 'C'].map((l) => [`results/P1-${l}.json`, { ...result(`P1-${l}`, end), jobs: [{ job: 'fix', end, moves: 12, wrong }] }]));
+  const said = (results) => { const { b, at } = run(t, whole(), results); return b.tool('group', at); };
+  assert.match(said(three('gaveup', 3)), /P1: all of them gave up\. The cards first: .*patience.*fault of the check/);
+  assert.match(said(three('done', 0)), /P1: all of them went through with no wrong turn\. The cards first: .*what to press.*fault of the check/);
+  for (const fine of [RESULTS, three('done', 1)]) assert.doesNotMatch(said(fine), /The cards first/);
+});

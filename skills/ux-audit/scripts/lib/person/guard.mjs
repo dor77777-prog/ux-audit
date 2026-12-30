@@ -57,8 +57,10 @@ export function decide(call, { runs = openRuns() } = {}) {
   if (call?.tool_name === 'Write') return within(input.file_path, runs, 'results', '.json') ? null : 'You may write only your result: <run>/results/<your id>.json.';
   if (call?.tool_name !== 'Bash' || typeof input.command !== 'string') return `Your only acts are ${SHAPE}, reading the pictures, and writing your result.`;
   if (input.run_in_background) return 'Run the command and wait for what it prints.';
-  const [program, script, command] = words(input.command) ?? [];
+  const [program, script, command, ...rest] = words(input.command) ?? [];
   if (program !== 'node' || !script || !real(script) || real(script) !== real(PERSON)) return `Run one command alone, as ${SHAPE}; no ; & | $ or redirection.`;
+  /* the password that was made up for a person of the check, and nothing out of the environment */
+  if (command === 'fill-secret' && rest.length === 3 && rest[1] === '--made' && !rest[0].startsWith('-')) return null;
   if (!TESTER.includes(command)) return `Your commands: ${TESTER.join(', ')}.`;
   return null;
 }

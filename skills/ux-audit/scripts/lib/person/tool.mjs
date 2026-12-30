@@ -70,13 +70,13 @@ function programIn(dir, depth) {
 }
 
 /** The newest Chromium that is already on the computer: the tool may ask for a build that was never downloaded, and nothing is downloaded here. */
-export function installedBrowser(env = process.env, platform = process.platform) {
+export function installedBrowser(env = process.env, platform = process.platform, window = false) {
   const cache = env.PLAYWRIGHT_BROWSERS_PATH
     || (platform === 'win32' ? join(env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'ms-playwright')
       : join(homedir(), platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright'));
   if (!existsSync(cache)) return null;
   const folders = readdirSync(cache);
-  for (const prefix of ['chromium_headless_shell', 'chromium']) {
+  for (const prefix of window ? ['chromium'] : ['chromium_headless_shell', 'chromium']) {
     const newest = folders.filter((f) => new RegExp(`^${prefix}-\\d+$`).test(f)).sort((a, b) => b.split('-').at(-1) - a.split('-').at(-1));
     for (const folder of newest) {
       const found = programIn(join(cache, folder), 1);
@@ -84,4 +84,10 @@ export function installedBrowser(env = process.env, platform = process.platform)
     }
   }
   return null;
+}
+
+/** With what a browser is opened. In a window that the person sees: a whole Chromium, or the Chrome of the computer when there is none. */
+export function browserFor({ window = false, env = process.env, platform = process.platform } = {}) {
+  const executablePath = installedBrowser(env, platform, window);
+  return { headless: !window, ...(executablePath ? { executablePath } : window ? { channel: 'chrome' } : {}) };
 }

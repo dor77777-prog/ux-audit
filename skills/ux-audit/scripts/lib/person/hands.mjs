@@ -1,14 +1,21 @@
 // The commands: a member comes in, acts, and is written down.
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyInWords, countSent, isHere, keepPace, paceOf, standing } from '../real.mjs';
+import { noteServed } from '../served.mjs';
 import { DEVICES, UsageError, allowed } from './args.mjs';
-import { act, inEveryDocument, markSecrets, readFocus, readWords, setup } from './page.mjs';
+import { atTheDoor, insideAct, inWords, keepState, toldInside } from './business.mjs';
+import { insideOf, notePressed, readHeads } from './inside.mjs';
+import { act, IN_REAL, inEveryDocument, lastLook, markSecrets, readFocus, readWords, setup } from './page.mjs';
+import { keep } from './keeper.mjs';
+import { passwordOf } from './passwords.mjs';
 import { decode, encode, row } from './png.mjs';
+import { frame, judge } from './real.mjs';
 import { alive, folder, home, isIn, keepRecord, kill, lastOf, leftBehind, lines, logFile, memberFile, members, peopleDir, placeOf, recordOf, seenFile, whose, withLock, writeJson } from './store.mjs';
-import { findTool, installedBrowser, left, MISSING, runTool } from './tool.mjs';
+import { browserFor, findTool, left, MISSING, runTool } from './tool.mjs';
 import { findWords } from './words.mjs';
 
 const DOOR = fileURLToPath(new URL('./door.mjs', import.meta.url));
@@ -45,12 +52,33 @@ const failure = (answer) => (answer.late ? 'the page did not answer in time (it 
   : /is not open/.test(answer.out) ? 'the browser of this member is gone: "close" and "open" again'
     : `the tool could not do this: ${(/Error: (.*)/.exec(answer.out)?.[1] ?? answer.out).replace(/https?:\/\/\S+/g, 'an address').slice(0, 160)}`);
 
+/** What may go out to each address now, with the records that this check made there and that are still there. */
+const placesOf = (run, origins, window, eyes) => standing(run, origins, { window, eyes });
+/** One pace for everybody of the check on a real place, and nobody goes on there after it said "too many". */
+async function inPace(run, places) {
+  const paces = Object.entries(places).filter(([, p]) => p.level !== 'trial').map(([origin]) => paceOf(run, origin));
+  const until = Math.max(0, ...paces.map((p) => p.until ?? 0));
+  if (until) refuse(`${SLOW}: go on after ${new Date(until).toTimeString().slice(0, 5)}`);
+  const wait = Math.max(0, ...paces.map((p) => p.wait));
+  if (wait) await new Promise((done) => { setTimeout(done, wait); });
+}
+const SLOW = 'the place asked to slow down, because of this check: it is no fault of the product, and nobody of the check goes on there now';
+const copyOf = (who) => { const copy = copyInWords(who.run, who.origins); return copy ? `. ${copy}` : ''; };
+const isReal = (places) => Object.values(places).some((p) => p.level !== 'trial');
+
 /** One act in the browser. Returns its result, or `{ dialog }` when a window of the system stands. */
-async function perform(who, asked, secret) {
-  const order = { ...asked, viewport: who.viewport };
+const perform = (who, asked, secret) => insideAct(who, placesOf(who.run, who.origins, who.window, who.eyes), (inside) => performed(who, { ...asked, ...inside }, secret));
+async function performed(who, asked, secret) {
+  const order = { ...asked, viewport: who.viewport, places: placesOf(who.run, who.origins, who.window, who.eyes) };
+  await inPace(who.run, order.places);
+  if ((who.open ?? []).some((at) => order.places[at].level !== 'trial')) refuse(`it was said only now that real people use this place, and ${who.member} came in before that: close ${who.member}, and open again${copyOf(who)}`);
   const answer = await inBrowser(who, `async page => (${act})(page, ${JSON.stringify(order)}, { readWords: ${readWords}, readFocus: ${readFocus}, markSecrets: ${markSecrets} })`);
   sweep(who);
-  try { if (!answer.failed) return JSON.parse(answer.out); } catch { /* said below */ }
+  let result = null;
+  try { if (!answer.failed) result = JSON.parse(answer.out); } catch { /* said below */ }
+  /* lines of the book that could not be written beside the door */
+  if (result && who.real && (result.made?.length || result.read?.length)) await keep(who, { rows: result.made, read: result.read });
+  if (result) return result;
   /* a window of the system that opens in the middle leaves the answer empty */
   const dialog = answer.late || /is not open/.test(answer.out) ? null : await dialogOf(who);
   sweep(who);
@@ -65,7 +93,7 @@ const doorLog = (who) => lines(join(home(), 'work', who.session, 'held.jsonl'));
 async function andBack(who, result) {
   if (!result.browserError || result.wentBack || who.offline || doorLog(who).length <= (who.heldRead ?? 0)) return result;
   const back = await perform(who, { kind: 'back' });
-  return back.dialog ? result : { ...back, wentBack: true, held: [...result.held, ...back.held], said: [...result.said, ...back.said], told: [...result.told, ...back.told] };
+  return back.dialog ? result : { ...back, wentBack: true, held: [...result.held, ...back.held], said: [...result.said, ...back.said], told: [...result.told, ...back.told], spaces: [...(result.spaces ?? []), ...(back.spaces ?? [])] };
 }
 
 /* Coming and going. */
@@ -81,11 +109,11 @@ async function shut(state) {
   if (state.session) try { rmSync(join(home(), 'work', state.session), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* it goes next time */ }
 }
 
-function startDoor(file, log, origins) {
+function startDoor(who) {
   return new Promise((done, failed) => {
-    const child = spawn(process.execPath, [DOOR, file, log, ...origins], { detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
+    const child = spawn(process.execPath, [DOOR, JSON.stringify(who)], { detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
     const late = setTimeout(() => { child.kill(); failed(new Error('the door of the browser did not open')); }, 8000);
-    child.once('message', (port) => { clearTimeout(late); child.unref(); done({ port, pid: child.pid }); });
+    child.once('message', ({ port, key }) => { clearTimeout(late); child.unref(); done({ port, key, pid: child.pid }); });
     child.once('error', failed);
   });
 }
@@ -103,6 +131,8 @@ async function open(o) {
   const from = process.cwd();
   const file = memberFile(o.member, run);
   const origins = [...new Set([o.address, ...o.also].map(originOf))];
+  const places = placesOf(run, origins, o.window), real = isReal(places), most = o.most ?? (real ? 2 : 4);
+  await inPace(run, places);
   if (o.files && !(existsSync(o.files) && statSync(o.files).isDirectory())) refuse(`--files: there is no folder ${o.files}`);
   if (o.state && !existsSync(o.state)) refuse(`--state: there is no file ${o.state}`);
   await withLock('places', async () => {
@@ -111,30 +141,30 @@ async function open(o) {
     if (inside.includes(o.member)) refuse(`${o.member} is in already: "close ${o.member}" first`);
     const before = members().find((m) => m.member === o.member && m.from === from);
     if (before) refuse(`a ${o.member} of another check from this folder is still in (${before.run}). If that check is over: close --run "${before.run}" ${o.member}`);
-    if (inside.length >= o.most) refuse(`${inside.length} are in (${inside.join(', ')}), and at most ${o.most} may be: "close" one first`);
+    if (inside.length >= most) refuse(`${inside.length} are in (${inside.join(', ')}), and at most ${most} may be${real ? ' in a place where real people work' : ''}: "close" one first`);
     writeJson(file, { member: o.member, run, from, opening: process.pid });
   });
   const session = `ux-${createHash('sha1').update(run + home()).digest('hex').slice(0, 8)}-${o.member}`;
-  const state = { member: o.member, run, from, session, opening: process.pid };
+  /* what this browser sees is of this browser: what an earlier one of the same person saw may be somebody else's by now */
+  const state = { member: o.member, run, from, session, origins, real, eyes: randomBytes(6).toString('hex'), open: origins.filter((at) => places[at].level === 'trial'), ...(o.window ? { window: true } : {}), opening: process.pid };
   try {
     folder(run, 'shots');
     folder(run, 'results');
     peopleDir(run, o.member);
     const work = workDir(session);
     const heldLog = join(work, 'held.jsonl');
-    const door = await startDoor(file, heldLog, origins);
+    const door = await startDoor({ file, log: heldLog, origins, run, member: o.member, eyes: state.eyes, window: !!o.window, open: state.open });
     state.doorPid = door.pid;
     writeJson(file, state);
     const device = DEVICES[o.device];
     const viewport = { width: Math.round((device.width * 100) / o.zoom), height: Math.round((device.height * 100) / o.zoom) };
     const scale = Math.min((device.scale * o.zoom) / 100, 1500 / Math.max(viewport.width, viewport.height));
-    const executablePath = installedBrowser();
     writeFileSync(join(work, 'config.json'), JSON.stringify({
       outputDir: 'out',
       browser: {
         browserName: 'chromium',
-        launchOptions: { headless: true, ...(executablePath ? { executablePath } : {}), proxy: { server: `http://127.0.0.1:${door.port}` }, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] },
-        contextOptions: { viewport, deviceScaleFactor: scale, hasTouch: device.touch, isMobile: device.touch, ignoreHTTPSErrors: true, colorScheme: o.dark ? 'dark' : 'light', ...(o.lang ? { locale: o.lang } : {}), ...(o.state ? { storageState: resolve(o.state) } : {}) }
+        launchOptions: { ...browserFor({ window: o.window }), proxy: { server: `http://127.0.0.1:${door.port}` }, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] },
+        contextOptions: { viewport, deviceScaleFactor: scale, hasTouch: device.touch, isMobile: device.touch, ignoreHTTPSErrors: !real, ...(real ? { serviceWorkers: 'block' } : {}), colorScheme: o.dark ? 'dark' : 'light', ...(o.lang ? { locale: o.lang } : {}), ...(o.state ? { storageState: resolve(o.state) } : {}) }
       }
     }), { mode: 0o600 });
     const opened = await runTool([`-s=${session}`, '--config=config.json', 'open', 'about:blank'], { cwd: work, timeout: Math.min(25000, left()) });
@@ -143,27 +173,34 @@ async function open(o) {
       throw new Error(/not installed|Executable doesn't exist/.test(opened.out) ? 'The browser is missing. Install it with: playwright-cli install-browser chromium'
         : `the browser did not open: ${(/Error: (.*)/.exec(opened.out)?.[1] ?? opened.out).slice(0, 300)}`);
     }
-    const ready = await inBrowser(state, `async page => { await (${setup})(page, ${JSON.stringify({ origins, script: String(inEveryDocument) })});
-      return await page.goto(${JSON.stringify(o.address)}, { timeout: 20000 }).then(() => true, (e) => e.message.split('\\n')[0]); }`);
+    const ready = await inBrowser(state, `async page => { await (${setup})(page, ${JSON.stringify({ origins, script: String(inEveryDocument), places: placesOf(run, origins, o.window, state.eyes), ...(real ? { book: `http://127.0.0.1:${door.port}${door.key}`, eyes: state.eyes, ...IN_REAL } : {}), ...atTheDoor(state, places, o.state) })}, { judge: ${judge}, frame: ${frame}, lastLook: ${lastLook}, insideOf: ${insideOf}, readHeads: ${readHeads}, notePressed: ${notePressed} });
+      return await page.goto(${JSON.stringify(o.address)}, { timeout: 20000 }).then(() => true, (e) => { const held = page.context().__ux.sent.findLast((s) => !s.go && s.kind !== 'counts'); return held ? 'it leads to ' + held.what + ', which may change something for real people, and that is held by this check' : e.message.split('\\n')[0]; }); }`);
     let went = null;
     try { went = JSON.parse(ready.out); } catch { /* a window of the system, or a failure */ }
     const dialog = went === null && !ready.late ? await dialogOf(state) : null;
     if (went === null && !dialog) went = failure(ready);
-    if (!dialog && went !== true) throw new Error(`the address did not open: ${went}`);
+    if (!dialog && went !== true) {
+      const to = doorLog(state).map((h) => new URL(h.url).origin).find((at) => !origins.includes(at));
+      throw new Error(to && /TUNNEL|ABORTED/.test(went) ? `the address leads to ${to}, which was not given. If that is the same product: --address ${to}` : `the address did not open: ${went}`);
+    }
     Object.assign(state, { opening: undefined, device: o.device, hands: o.hands ?? 'both', touch: device.touch, files: o.files ? resolve(o.files) : null, patience: { moves: o.moves, wrong: o.wrong }, viewport, scale, shot: null, heldRead: 0 });
     if (dialog) state.dialog = dialog;
     writeJson(file, state);
     writeJson(seenFile(o.member, run), { member: o.member, run, from, at: Date.now() });
     const record = recordOf(run, o.member);
     record.sessions.push({ at: new Date().toISOString(), device: o.device, hands: state.hands, zoom: o.zoom, lang: o.lang, dark: !!o.dark, address: o.address, origins, signedIn: !!o.state });
+    // which version is there, for whoever reads the run: a place that others may update while somebody works in it, and no copy on this computer
+    const noted = places[origins[0]].level !== 'trial' || !isHere(origins[0]) ? noteServed(run, origins[0]) : null;
     let first = dialog ? { dialog } : await perform(state, { kind: 'wait', seconds: 0 });
     if (first.dialog) state.dialog = first.dialog;
     const kept = first.dialog ? null : keepPicture(state, first);
     keepSaid(state, record, first, record.between, { at: new Date().toISOString(), act: 'open', after: kept });
     writeJson(file, state);
     keepRecord(run, o.member, record);
+    await noted;
+    if (state.expelled) { await shut(state); return record.between.at(-1).told ?? []; }
     sweep(state);
-    return [`${o.member} is in, on the ${o.device}`, kept ? `picture: ${kept}` : pageLine(state)];
+    return [`${o.member} is in, on the ${o.device}`, ...(o.window ? ['the window is open on the screen: the person comes in there by themselves, and you type nothing. When they say that they are in: state, and close'] : []), ...(real ? [`a real place: ${origins.filter((at) => places[at].level !== 'trial').map((at) => `${at} (${places[at].level === 'space' ? inWords(places[at].space) : places[at].level === 'own' ? `looking, and records of this check with "${places[at].mark}" in them` : 'looking only'})`).join(', ')}. ${origins.some((at) => places[at].level === 'space') ? 'What really pays, what is of another business and what is of the whole system is held.' : 'What pays, sends, erases or would be saved there is held.'} Is it a place for trying? audit.mjs place`] : []), ...[copyInWords(run, origins)].filter(Boolean), ...toldInside(first), kept ? `picture: ${kept}` : pageLine(state)];
   } catch (error) {
     await shut(state);
     throw error;
@@ -184,6 +221,37 @@ function keepPicture(who, result) {
   }
 }
 
+/* what a person is told of something that did not go out */
+const HELD = {
+  write: 'have been saved in the product', unread: 'have gone to the product, and the check cannot read what it is', erase: 'have been deleted', pay: 'have been a payment or an order',
+  send: 'have been sent to somebody', contact: 'have left a name\'s mail or phone with the shop, which writes to whoever left in the middle'
+};
+const UNSEEN = 'held by this check: the record was made here but was not seen with its mark yet in this browser, or not since an erasing went out for it, so it is not sure that it is ours. Open it once on the screen and try again';
+const FIRST = 'held by this check: one record of this kind was made here already, and nobody has seen yet that it can be removed. A second one is made only after that. It did not go out, and what the page says of it now is not its fault';
+const THEIRS = 'held by this check: the product showed that this record was there before the check, so it belongs to somebody. Nobody of the check changes or removes it any more. Leave it, and write down what you saw and where';
+const LATE = 'held by this check: the product has not finished answering what it knows of this record, and that may say whose it is. Wait a moment and try again';
+const GUEST = 'held by this check: it would have changed the customer of this record, and the product has not shown yet that this customer is the check\'s own. Open the record once on the screen, where its customer is seen, and try again';
+const UNSURE = 'held by this check: a person is erased only after the product showed the moment at which they came into being, and it did not. Open their card once on the screen and try again. If it is held again they stay, and whoever has the system removes them: write that down';
+
+const STRANGER = (fields) => `held by this check: it would have given the record what is not one of the check's own (${fields.join(', ')}). By a name without the mark, a phone, a mail or a number the product may find a real customer and write over them. Use those that your card gives. Whoever leads this check names another one with audit.mjs place --ours`;
+
+const FIELD = (fields) => `held by this check: nobody of the check knows yet what this does in the product: ${fields.join(', ')}. It did not go out, and what the page says of it now is not its fault. Go on without it where you can, and write down what you wanted. Whoever leads this check looks it up in the form or in the code, and opens it when it only keeps a value: audit.mjs place URL --fields "${fields.join(', ')}" --says "where that stands"`;
+
+const BESIDE = (fields) => `held by this check: with the record of the check something else would have been touched, which is not its own, or something would have been paid, sent, shown to everybody or put away: ${fields.join(', ')}. It did not go out, and what the page says of it now is not its fault. Nobody gets further here: go on without it, and write down what you wanted`;
+
+/** What went out to a real place and what was held: counted in the record. The records that were made there stand in the book already (keeper.mjs). */
+function keepSent(who, record, result) {
+  for (const [origin, pages] of result.pages ?? []) keepPace(who.run, origin, { pages });
+  for (const [origin, slow] of result.slow ?? []) keepPace(who.run, origin, { slow });
+  record.sent ??= {};
+  countSent(record.sent, result.sent ?? []);
+  const fieldsOf = (kind) => [...new Set(result.sent.filter((s) => s.kind === kind && !s.space).flatMap((s) => s.fields ?? []))];
+  const told = [...new Set((result.sent ?? []).filter((s) => !s.go && !s.space && (HELD[s.kind] || ['unseen', 'first', 'whose', 'field', 'beside', 'theirs', 'unsure', 'guest', 'late'].includes(s.kind))).map((s) => s.kind))]
+    .map((kind) => (kind === 'unseen' ? UNSEEN : kind === 'first' ? FIRST : kind === 'theirs' ? THEIRS : kind === 'unsure' ? UNSURE : kind === 'guest' ? GUEST : kind === 'late' ? LATE : kind === 'whose' ? STRANGER(fieldsOf(kind)) : kind === 'field' ? FIELD(fieldsOf(kind)) : kind === 'beside' ? BESIDE(fieldsOf(kind)) : `held by this check, because real people use this place: it would ${HELD[kind]}. It did not go out, and nobody gets further here. What the page says of it now is not its fault`));
+  const copy = told.length ? copyInWords(who.run, who.origins) : null;
+  return [...(result.slow?.length ? [SLOW] : []), ...told, ...(copy ? [copy] : [])];
+}
+
 /** Puts into an entry what the page said, and returns the lines that the person is told. */
 function keepSaid(who, record, result, into, entry) {
   const door = doorLog(who);
@@ -195,7 +263,7 @@ function keepSaid(who, record, result, into, entry) {
     const to = h.url.split(/[?#]/)[0];
     if (record.outside.length < 500 && !record.outside.includes(to)) record.outside.push(to);
   }
-  const tell = [];
+  const tell = [...toldInside(result), ...keepSent(who, record, result)];
   const origin = (url) => new URL(url).origin;
   const led = new Set(held.filter((h) => h.navigation || (result.wentBack && !h.frame)).map((h) => origin(h.url)));
   for (const o of led) tell.push(`this leads outside: ${o} - it is not opened`);
@@ -212,7 +280,10 @@ function keepSaid(who, record, result, into, entry) {
   if (result.choices) tell.push(`the cursor is on a list: ${result.choices.join(' | ')}  (choose ${who.member} "<one of them>")`);
   if (result.newTab) tell.push('a new tab opened, and you are in it ("back" returns)');
   if (result.browserError && !result.wentBack) tell.push('the browser cannot show the page: there is no connection');
-  into.push({ ...entry, ...(result.said?.length ? { said: result.said } : {}), ...(tell.length ? { told: tell } : {}) });
+  const out = [...new Set((result.sent ?? []).filter((x) => x.kind !== 'counts').map((x) => `${x.go ? 'went out' : 'held'}: ${x.what}`))];
+  /* the same for a program that walks and does not read the words: what the person's act sent to a real place, and what was learnt of the business of the check */
+  const acts = who.real ? (result.sent ?? []).filter((x) => !['counts', 'itself', 'read', 'free'].includes(x.kind)).map(({ go, kind, what }) => ({ go, kind, what })) : [], came = [...new Set((result.spaces ?? []).map((s) => s.kind))];
+  into.push({ ...entry, ...(out.length ? { sent: out } : {}), ...(acts.length ? { acts } : {}), ...(came.length ? { came } : {}), ...(result.said?.length ? { said: result.said } : {}), ...(tell.length ? { told: tell } : {}) });
   return tell;
 }
 
@@ -244,6 +315,7 @@ const withMember = ({ member, run }, work) => withLock(`member-${placeOf(member,
   try { return await work(who, record, openJob(record)); } finally {
     writeJson(memberFile(member, who.run), who);
     keepRecord(who.run, member, record);
+    if (who.expelled) await shut(who);
   }
 });
 
@@ -337,6 +409,22 @@ async function touch(o) {
   });
 }
 
+/** Before a member leaves a real place: a record that was made there a moment ago is written down too. A window of the system that nobody answered is closed first: behind it the page stands still. */
+async function lastWord(who) {
+  if (!who.real || !isIn(who)) return;
+  try {
+    let result = who.dialog ? { dialog: who.dialog } : await perform(who, { kind: 'drain' });
+    for (let n = 0; n < 3 && result.dialog; n += 1) {
+      await tool(who, 'dialog-dismiss');
+      result = await perform(who, { kind: 'drain' });
+    }
+    if (result.dialog) return;
+    const record = recordOf(who.run, who.member);
+    keepSent(who, record, result);
+    keepRecord(who.run, who.member, record);
+  } catch { /* the browser is gone, and what it knew with it */ }
+}
+
 /* The other commands. */
 
 const commands = {
@@ -377,8 +465,8 @@ const commands = {
   }),
 
   'fill-secret': (o) => withMember(o, async (who, record, job) => {
-    const name = o['from-env'];
-    const value = process.env[name];
+    const name = o.made ? `made up for ${o.made}` : o['from-env'];
+    const value = o.made ? passwordOf(who.run, o.made) : process.env[name];
     if (!value) refuse(`the variable ${name} is not set, or empty`);
     if (who.dialog) refuse(pageLine(who).slice(6));
     const result = await perform(who, { kind: 'secret', text: value }, value);
@@ -390,10 +478,12 @@ const commands = {
 
   state: (o) => withMember(o, async (who) => {
     const file = resolve(o.save);
+    if (who.real && !file.startsWith(join(who.run, sep))) refuse(`in a real place what lets a person in stays in the folder of the run, and goes with it: --save "${join(who.run, `${who.member}.json`)}"`);
     const saved = await tool(who, 'state-save', file);
     sweep(who);
     if (saved.failed || !existsSync(file)) throw new Error(failure(saved));
     chmodSync(file, 0o600);
+    keepState(who, file);
     return [`the signed-in state is saved: ${file}${process.platform === 'win32' ? ' (Windows has no mode 0600: keep the folder your own)' : ''}`];
   }),
 
@@ -433,7 +523,7 @@ const commands = {
   async close(o) {
     const everybody = members();
     const going = o.all ? everybody.filter((m) => (o.run ? m.run === resolve(o.run) : m.from === process.cwd())) : [whose(o.member, o) ?? refuse(`${o.member} is not in`)];
-    for (const who of going) await shut(who);
+    for (const who of going) { await lastWord(who); await shut(who); }
     const said = [going.length ? `closed: ${going.map((m) => m.member).join(', ')}` : 'nobody was in'];
     const others = everybody.length - going.length;
     if (o.all && others) said.push(`${others} of another check still in, and left alone: "list" says whose`);

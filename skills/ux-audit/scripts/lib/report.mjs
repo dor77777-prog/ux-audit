@@ -3,14 +3,21 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Problem, readJson, writeJson, writeWhole } from './base.mjs';
 import { compare } from './compare.mjs';
-import { voicesOf } from './group.mjs';
+import { worksOf } from './work.mjs';
+import { toldOf, voicesOf } from './group.mjs';
 import { changeLedger, ledgerOf, orderOf } from './ledger.mjs';
 import { alone } from './lock.mjs';
+import { placeOf } from './made.mjs';
+import { updatesFor } from './served.mjs';
 import { mapOf } from './map.mjs';
+import { orderInWords } from './order.mjs';
+import { seatModels } from './models.mjs';
 import { makePage } from './page.mjs';
 import { forReport } from './pictures.mjs';
+import { againIn, asksOf, readOf, triedIn, triedOf } from './reading.mjs';
 import { STATUSES, problemsOf } from './rules.mjs';
 import { auditOf } from './runs.mjs';
+import { markSuggestions } from './suggested.mjs';
 import { auditsOf, metOf } from './use.mjs';
 import { wordsOf } from './words.mjs';
 
@@ -46,14 +53,26 @@ function rowOf(f, old, name, later) {
   const state = f.state === 'fixed' ? 'fixed' : keeps ? old.state : 'open';
   const row = { ...old, title: f.title, priority: f.priority, state, first: old?.first ?? name, last: name };
   if (old && old.state !== state) delete row.why;
+  if (f.risk?.touches) row.risk = f.risk.touches;
+  if (f.twins?.length) row.twins = f.twins;
+  if (f.elsewhere) for (const name of ['risk', 'twins']) delete row[name];
   if (old?.state === 'fixed' || f.state === 'fixed' || f.state === 'back') row.looked = name;
   return row;
 }
 
 export function report(folder) {
   const home = homeOfRun(folder), name = path.basename(folder), data = checked(folder);
-  const about = readJson(path.join(folder, 'run.json'), {}), map = mapOfRun(folder);
-  const page = makePage(data, { picture: (file) => forReport(path.join(folder, file)), runs: compare(home, { upTo: name }), voices: voicesOf(folder), map });
+  const about = readJson(path.join(folder, 'run.json'), {}), map = mapOfRun(folder), retried = triedOf(folder), { say } = wordsOf(data.language);
+  // the page counts by itself; whoever reads audit.json alone finds the same there
+  const counted = data.findings.filter((f) => !f.repeated && triedIn(f, retried).length);
+  for (const f of counted) f.repeated = againIn(f, retried, say);
+  const place = placeOf(folder, data.place), moved = JSON.stringify(place ?? undefined) !== JSON.stringify(data.place);
+  if (place) data.place = place; else delete data.place;
+  const updated = updatesFor(folder), newer = updated.length > 0 && JSON.stringify(updated) !== JSON.stringify(data.updated);
+  if (newer) data.updated = updated;
+  const marked = asksOf(folder) >= 3 && markSuggestions(data);
+  if (counted.length || moved || newer || marked) writeJson(path.join(folder, 'audit.json'), data);
+  const page = makePage(data, { picture: (file) => forReport(path.join(folder, file)), runs: compare(home, { upTo: name }), voices: voicesOf(folder), works: worksOf(toldOf(folder)), models: seatModels(folder), retried, read: readOf(folder, data), map });
   if (map && !existsSync(path.join(folder, 'map.json'))) writeJson(path.join(folder, 'map.json'), map);
   const file = path.join(folder, 'report.html');
   writeWhole(file, page);
@@ -69,11 +88,10 @@ export function report(folder) {
   });
   learn(home, data);
   const weight = Buffer.byteLength(page);
-  const { say } = wordsOf(data.language);
   return [file, `${data.scenarios.length} scenarios, ${data.findings.length} findings, ${Math.round(weight / 1024)} KB`,
     ...(weight > 20_000_000 ? ['The page is heavy to send. Fewer pictures in evidence, or a program that makes them lighter: audit.mjs doctor'] : []),
     ...(data.lessons.length ? [`${say('lessons').replace(/^#+\s*/, '')}: ${path.join(home, 'project.md')}`] : []),
-    say('closing')].join('\n');
+    ...orderInWords(data, say), say('closing')].join('\n');
 }
 
 /** What the audit will do otherwise next time stands in project.md, under one heading, each line once. */

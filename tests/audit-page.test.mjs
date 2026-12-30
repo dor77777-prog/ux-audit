@@ -144,15 +144,51 @@ test('the words of an audit are never a page, and never a pattern', (t) => {
 
 test('every word of the audit is read without a script', (t) => {
   for (const language of ['he', 'en']) {
-    const { html, data } = sample(t, language), said = textOf(html).replace(/\s+/g, ' ');
+    const { html, data } = sample(t, language), said = textOf(html).replace(/\s+/g, ' '), codes = new Set(data.scenarios.map((s) => s.id));
     const see = (value, at) => {
-      if (typeof value === 'string') assert.ok(said.includes(value.replace(/\s+/g, ' ').trim()), `${language} ${at}: ${value}`);
+      if (codes.has(value)) assert.ok(!new RegExp(`(?<![\\w-])${value}(?![\\w-])`).test(said), `${language} ${at}: ${value} is a code of the check`);
+      else if (typeof value === 'string') assert.ok(said.includes(value.replace(/\s+/g, ' ').trim()), `${language} ${at}: ${value}`);
       else if (Array.isArray(value)) value.forEach((v, i) => see(v, `${at}[${i}]`));
-      else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (!['mode', 'date', 'commit', 'language', 'status', 'kind', 'priority', 'state', 'proof', 'result', 'effort', 'evidence', 'between', 'areas', 'tried', 'look', 'from', 'claims', 'came'].includes(k)) see(v, `${at}.${k}`);
+      else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (!['mode', 'date', 'commit', 'language', 'status', 'kind', 'priority', 'state', 'proof', 'result', 'effort', 'evidence', 'between', 'areas', 'tried', 'look', 'from', 'claims', 'came', 'lessons'].includes(k)) see(v, `${at}.${k}`);
     };
     see(data, 'audit');
     for (const area of Object.keys(data.coverage[0].areas)) assert.ok(said.includes(area), area);
   }
+});
+
+test('what comes next is one row of steps: what to do, why there, how much work, and which findings go away', (t) => {
+  for (const language of ['he', 'en']) {
+    const { html, data } = sample(t, language), { say } = wordsOf(language), plan = html.slice(html.indexOf('<section id="plan"')).split('</section>')[0];
+    const rows = [...plan.matchAll(/<details class="step [^]*?<\/details>/g)].map((m) => m[0]);
+    assert.equal(rows.length, data.next.order.length);
+    rows.forEach((row, i) => {
+      const step = data.next.order[i], summary = row.split('</summary>')[0];
+      assert.match(summary, new RegExp(`<b class="n">${i + 1}</b>`));
+      for (const words of [step.title, step.why, say(`effort.${step.effort}`)]) assert.ok(textOf(summary).includes(words), `${words}\n${textOf(summary)}`);
+      assert.deepEqual([...row.split('</summary>')[1].matchAll(/href="#(U\d+)"/g)].map((m) => m[1]), step.findings);
+    });
+    // the small ones are apart and closed, and none of them is among the steps
+    const small = plan.match(/<details class="missed small">[^]*?<\/details>/)[0];
+    assert.deepEqual([...small.matchAll(/href="#(U\d+)"/g)].map((m) => m[1]), data.next.small);
+    // the top of the page says how much there is and leads there, and each finding says its step
+    const short = html.slice(html.indexOf('<section id="short"')).split('</section>')[0];
+    assert.match(short, /<a href="#plan">[^<]+<\/a>/);
+    assert.ok(textOf(short).includes(say('report.in_steps', { n: data.next.order.length })));
+    const of = (id) => textOf(html.slice(html.indexOf(`<details id="${id}"`)).split('</summary>')[0]);
+    assert.ok(of(data.next.order[1].findings[0]).includes(say('report.step', { n: 2 })));
+    assert.ok(!of(data.next.small[0]).includes(say('report.step', { n: 1 }).replace(/\d+/, '')));
+  }
+});
+
+test('a report from before there was one order opens as it did: what to do now, what to decide, and later', () => {
+  const next = { now: ['לתקן את U1'], decide: ['מי מאשר'], later: ['לבדוק חשבוניות'] }, he = wordsOf('he');
+  const html = makePage(audit({ next, findings: [finding(), finding({ id: 'U2', priority: 'P0' })] }), { picture: () => ({ width: 1, height: 1, data: '' }) });
+  for (const words of ['לתקן את', 'מי מאשר', 'לבדוק חשבוניות', he.say('report.to_decide')]) assert.ok(textOf(html).includes(words), words);
+  assert.doesNotMatch(html, /class="step /);
+  assert.doesNotMatch(textOf(html), new RegExp(he.say('report.step', { n: 1 }).replace(/\d+/, '')));
+  assert.ok(html.indexOf('<details id="U2"') < html.indexOf('<details id="U1"'), 'the heaviest first');
+  const bare = makePage(audit({ next: undefined }), { picture: () => ({ width: 1, height: 1, data: '' }) });
+  assert.match(bare, /<section id="found"/);
 });
 
 test('the parts stand in their order, and one with nothing in it is not there', (t) => {
@@ -164,6 +200,39 @@ test('the parts stand in their order, and one with nothing in it is not there', 
   for (const id of ['conclusions', 'flow', 'decide', 'hands', 'covered', 'runs']) assert.ok(!html.includes(`<section id="${id}"`), id);
 });
 
+test('people stand in the page by their names: a code of the check is nowhere that somebody reads', (t) => {
+  const people = [scenario({ id: 'P1-A', persona: 'חנה, 71, לאט', observed: 'P1-B עשה את זה מהר יותר.' }), scenario({ id: 'P1-B', persona: 'רמי, 19, מהר' })];
+  const { html } = made(t, audit({ scenarios: people, boundaries: ['מה ש-P1-A לא פתחה, ו-P9-Z שאיננו'], left_out: undefined }));
+  assert.match(html, /מה ש-<a href="#try-P1-A">חנה<\/a> לא פתחה/);
+  assert.doesNotMatch(textOf(html), /P1-[AB]/);
+  assert.match(textOf(html), /P9-Z/, 'what is nobody stays as it was written');
+  const row = html.split('<details id="try-P1-A"')[1].split('</summary>')[0], large = html.split('<section id="pictures"')[1].split('</section>')[0];
+  assert.match(textOf(row), /חנה/);
+  assert.match(textOf(large), /חנה/, 'whose picture it is');
+});
+
+test('two people of one name are still told apart by their row', (t) => {
+  const { html } = made(t, audit({ scenarios: [scenario({ id: 'S1', persona: 'חנה, 71' }), scenario({ id: 'S2', persona: 'חנה, 71' })], boundaries: ['S1 וגם S2'] }));
+  assert.match(html, /<a href="#try-S1">חנה<\/a> וגם <a href="#try-S2">חנה<\/a>/);
+});
+
+test('what the next check should do otherwise is told to the next check, and not to the person', (t) => {
+  const { html, run, b } = made(t, audit({ lessons: ['לזרוע רשומות ישנות לפני שמתחילים'] }));
+  assert.doesNotMatch(textOf(html), /לזרוע רשומות ישנות/);
+  assert.equal(b.read(path.join(run, 'audit.json')).lessons.length, 1);
+});
+
+test('what was noted and left out stands closed, with its number', (t) => {
+  const method = sample(t, 'en').html.split('<section id="method"')[1].split('</section>')[0];
+  assert.match(method, /<details class="missed">[^]*?<summary>[^]*?Noted, and left out[^]*?<\/summary>[^]*?<\/details>/);
+});
+
+test('with many parts the table of who came where stands closed, and with few it is open', (t) => {
+  const covered = largeOne(t).html.split('<section id="covered"')[1].split('</section>')[0];
+  assert.match(covered, /<details class="missed all">[^]*?<summary>[^]*?36[^]*?<\/summary>[^]*?<table class="covered parts/);
+  assert.doesNotMatch(sample(t, 'he').html, /class="missed all"/);
+});
+
 test('every link leads somewhere, and no name is given twice', (t) => {
   for (const { html } of [sample(t, 'he'), sample(t, 'en'), made(t)]) {
     const body = html.replace(/<script[^]*?<\/script>/g, ''), ids = [...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
@@ -173,7 +242,7 @@ test('every link leads somewhere, and no name is given twice', (t) => {
 });
 
 test('the number of a finding inside a sentence leads to it, and a number that is not there stays a word', (t) => {
-  const { html } = made(t, audit({ next: { now: ['לתקן את U1 לפני U99'], decide: [], later: [] } }));
+  const { html } = made(t, audit({ boundaries: ['לתקן את U1 לפני U99'] }));
   assert.match(html, /לתקן את <a href="#U1"><bdi>U1<\/bdi><\/a> לפני U99/);
 });
 
@@ -183,10 +252,10 @@ test('one is said as one', (t) => {
   assert.doesNotMatch(said, /ממצאים פתוחים/);
 });
 
-test('the heaviest comes first, and what was fixed comes last', (t) => {
+test('the findings stand in the order of the steps, the small ones after them, and what was fixed comes last', (t) => {
   const { html } = sample(t, 'he');
   const ids = [...html.matchAll(/<details[^>]*\sid="(U\d+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['U3', 'U2', 'U7', 'U8', 'U11', 'U4', 'U9', 'U10', 'U6', 'U12', 'U13', 'U5']);
+  assert.deepEqual(ids, ['U3', 'U7', 'U8', 'U11', 'U2', 'U9', 'U10', 'U12', 'U4', 'U6', 'U13', 'U5']);
 });
 
 test('what changed since the last run is said', (t) => {
@@ -247,6 +316,14 @@ test('proposals stand as a map that is a table, the cheap and valuable first', (
   assert.equal(titles[titles.length - 1], 'One word for each amount');
 });
 
+test('beside the numbered steps the proposals go by letters, so that "2" is one thing on the page', (t) => {
+  for (const [language, first] of [['en', 'A'], ['he', 'א']]) {
+    const { html } = sample(t, language), map = /<table class="map[^]*?<\/table>/.exec(html)[0];
+    assert.match(map, new RegExp(`href="#proposal-1"><b>${first}</b>`));
+    assert.match(html, new RegExp(`id="proposal-1"><b class="n" aria-hidden="true">${first}</b>`));
+  }
+});
+
 test('what to try with one real person stands under what to do, with what to look for and the findings it would settle', (t) => {
   for (const language of ['he', 'en']) {
     const { html, data } = sample(t, language), plan = html.split('<section id="plan"')[1].split('</section>')[0], { say } = wordsOf(language);
@@ -273,7 +350,7 @@ test('the first way stands open, and each of the others is a row that says who a
   const summary = rows[0].split('</summary>')[0], others = data.scenarios.filter((s) => s.id.startsWith('FLOW2'));
   assert.doesNotMatch(summary, /^[^>]*\bopen\b/);
   assert.ok(others.length > 1 && others.every((s) => textOf(summary).includes(s.role)), textOf(summary));
-  assert.match(textOf(summary), /changed hands once\. Arrived whole: \d/);
+  assert.match(textOf(summary), /one piece of work that passed once from person to person\. It arrived with every detail: \d of 1\./);
   assert.match(summary, /class="weight t-/);
   assert.match(rows[0].split('</summary>')[1], /<ol class="line/);
 });
@@ -307,7 +384,7 @@ function largeOne(t) {
 
 test('a very large product: a row for each part, who came there, and what was found in it', (t) => {
   const { html, data, map } = largeOne(t), covered = html.split('<section id="covered"')[1].split('</section>')[0], parts = Object.values(map.parts);
-  assert.equal(covered.match(/scope="row"/g).length, parts.length);
+  assert.equal(covered.split('<table class="over"')[0].match(/scope="row"/g).length, parts.length);
   const row = (title) => covered.split('<tr role="row">').find((r) => textOf(r).trim().startsWith(title));
   assert.match(row('פניות'), /href="#U1"[^]*href="#U31"/);
   assert.match(textOf(row('פניות')), /מה שעושים בפניות/);

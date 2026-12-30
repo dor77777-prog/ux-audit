@@ -1,15 +1,50 @@
 // The door of one browser: every request of it, a redirect too, goes through here, and only the origins it was given pass.
-// A process of its own that lives as long as the member is in: `node door.mjs <member file> <log>`.
+// A process of its own that lives as long as the member is in. It is told by one word of JSON: { file, log, origins }, and for a person of a run also
+// { run, member, eyes, window, open }. `open`: the origins that were for trying when the member came in, so that nothing is held there. When one of them is
+// said to be real, nothing passes here any more, and lines that stand open are cut: a page may be sending by itself, and the member comes in anew.
+// Beside the door lies the book of the run (keeper.mjs): the tool, and nobody else, writes and reads there, under an address that no page can know.
+import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { levelOf } from '../real.mjs';
+import { keep } from './keeper.mjs';
 
-const [, , sessionFile, log, ...origins] = process.argv;
+const who = JSON.parse(process.argv[2]), { file: sessionFile, log, origins } = who, key = `/${randomBytes(24).toString('hex')}`, written = new Set();
 const allowed = new Set(origins);
 const hostports = new Set(origins.map((o) => { const u = new URL(o); return `${u.hostname}:${u.port || (u.protocol === 'https:' ? 443 : 80)}`; }));
 const held = (url, navigation) => appendFileSync(log, `${JSON.stringify({ at: Date.now(), url, navigation })}\n`, { mode: 0o600 });
 
+let said = 0, over = false;
+const passing = new Set();
+/* read again only when what was said of the places was written anew. While it cannot be read nothing passes */
+function isOver() {
+  if (over || !who.run || !who.open?.length) return over;
+  try {
+    const at = statSync(join(who.run, 'run.json'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+    if (at === said) return false;
+    over = who.open.some((origin) => levelOf(who.run, origin).level !== 'trial');
+    said = at;
+  } catch { return true; }
+  if (over) for (const line of passing) line.destroy();
+  return over;
+}
+
+/* one after the other: a line is written, and only then the next one is read */
+let turn = Promise.resolve();
+async function book(req, res) {
+  const parts = [];
+  for await (const part of req) parts.push(part);
+  const said = JSON.parse(Buffer.concat(parts).toString('utf8'));
+  turn = turn.catch(() => undefined).then(() => keep(who, said, written));
+  const stands = await turn;
+  res.writeHead(200, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(stands));
+}
+
 const server = http.createServer((req, res) => {
+  if (req.method === 'POST' && req.url === key) return void book(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
   let url;
   try { url = new URL(req.url); } catch { res.writeHead(400); return res.end(); }
   if (!allowed.has(url.origin)) {
@@ -19,12 +54,14 @@ const server = http.createServer((req, res) => {
     res.writeHead(navigation ? 204 : 403);
     return res.end();
   }
+  if (isOver()) { res.writeHead(503); return res.end(); }
   const up = http.request({ hostname: url.hostname.replace(/^\[|\]$/g, ''), port: url.port || 80, path: url.pathname + url.search, method: req.method, headers: req.headers, autoSelectFamily: true }, (answer) => {
     res.writeHead(answer.statusCode, answer.headers);
     answer.pipe(res);
   });
+  passing.add(up);
   up.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
-  res.on('close', () => up.destroy());
+  res.on('close', () => { passing.delete(up); up.destroy(); });
   req.pipe(up);
 });
 
@@ -35,16 +72,19 @@ server.on('connect', (req, socket, head) => {
     held(`https://${req.url}/`, false);
     return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
   }
+  if (isOver()) return socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');
   const at = req.url.lastIndexOf(':');
   const up = net.connect({ host: req.url.slice(0, at).replace(/^\[|\]$/g, ''), port: Number(req.url.slice(at + 1)), autoSelectFamily: true }, () => {
     socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     if (head.length) up.write(head);
     up.pipe(socket).pipe(up);
   });
+  passing.add(socket);
   up.on('error', () => socket.destroy());
-  socket.on('close', () => up.destroy());
+  socket.on('close', () => { passing.delete(socket); up.destroy(); });
 });
 
-server.listen(0, '127.0.0.1', () => process.send?.(server.address().port, () => process.disconnect()));
+server.listen(0, '127.0.0.1', () => process.send?.({ port: server.address().port, key }, () => process.disconnect()));
+if (who.open?.length) setInterval(isOver, 300);
 /* nobody is in any more: the door goes too */
 setInterval(() => { if (!existsSync(sessionFile)) process.exit(0); }, 2000);

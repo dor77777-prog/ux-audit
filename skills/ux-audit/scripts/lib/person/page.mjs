@@ -21,18 +21,159 @@ export function inEveryDocument() {
   for (const name of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) {
     if (window[name]) window[name] = () => { tell('picker'); return Promise.reject(new DOMException('The user aborted a request.', 'AbortError')); };
   }
+  /* A page wider than the phone: this browser would take the whole width for its window, and then the picture, a press and a scroll each count from another place.
+     It is told not to make the page smaller than it asks to be, which changes nothing that is seen. `__uxWhole`: for a picture of the whole page it may. */
+  if (window === top && navigator.maxTouchPoints) {
+    const keep = () => { if (!window.__uxWhole) for (const m of document.querySelectorAll('meta[name="viewport" i]')) if (/initial-scale\s*=\s*1(\.0*)?\s*([,;]|$)/i.test(m.content) && !/minimum-scale/i.test(m.content)) m.content += ',minimum-scale=1'; };
+    new MutationObserver(keep).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['content'] });
+  }
 }
 
-/** Once for a browser: what may be reached, and everything the page says behind the scenes. */
-export async function setup(page, { origins, script }) {
+/* A line that is opened inside a worker is seen by nobody, and a worker inside a worker is out of reach: the script of each begins without them */
+export const SHUT = "for (const name of ['WebSocket', 'WebSocketStream', 'WebTransport', 'Worker']) { try { delete self[name]; } catch {} }";
+/* where a module finds that: a module reads what it brings along before its own first line. The last look answers for this address, the product never hears of it */
+export const SHUT_AT = '/ux-audit-shut.mjs';
+
+/** In every document of a real place: the ways out of a page that nobody could hold are closed. */
+export function inARealPlace(shut, shutAt) {
+  for (const name of ['SharedWorker', 'WebTransport', 'WebSocketStream']) try { delete window[name]; } catch { /* it is not there */ }
+  const Plain = window.Worker;
+  if (Plain) {
+    window.Worker = class Worker extends Plain {
+      constructor(address, how) {
+        let at = new URL(address, document.baseURI).href;
+        const module = how?.type === 'module';
+        if (/^(blob|data):/.test(at)) {
+          const read = new XMLHttpRequest();
+          read.open('GET', at, false);
+          read.send();
+          at = URL.createObjectURL(new Blob([module ? `import "${location.origin}${shutAt}";` : `${shut}\n`, read.responseText], { type: 'text/javascript' }));
+        } else window.__uxTell(`worker ${module ? 'module' : 'plain'} ${at.split('#')[0]}`);
+        super(at, how);
+      }
+    };
+  }
+  /* rules by which the browser itself fetches or opens an address before anybody pressed it: taken out before they are read */
+  const isRules = (text) => /speculationrules/i.test(text ?? '');
+  const watch = (root) => new MutationObserver((changes) => {
+    for (const { type, target, oldValue, addedNodes } of changes) {
+      if (type === 'attributes') { if (isRules(oldValue)) target.remove(); continue; }
+      for (const node of addedNodes) if (node.nodeType === 1) for (const el of [node, ...node.querySelectorAll('*')]) {
+        if (/script$/i.test(el.localName) && isRules(el.getAttribute('type'))) el.remove();
+        if (el.shadowRoot) { for (const inner of el.shadowRoot.querySelectorAll('script')) if (isRules(inner.getAttribute('type'))) inner.remove(); watch(el.shadowRoot); }
+      }
+    }
+  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['type'], attributeOldValue: true });
+  watch(document);
+  const plainly = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function attachShadow(how) { const root = plainly.call(this, how); watch(root); return root; };
+  navigator.sendBeacon = () => true;
+  /* whether somebody did something in this page yet: the browser's own word for it goes along to the next page */
+  for (const kind of ['pointerdown', 'keydown', 'input']) addEventListener(kind, () => { window.__uxPressed = true; }, true);
+}
+
+/** What `setup` is given beside the places when one of them is real. Whoever opens a browser there takes it from here, whole. */
+export const IN_REAL = { closing: `(${inARealPlace})(${JSON.stringify(SHUT)}, ${JSON.stringify(SHUT_AT)})`, shut: SHUT, shutAt: SHUT_AT };
+
+/**
+ * The last look before anything leaves the browser. The route of `setup` sees only what a page asks for at first; an address that leads on, a file that is
+ * taken down and what is sent after its page was left pass it by. Here everything passes, of every tab, frame and worker, from its first moment on.
+ * What the route let go carries its stamp and goes. Whatever has none is judged here as a request of its own, so nothing leaves unjudged.
+ */
+export async function lastLook(context, { ux, originOf, realOf, settled, goesOut, shut, shutAt }) {
+  const line = await context.browser().newBrowserCDPSession(), steps = new Map();
+  const bare = (url) => url.replace(/#.*$/, '').replace(/^http:/i, 'https:').replace(/\/(?=\?|$)/, '');
+  const look = async (e) => {
+    const { method, url, hasPostData, postDataEntries = [] } = e.request, place = realOf(url), was = steps.get(e.redirectedRequestId);
+    steps.delete(e.redirectedRequestId);
+    if (!place) return true;
+    const bytes = Buffer.concat(postDataEntries.filter((x) => x.bytes).map((x) => Buffer.from(x.bytes, 'base64')));
+    const at = e.redirectedRequestId ? -1 : ux.stamps.findIndex((s) => s.key === ux.keyOf(method, url, bytes));
+    let said = at >= 0 ? ux.stamps.splice(at, 1)[0].said : null;
+    const goesOn = !!was?.said.go && was.method === method && bare(was.url) === bare(url);
+    /* "the same thing, over there", and it was another thing: what was asked for at first was not done */
+    if (was?.said.went && !goesOn && [307, 308].includes(was.status)) { ux.say(was.said.erases ? { over: was.said.went, status: was.status } : { answers: was.said.went, status: was.status, refused: was.status }, originOf(was.url)); await ux.write().catch(() => undefined); }
+    if (!said) {
+      const headers = Object.fromEntries(Object.entries(e.request.headers).map(([k, v]) => [k.toLowerCase(), v])), text = bytes.toString('utf8'), tick = ux.tick += 1;
+      const body = ['GET', 'HEAD', 'OPTIONS'].includes(method) ? '' : (hasPostData && !bytes.length) || (text.includes('\ufffd') && !/^multipart\//i.test(headers['content-type'] ?? '')) ? null : text;
+      /* the same act at the same address, with a slash more or over https: it is still the one that was let go */
+      said = goesOn ? was.said : { ...await settled({ method, url, headers, body, beacon: e.resourceType === 'Ping', from: was?.said }), tick, asked: Date.now() };
+      if (!goesOn) goesOut(url, said, tick, method);
+      if (e.redirectedRequestId && said.go) { ux.hops.push({ key: `${method} ${url}`, said }); if (said.kind === 'read' && place.level !== 'space') ux.open.set(said, { url, from: Date.now() }); }
+      if (ux.hops.length > 500) ux.hops.shift();
+      if (!said.go && said.kind !== 'counts') ux.heldAt = Date.now();
+    }
+    /* the script of a worker is given to it with its ways out closed */
+    const worker = was?.worker ?? (method === 'GET' && e.resourceType !== 'Script' ? ux.workers.get(url) : undefined);
+    if (said.go) steps.set(e.requestId, { said, method, url, worker, referer: e.request.headers.Referer ?? e.request.headers.referer });
+    if (steps.size > 5000) steps.delete(steps.keys().next().value);
+    return said.go && { answer: !!worker || !!said.went || e.resourceType === 'Document' };
+  };
+  const asText = (text) => Buffer.from(text).toString('base64');
+  /* What an act of the check brought back stands in the book before the page has it: a page that goes on at once takes its answers with it */
+  const heard = async (e, step) => {
+    const headers = Object.fromEntries((e.responseHeaders ?? []).map((h) => [h.name.toLowerCase(), h.value])), type = headers['content-type'] ?? '', { requestId, responseStatusCode: status } = e;
+    step.status = status;
+    /* what comes bit by bit is shown by the page as it comes, and is not kept from it: it is heard beside the page, like a reading */
+    if (/event-stream|ndjson|jsonl|json-seq|stream/.test(type) || (/text\/plain/.test(type) && !headers['content-length'])) { step.said.beside = true; return; }
+    const body = async () => { const { body: text, base64Encoded } = await line.send('Fetch.getResponseBody', { requestId }); return base64Encoded ? Buffer.from(text, 'base64').toString('utf8') : text; };
+    const coming = status >= 200 && status < 300 && status !== 204 ? ux.opened(type, () => body().then(JSON.parse), body) : Promise.resolve({});
+    /* the browser gives the answer on only when the whole of it is there. What is written of it is waited for a while */
+    await Promise.race([ux.hear(step.said, { url: step.url, status, headers, referer: step.referer }, coming), new Promise((done) => { setTimeout(done, 6000); })]);
+  };
+  /* what came back, before the page has it */
+  const answered = async (e) => {
+    const step = steps.get(e.requestId), { worker } = step ?? {};
+    if (step?.said.went) await heard(e, step).catch(() => undefined);
+    const headers = e.responseHeaders ?? [], { requestId, responseStatusCode: responseCode } = e;
+    if (worker && responseCode === 200) {
+      const { body, base64Encoded } = await line.send('Fetch.getResponseBody', { requestId }), script = base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
+      return line.send('Fetch.fulfillRequest', { requestId, responseCode, responseHeaders: headers.filter((h) => !/^content-(length|encoding)$/i.test(h.name)), body: asText(`${worker === 'module' ? `import "${shutAt}";` : `${shut}\n`}${script}`) });
+    }
+    /* rules for fetching before anybody pressed may stand beside a page too */
+    const kept = headers.filter((h) => !/^speculation-rules$/i.test(h.name));
+    return line.send('Fetch.continueResponse', { requestId, ...(kept.length < headers.length ? { responseCode, responseHeaders: kept } : {}) });
+  };
+  line.on('Fetch.requestPaused', async (e) => {
+    const { requestId } = e, stop = () => line.send('Fetch.failRequest', { requestId, errorReason: 'Aborted' });
+    try {
+      if (e.responseStatusCode !== undefined || e.responseErrorReason) {
+        const step = steps.get(requestId);
+        if (e.responseErrorReason && step?.said.went) ux.hearNothing(step.said, step.url);
+        return await (e.responseErrorReason ? line.send('Fetch.continueRequest', { requestId }) : answered(e)).catch(stop);
+      }
+      if (new URL(e.request.url).pathname === shutAt) return await line.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }, { name: 'access-control-allow-origin', value: '*' }], body: asText(shut) });
+      const go = await look(e);
+      return await (go ? line.send('Fetch.continueRequest', { requestId, ...(go.answer ? { interceptResponse: true } : {}) }) : stop());
+    } catch { /* what cannot be judged does not go */ return stop().catch(() => undefined); }
+  });
+  /* a browser may hold another context after this one: what is asked for there is not judged by a page that is gone */
+  context.on('close', () => { line.detach().catch(() => undefined); });
+  await line.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+}
+
+/** Once for a browser: what may be reached, what may go out to a real place, and everything the page says behind the scenes. */
+export async function setup(page, { origins, script, places, book, eyes, closing, shut, shutAt, inside: known = [], signed }, { judge, frame, lastLook, insideOf, readHeads, notePressed }) {
   const context = page.context();
-  const ux = { said: [], held: [], told: [], secrets: [], pending: new Map(), seen: new Map() };
+  const ux = { said: [], held: [], told: [], secrets: [], pending: new Map(), seen: new Map(), places, sent: [], made: [], reading: new Set(), reads: new Map(), making: new Set(), waiting: [], known: new Map(), fresh: [], pages: new Map(), slow: new Map(), tick: 0, workers: new Map(), heldAt: 0, stamps: [], hops: [], lines: 0, madeAt: {}, acts: [], open: new Map(), refused: new Set() };
   context.__ux = ux;
-  const inside = (url) => { const m = /^(https?|wss?):\/\/[^/?#]+/i.exec(url); return !m || origins.includes(m[0].toLowerCase().replace(/^ws/, 'http')); };
-  const say = (text) => { if (ux.said.length < 200) ux.said.push(String(text).slice(0, 400)); };
+  /* a business of the check inside a living system: person/inside.mjs */
+  ux.space = insideOf?.(context, ux, { judge, readHeads });
+  ux.space?.take(places, known, signed);
+  /* the branch or the shop that the browser says beside what it sends, in a header or in a cookie */
+  const scopeOf = (headers) => {
+    const ofPlace = /^(x-)?([a-z]+[-_]?)?(branch|tenant|org|organization|workspace|store|shop|project|site|company|location|clinic|school|team)([-_]?(id|code|key))?$/i;
+    const cookies = (headers.cookie ?? '').split(/;\s*/).map((c) => { const at = c.indexOf('='); return [c.slice(0, at), c.slice(at + 1)]; });
+    return [...Object.entries(headers), ...cookies].filter(([k, v]) => ofPlace.test(k) && v).map(([k, v]) => `${k}=${v}`).sort().join('&');
+  };
+  const originOf = (url) => /^(https?|wss?):\/\/[^/?#]+/i.exec(url)?.[0].toLowerCase().replace(/^ws/, 'http') ?? null;
+  const inside = (url) => { const from = originOf(url); return !from || origins.includes(from); };
+  /* the place that an address belongs to, when it is a real one */
+  const realOf = (url) => { const place = ux.places[originOf(url)]; return place && place.level !== 'trial' ? place : null; };
+  const say = (text) => { if (ux.said.length < 200) ux.said.push(`${Date.now() - ux.heldAt < 3000 ? 'after something was held by the check: ' : ''}${text}`.slice(0, 400)); };
   const key = (request) => `${request.method()} ${request.url().split('?')[0]}`;
 
-  await context.exposeBinding('__uxTell', (_, what) => ux.told.push(what));
+  await context.exposeBinding('__uxTell', (_, what) => (what.startsWith('worker ') ? ux.workers.set(what.split(' ').slice(2).join(' '), what.split(' ')[1]) : ux.told.push(what)));
   await context.addInitScript(`(${script})()`);
   await context.route((url) => !inside(url.href), (route) => {
     const request = route.request();
@@ -43,6 +184,240 @@ export async function setup(page, { origins, script }) {
     return route.abort(navigation ? 'aborted' : 'blockedbyclient');
   });
 
+  /* what is sent, as text, or null where it cannot be read. A pressed body is opened by the page itself: here there is nothing to open it with */
+  const bodyOf = async (request) => {
+    const headers = request.headers(), type = headers['content-type'] ?? '';
+    let bytes = request.postDataBuffer();
+    if (!bytes) return type || Number(headers['content-length'] ?? 0) > 0 ? null : '';
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      const opened = await Promise.race([request.frame().evaluate(async (text) => {
+        const stream = new Blob([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return new Response(stream).text();
+      }, bytes.toString('base64')), new Promise((done) => { setTimeout(() => done(null), 2000); })]);
+      return opened;
+    }
+    const text = bytes.toString('utf8');
+    return text.includes('\ufffd') && !/^multipart\//i.test(type) ? null : text;
+  };
+  const verdicts = new Map();
+  const whatOf = ({ method, url, headers, body, beacon }) => ({ method, url, type: headers['content-type'], body, override: headers['x-http-method-override'] ?? headers['x-http-method'] ?? headers['x-method-override'], action: !!headers['next-action'], beacon, scope: scopeOf(headers) });
+  const verdictOf = (ask, place) => judge(whatOf(ask), place);
+  /* what is told of a request that was judged. What was held is told also after a page that asks on and on */
+  const goesOut = (url, said, tick, method) => {
+    if (said.go && said.kind === 'read' && method === 'GET') return;
+    const place = realOf(url);
+    if (ux.sent.length < (said.go ? 500 : 2500)) ux.sent.push({ kind: said.kind, go: said.go, what: said.what, ...(said.fields ? { fields: said.fields } : {}), ...(place.level === 'space' ? { space: place.space.name } : {}) });
+    if (said.go && said.went) ux.acts = [...ux.acts.slice(-200), tick];
+    if (said.go && said.kind === 'made') ux.madeAt[originOf(url)] ??= tick;
+  };
+  /* The book is kept beside the door (keeper.mjs): lines are written there as they come, and how things stand comes back, with what the others did. A line stays here until it is written there */
+  let turn = Promise.resolve(), waits = null;
+  ux.write = () => {
+    if (!book) return Promise.resolve();
+    waits ??= turn = turn.catch(() => undefined).then(async () => {
+      waits = null;
+      const rows = ux.made.slice(), read = ux.fresh.slice(0, 5000);
+      const answer = await fetch(book, { method: 'POST', body: JSON.stringify({ rows, read }), signal: AbortSignal.timeout(12000) });
+      if (!answer.ok) throw new Error('the book of the check does not answer');
+      const { places: stand, no = [] } = await answer.json();
+      for (const went of no) ux.refused.add(went);
+      ux.made = ux.made.filter((row) => !rows.includes(row));
+      ux.fresh.splice(0, read.length);
+      ux.places = stand;
+      ux.space?.take(stand);
+    });
+    return waits;
+  };
+  ux.say = (row, origin) => ux.made.push({ ...row, origin, eyes, k: `${eyes}.${ux.lines += 1}` });
+  const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+  /* A reading that shows a record of ours and is not finished: its own card from the moment it is asked for, and once it begins to come also a list, and
+     what stands under the record. Not one that only waits for news of it: that one never ends */
+  const comes = (m, origin) => [...ux.open].some(([said, { url, from }]) => {
+    const at = new URL(url), long = Date.now() - from, id = String(m.id), parts = decodeURIComponent(at.pathname).split('/').filter(Boolean), asked = [...at.searchParams.values()].includes(id);
+    if (!said.came) return long < 30000 && (parts.at(-1) === id || asked);
+    return long < 120000 && (parts.includes(id) || asked || (at.origin === origin && at.pathname === m.path));
+  });
+  /* One request before it goes. What changes something is judged by what the book says now. A line of it stands in the book before it goes out: a record from
+     then on, whether an answer comes or not, and an erasing, after which the number is nobody's */
+  const settled = async (ask) => {
+    const looks = ['GET', 'HEAD', 'OPTIONS'].includes(ask.method);
+    /* inside a business of the check the rule is another one, and what the lead opened or stopped meanwhile holds from now on */
+    if (ux.space && realOf(ask.url).level === 'space') { if (!looks) await ux.write(); return ux.space.judged(whatOf(ask), ask, realOf(ask.url)); }
+    const origin = originOf(ask.url), said = verdictOf(ask, realOf(ask.url));
+    if (looks && (!said.go || said.kind === 'read')) return said;
+    await ux.write();
+    let now = verdictOf(ask, realOf(ask.url));
+    const typedOf = () => (now.go && ['own', 'made'].includes(now.kind) ? now.readOf?.({}, []) : null) ?? {};
+    /* what the product knows of this very record is on its way: it may say that somebody was there before */
+    for (const until = Date.now() + 4000; [...typedOf().on ?? [], ...(now.go && now.erases ? [now.record] : [])].some((m) => comes(m, origin));) {
+      if (Date.now() > until) return { go: false, kind: 'late', what: now.what };
+      await pause(100);
+      now = verdictOf(ask, realOf(ask.url));
+    }
+    if (!now.go) return now;
+    const { days = [], names = [], on = [] } = typedOf(), lines = ux.made.length, typed = { ...(days.length ? { days } : {}), ...(names.length ? { names } : {}) }, went = `${eyes}.${ux.lines + 1}`;
+    if (now.erases) ux.say({ leaves: now.record.id, path: now.record.path, key: now.record.key, went }, origin);
+    else if (now.newIn) {
+      now.typed = { ...typed, names: [...new Set([...now.names ?? [], ...names])] };
+      const path = decodeURIComponent(new URL(ask.url).pathname).replace(/(.)\/$/, '$1'), within = now.within ?? [];
+      ux.say({ went, made: now.kind === 'made' ? now.what : null, act: now.what, path, id: null, also: [], ...(within.length || now.kind === 'own' ? { in: within } : {}), ...now.typed, ...(now.around?.length ? { around: now.around } : {}), ...(now.scope ? { scope: now.scope } : {}), since: Date.now(), sentAt: Date.now(), loose: true }, origin);
+    }
+    /* the days and the names that a change of our record types into it, before anybody reads them there: they are no word of the product */
+    if (now.kind === 'own' && !now.erases) for (const m of on) if (Object.entries(typed).some(([k, list]) => list.some((v) => !m[k]?.includes(v)))) ux.say({ about: m.id, ...(m.key ? { key: m.key } : {}), path: m.path, ...typed }, origin);
+    if (ux.made.length === lines) return now;
+    if (now.erases || now.newIn) now.went = went;
+    /* what could not be written does not go, and then nothing is to be written of it either */
+    try { await ux.write(); } catch (error) { ux.made = ux.made.filter((row) => row.went !== went); throw error; }
+    return ux.refused.has(went) ? { go: false, kind: 'first', what: now.what } : now;
+  };
+  const ofTheCheck = () => Object.values(ux.places).some((place) => place.level !== 'trial' && (place.level !== 'look' || place.mine?.length));
+  /* what the route let go, as the last look will meet it again */
+  ux.keyOf = (method, url, bytes) => `${method} ${url.replace(/#.*$/, '')} ${bytes?.length ? bytes.toString('base64') : ''}`;
+  const stamp = (request, said) => { ux.stamps = ux.stamps.filter((s) => Date.now() - s.at < 20000); ux.stamps.push({ key: ux.keyOf(request.method(), request.url(), request.postDataBuffer()), said, at: Date.now() }); };
+  await context.route((url) => inside(url.href) && !!realOf(url.href), async (route) => {
+    const request = route.request(), tick = ux.tick += 1;
+    let said = { go: false, kind: 'unread', what: `${request.method()} (unknown)` };
+    try {
+      const headers = request.headers();
+      const reads = ['GET', 'HEAD', 'OPTIONS'].includes(request.method());
+      /* what came back until now is read first: it says what is ours */
+      if (!reads && ux.reading.size) await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
+      said = await settled({ request, method: request.method(), url: request.url(), headers, body: reads ? '' : await bodyOf(request).catch(() => null), beacon: request.resourceType() === 'ping' });
+    } catch { /* what cannot be judged does not go */ }
+    said = { ...said, tick, asked: Date.now() };
+    /* what comes back is read where the run has records of the check, at whichever of its addresses. Of a business of the check inside.mjs reads it */
+    if (said.go && ofTheCheck() && realOf(request.url()).level !== 'space') { verdicts.set(request, said); if (said.kind === 'read') ux.open.set(said, { url: request.url(), from: Date.now() }); }
+    if (said.go && said.kind === 'read' && request.method() === 'GET') { stamp(request, said); return route.continue(); }
+    /* a page that sends by itself when it opens: nobody pressed anything in it yet */
+    if (!said.go && said.kind !== 'counts' && !request.isNavigationRequest()) {
+      const pressed = await Promise.race([Promise.resolve().then(() => request.frame().evaluate(() => window.__uxPressed === true)).catch(() => true), new Promise((done) => { setTimeout(() => done(true), 1500); })]);
+      if (!pressed) said = { ...said, kind: 'itself' };
+    }
+    goesOut(request.url(), said, tick, request.method());
+    if (said.go) { stamp(request, said); return route.continue(); }
+    verdicts.set(request, said);
+    if (said.kind !== 'counts') ux.heldAt = Date.now();
+    return route.abort(request.isNavigationRequest() ? 'aborted' : 'blockedbyclient');
+  });
+  await context.routeWebSocket((url) => inside(url.href) && !!realOf(url.href), (line) => {
+    const server = line.connectToServer();
+    ux.space?.line(line, server);
+    line.onMessage((message) => {
+      if (frame(message)) return server.send(message);
+      ux.heldAt = Date.now();
+      if (ux.sent.length < 2500) ux.sent.push({ kind: 'write', go: false, what: `LINE ${new URL(line.url()).pathname}`, ...(realOf(line.url())?.level === 'space' ? { space: realOf(line.url()).space.name } : {}) });
+      return undefined;
+    });
+  });
+  if (closing) {
+    await context.addInitScript(closing);
+    if (Object.values(places).some((p) => p.level === 'space')) await context.addInitScript(notePressed);
+    await lastLook(context, { ux, originOf, realOf, settled, goesOut, shut, shutAt });
+  }
+  if (ux.space) context.on('response', (response) => ux.space.answered(response));
+
+  /* what was read here so far: each number with its kind, when it was asked for and when it was heard. What was heard of only after an act went out keeps the answer that it stood in */
+  const learn = (ids, said, came) => {
+    const late = ux.acts.some((tick) => tick > said.tick) ? { said, came } : null;
+    for (const [id, kind] of ids) { if (ux.known.size > 50000) { ux.full = true; return; } const at = `${kind}\n${id}`; if (!ux.known.has(at)) { ux.known.set(at, { asked: said.tick, late }); ux.fresh.push([id, kind, Date.now()]); } }
+  };
+  const knownBefore = (tick, but = () => true) => [...ux.known].filter(([, k]) => k.asked < tick && but(k)).map(([at]) => at.split('\n').reverse());
+  /* A page that was sent for reading alone. A run of letters without a break is a drawing or a picture: it says nothing, and looking through it takes for ever */
+  const calm = (text) => text.replace(/[^\s<>"']{400,}/g, (run) => run.slice(0, 400)).replace(/\s{60,}/g, ' ');
+  const calmed = (at) => (typeof at === 'string' ? (at.length > 400 ? calm(at) : at) : Array.isArray(at) ? at.map(calmed) : at && typeof at === 'object' ? Object.fromEntries(Object.entries(at).map(([k, v]) => [k, calmed(v)])) : at);
+  const opened = (type, answer, text) => (/json/.test(type) ? answer().then((a) => ({ answer: calmed(a) })) : /text\/(html|plain)/.test(type) ? text().then((html) => ({ html: calm(html) })) : Promise.resolve({})).catch(() => ({}));
+  /* Which number the product gave to a record that the check made: `judge` says how it is found. What was asked for before the act was there before it. A question that
+     waits for news was asked before too, and hears of the new record first: then that very answer has to show it with the mark */
+  const numberOf = (said, { url, headers, referer }, came) => {
+    const from = decodeURIComponent(new URL(url).pathname).replace(/(.)\/$/, '$1'), to = headers.location ?? /^([^;]+)/.exec(headers['x-action-redirect'] ?? '')?.[1];
+    const find = (before) => { if (ux.full) return null; try { return said.newIn({ answer: came.answer ?? came.html, to: to && new URL(to, url).href, referer, before }) ?? null; } catch { /* nobody knows its number */ return null; } };
+    let found = find(knownBefore(said.tick));
+    if (!found && [...ux.known.values()].some((k) => k.late && k.asked < said.tick)) {
+      const maybe = find(knownBefore(said.tick, (k) => !k.late)), heard = maybe && [...ux.known].find(([at, k]) => k.late && at.endsWith(`\n${maybe.id}`))?.[1].late;
+      if (heard?.said.readOf?.(heard.came, [{ path: maybe.path, id: maybe.id, key: maybe.key, unseen: true, since: said.asked }]).seen.length) found = maybe;
+    }
+    /* the server's own clock, less the time that it took. Without it, or where the page sends a day of its own, nothing is proven by a day */
+    const now = Date.parse(headers.date ?? ''), loose = !now || said.dated;
+    return { path: found?.path ?? from, id: found?.id ?? null, also: found ? [{ key: found.key, id: found.id, ...(found.as ? { as: found.as } : {}) }] : [], since: now ? now - (said.answered - said.asked) - 1000 : said.asked, sentAt: said.asked, ...(loose ? { loose } : {}) };
+  };
+  /* An erasing is believed where the product says so: not where it says "no" in an answer that came well, and not where it leads to the sign-in or shows it */
+  const isDone = (status, headers, came) => {
+    const no = (at, deep) => !!at && typeof at === 'object' && !Array.isArray(at) && deep < 4 && Object.entries(at).some(([k, v]) => (/^(ok|success|succeeded|deleted|removed|done)$/i.test(k) && v === false) || (/^(error|errors|user_?errors)$/i.test(k) && v && (typeof v !== 'object' || Object.keys(v).length > 0)) || (/^(status|result)$/i.test(k) && /^(error|fail|failed|failure|denied|forbidden)$/i.test(String(v))) || no(v, deep + 1));
+    if (status >= 300) return !/(^|[^a-z])((log|sign)[-_]?(in|on)|auth|sso|sessions?|password)([^a-z]|$)|התחבר/i.test(decodeURIComponent((headers.location ?? '').replace(/^\w+:\/\/[^/]+/, '')));
+    return !no(came.answer, 0) && !/<input\b[^>]*\btype\s*=\s*["']?password/i.test(came.html ?? '');
+  };
+  /* What came back: which numbers it shows, which of ours are seen in it with their mark, and what an act of the check has made or erased. `coming`: what stands in it, as soon as it is there */
+  const hear = (said, got, coming) => {
+    const { url, status } = got, origin = originOf(url), keep = (row, at = origin) => ux.say(row, at);
+    said.answered = Date.now();
+    /* "the same thing, over there": nothing was done here yet, and what it leads to is judged by itself */
+    if ([307, 308].includes(status)) return Promise.resolve();
+    if (!status || status >= 400) {
+      /* what the product did not take was not made. Where it fell, or was too slow for itself, nobody knows */
+      if (said.went) keep(said.erases ? { over: said.went, status } : { answers: said.went, status, ...(status >= 400 && status < 500 && status !== 408 ? { refused: status } : {}) });
+      return said.went ? ux.write() : Promise.resolve();
+    }
+    const earlier = [...ux.making], reads = [...ux.reads].filter(([, tick]) => tick < said.tick).map(([read]) => read);
+    /* an act has its line as soon as it can: an answer to it that does not end says nothing of a number */
+    const read = (said.went ? Promise.race([coming, pause(20000).then(() => ({}))]) : coming).then((came) => {
+      const { ids = [], taken = [] } = said.readOf?.(came, []) ?? {};
+      learn(ids, said, came);
+      /* a phone of the check that stands on somebody before anything was made: a real customer has it */
+      if (said.tick < (ux.madeAt[origin] ?? ux.places[origin].madeAt ?? Infinity)) for (const v of taken) keep({ taken: v });
+      return came;
+    });
+    ux.reads.set(read, said.tick);
+    const making = !said.went ? Promise.resolve() : Promise.all([read, Promise.race([Promise.all(reads), pause(3000)])]).then(([came]) => {
+      if (said.erases) keep(isDone(status, got.headers, came) ? { erased: said.record.id, path: said.record.path, key: said.record.key } : { over: said.went, status });
+      else {
+        const row = { answers: said.went, status, ...(said.kind === 'made' ? { made: said.what } : {}), ...numberOf(said, got, came) };
+        keep(row);
+        /* nobody told its number: the next list may */
+        if (row.made && !row.also.length && said.thing) ux.waiting.push({ origin, made: row.made, path: row.path, kind: said.thing, tick: said.tick, went: said.went, row: { ...row, ...said.typed } });
+      }
+      return ux.write();
+    });
+    if (said.went) ux.making.add(making);
+    const work = Promise.all([read, making, ...earlier]).then(([came]) => {
+      const wanted = ux.full || said.newIn ? [] : ux.waiting.filter((w) => w.origin === origin && w.tick < said.tick).map((w) => ({ kind: w.kind, path: w.path, since: w.row.since, loose: w.row.loose, names: w.row.names, days: w.row.days, before: knownBefore(w.tick), of: w }));
+      const { seen = [], denied = [], proven = [], facts = [], found = [] } = said.erases ? {} : said.readOf?.({ ...came, made: !!said.newIn, wanted }, [...ux.places[origin].mine ?? [], ...ux.places[origin].left ?? []]) ?? {};
+      for (const { id, key, path, of } of found) {
+        if (!ux.waiting.includes(of.of)) continue;
+        ux.waiting.splice(ux.waiting.indexOf(of.of), 1);
+        keep({ numbers: of.of.made, from: of.of.path, act: of.of.went, path, id, also: [{ key, id }] });
+      }
+      for (const m of denied) if (!m.gone) keep({ denied: m.id, key: m.key, path: m.path, why: m.why });
+      for (const m of facts) keep({ about: m.id, key: m.key, path: m.path, customer: m.customer, around: m.around, ...(m.at ? { stood: m.at } : {}) });
+      for (const m of proven) keep({ proven: m.id, key: m.key, path: m.path });
+      for (const m of seen) keep({ seen: m.id, key: m.key, path: m.path, asked: said.asked });
+      /* the page stands at one address and its records at another: what one of them shows to be somebody else's is nobody's to touch at the other either */
+      if (!said.newIn && !said.erases) for (const [other, place] of Object.entries(ux.places)) {
+        if (other === origin || !place.mine?.length) continue;
+        for (const m of verdictOf({ method: 'GET', url, headers: {}, body: '' }, place).readOf?.(came, place.mine).denied ?? []) keep({ denied: m.id, key: m.key, path: m.path, why: m.why }, other);
+      }
+      return ux.write();
+    }).catch(() => undefined).finally(() => { ux.reads.delete(read); ux.making.delete(making); ux.open.delete(said); });
+    /* what takes long is not waited for by those who only want to go on, and is heard all the same */
+    const soon = Promise.race([work, pause(3000)]).finally(() => ux.reading.delete(soon));
+    ux.reading.add(soon);
+    return work;
+  };
+  /* no answer came: an erasing may have come through all the same, and of a record nobody knows whether it was made, which is how it stands in the book already */
+  const hearNothing = (said, url) => { said.answered = Date.now(); if (said.erases) ux.say({ over: said.went, status: 0 }, originOf(url)); ux.write().catch(() => undefined); };
+  Object.assign(ux, { hear, hearNothing, opened });
+  context.on('response', (response) => {
+    const request = response.request(), origin = originOf(request.url());
+    /* where an answer leads goes past the route above, and the last look judged it: what it shows counts as well */
+    const led = () => { const at = request.redirectedFrom() && ux.places[origin]?.level !== 'trial' ? ux.hops.findIndex((h) => h.key === `${request.method()} ${request.url().replace(/#.*$/, '')}`) : -1; return at < 0 ? null : ux.hops.splice(at, 1)[0].said; };
+    const said = verdicts.get(request) ?? led();
+    verdicts.delete(request);
+    /* what makes or erases was heard at the last look already, before the page had it, but for what comes bit by bit */
+    if (!said?.go || (said.went && !said.beside) || !ux.places[origin] || ux.places[origin].level === 'space') return;
+    const type = response.headers()['content-type'] ?? '';
+    if (response.status() >= 300 || !/json|text\/(html|plain)/.test(type)) ux.open.delete(said); else said.came = true;
+    hear(said, { url: request.url(), status: response.status(), headers: response.headers(), referer: request.headers().referer }, opened(type, () => response.json(), () => response.text()));
+  });
+
   context.on('request', (request) => {
     const now = Date.now();
     const times = (ux.seen.get(key(request)) ?? []).filter((t) => now - t < 15000);
@@ -51,14 +426,23 @@ export async function setup(page, { origins, script }) {
     ux.pending.set(request, now);
   });
   const ended = (request, failed) => {
-    const from = ux.pending.get(request);
+    const from = ux.pending.get(request), said = verdicts.get(request);
     ux.pending.delete(request);
+    if (failed) { ux.open.delete(said); if (said?.erases && said.went && !said.answered) hearNothing(said, request.url()); }
     if (!inside(request.url())) return;
+    if (failed && verdicts.has(request) && !verdicts.get(request).go) return;
     if (failed && !/ERR_ABORTED/.test(request.failure()?.errorText ?? '')) say(`failed: ${key(request)} ${request.failure()?.errorText ?? ''}`);
     if (from && Date.now() - from > 2000) say(`slow ${((Date.now() - from) / 1000).toFixed(1)}s: ${key(request)}`);
   };
   context.on('requestfinished', (request) => ended(request, false));
   context.on('requestfailed', (request) => ended(request, true));
+  /* whole pages of a real place, and a place that asks to slow down, or to prove that somebody is human */
+  context.on('response', (response) => {
+    const request = response.request(), origin = originOf(request.url()), headers = response.headers(), at = ux.places[origin]?.level;
+    if (!at || at === 'trial') return;
+    if (request.isNavigationRequest() && !request.redirectedFrom()) ux.pages.set(origin, (ux.pages.get(origin) ?? 0) + 1);
+    if (response.status() === 429 || headers['cf-mitigated'] === 'challenge') ux.slow.set(origin, Number(headers['retry-after']) || 0);
+  });
   context.on('response', (response) => { if (response.status() >= 400 && inside(response.url())) say(`${response.status()} ${key(response.request())}`); });
   context.on('console', (message) => { if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) say(`console: ${message.text()}`); });
   context.on('weberror', (error) => say(`page error: ${error.error().message}`));
@@ -209,6 +593,18 @@ export function markSecrets({ secrets, focused }) {
 export async function act(page, order, fns) {
   const context = page.context();
   const ux = context.__ux;
+  /* what is allowed is read anew for each act: what others of this check made meanwhile, and what the lead opened or closed */
+  if (order.places) { ux.places = order.places; ux.space?.take(order.places, order.inside, {}, order.insideTo); }
+  await ux.write().catch(() => undefined);
+  /* the lines of the book are taken along only where they could not be written beside the door */
+  const drained = async () => {
+    const lost = await ux.write().then(() => false, () => true);
+    return { sent: ux.sent.splice(0), made: lost ? ux.made.splice(0) : [], read: lost ? ux.fresh.splice(0, 5000) : [], pages: [...ux.pages].splice(0), slow: [...ux.slow].splice(0), ...ux.space?.drain(), ...(ux.pages.clear(), ux.slow.clear(), {}) };
+  };
+  if (order.kind === 'drain') {
+    await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
+    return await drained();
+  }
   let tab = context.pages().at(-1);
   const tabsBefore = context.pages().length;
   const result = {};
@@ -352,5 +748,7 @@ export async function act(page, order, fns) {
   if (Date.now() - started > 2000 && order.kind !== 'wait' && !order.twice) result.said.push(`the page took ${((Date.now() - started) / 1000).toFixed(1)}s to rest`);
   result.held = ux.held.splice(0).map((h) => ({ ...h, url: clean(h.url) }));
   result.told = ux.told.splice(0);
-  return result;
+  if (ux.reading.size) await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
+  await ux.space?.look(tab.mainFrame());
+  return Object.assign(result, await drained());
 }

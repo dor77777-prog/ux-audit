@@ -2,13 +2,24 @@
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { isObject, readJson } from './base.mjs';
+import { problemsOfCalendar } from './calendar.mjs';
 import { castOf } from './cast.mjs';
 import { claimsOf, sweptOf, takenBy } from './claims.mjs';
 import { flowsOf } from './flows.mjs';
 import { SEATS, panelsOf, voicesOf } from './group.mjs';
 import { described, partsOf } from './map.mjs';
+import { problemsOfPictures } from './held.mjs';
+import { problemsOfLeft } from './left.mjs';
+import { problemsOfWork, seatOf } from './work.mjs';
+import { ordered, problemsOfOrder } from './order.mjs';
 import { sizeOf } from './pictures.mjs';
+import { asksOf, triedIn, triedOf, unreadOf } from './reading.mjs';
+import { realOf, waitingToGo } from './real.mjs';
+import { waitsOfSpaces } from './space.mjs';
+import { problemsOfRisk } from './risk.mjs';
 import { plainlySecret } from './secrets.mjs';
+import { areSpaces } from './space-words.mjs';
+import { problemsOfRule } from './suggested.mjs';
 import { canOf, nameOf, saysCan } from './use.mjs';
 import { directionOf, short, wordsOf } from './words.mjs';
 
@@ -29,6 +40,8 @@ export const CAME = ['caught', 'mended', 'stopped', 'through', 'unused'];
 /** A picture no wider than this is read whole beside a finding: a phone. */
 const NARROW = 500;
 export const DRAFT = '…';
+/** Things that were not real, at the head of the report. */
+const PRETENDED = 5;
 /** What the owner is asked to try with a real person: more than this and nobody does it. */
 const MOST_REAL = 5;
 /** Letters of the summary's first line, which is read in large type. */
@@ -97,7 +110,13 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
     say(!isText(data.summary) || runs === looks, `language: says ${data.language}, and the words are written from ${looks === 'rtl' ? 'right to left' : 'left to right'}`);
   }
   for (const field of ['boundaries', 'lessons']) say(isTexts(data[field]), `${field}: a list of sentences`);
-  if (say(isObject(data.next), 'next: {now, decide, later}')) for (const f of ['now', 'decide', 'later']) say(isTexts(data.next[f]), `next.${f}: a list of sentences`);
+  if (asksOf(run) >= 3 || data.pretended !== undefined) {
+    if (say(isTexts(data.pretended), 'pretended: a list of sentences, what was not real in the place that was used (a sign-in without a code, messages that go to a folder, a database that is empty again tomorrow), and [] when everything was'))
+      say(data.pretended.length <= PRETENDED, `pretended: ${data.pretended.length} of them, and it stands at the head of the report: ${PRETENDED} at most, whatever a reader would else take for tried, and the rest in boundaries`);
+  }
+  // a run that was opened before there was one order is held to the three lists that it was asked for
+  if (asksOf(run) >= 3 || ordered(data)) out.push(...problemsOfOrder(data));
+  else if (say(isObject(data.next), 'next: {now, decide, later}')) for (const f of ['now', 'decide', 'later']) say(isTexts(data.next[f]), `next.${f}: a list of sentences`);
   if (say(Array.isArray(data.keep), 'keep: a list')) {
     data.keep.forEach((k, i) => {
       if (isText(k)) return;
@@ -110,7 +129,7 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
   models.forEach((m, i) => written(m, `models[${i}]`, 'who', 'did', 'model'));
 
   // the findings
-  const findings = new Map();
+  const findings = new Map(), tries = triedOf(run);
   rows('findings').forEach((f, i) => {
     const label = typeof f.id === 'string' && f.id ? f.id : `findings[${i}]`;
     say(/^U\d{1,6}$/.test(String(f.id)), `${label}.id: U and a number (audit.mjs id gives the next)`);
@@ -129,7 +148,7 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
     if (f.proof === 'seen') say((Array.isArray(f.evidence) && f.evidence.length) || isText(f.no_picture), `${label}: a picture in evidence, or in no_picture what stands in its place (the exact words, the log line) and why`);
     if (['P0', 'P1'].includes(f.priority) && f.state !== 'fixed') {
       say(['seen', 'code'].includes(f.proof), `${label}.proof: P0 and P1 are seen or read in the code, never a judgement`);
-      say(isText(f.repeated), `${label}.repeated: P0 and P1 are tried again: how many times out of how many, and by whom`);
+      say(isText(f.repeated) || triedIn(f, tries).length, `${label}.repeated: P0 and P1 are tried again. The claim of a checker says in "of" which note it is, and the page counts by itself; without that, how many times out of how many and by whom`);
     }
     if (f.state === 'known') say(isText(f.known_ref), `${label}.known_ref: where the project already says it`);
     if (f.mended !== undefined) say(isText(f.mended) && f.state === 'open', `${label}.mended: what already holds of a finding that is "open", in words`);
@@ -141,6 +160,7 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
       say(old, `${label}: is not in the ledger, so it is new or known`);
     }
   });
+  out.push(...problemsOfRisk(data, map, ledger.findings), ...problemsOfRule(rows('findings')));
   /** A list of ids of findings that are really there. */
   const links = (row, label, must) => {
     const v = row.findings;
@@ -169,7 +189,8 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
       const known = say(CAME.includes(s.brought.came), `${label}.brought.came: ${oneOf(CAME)}`);
       if (known && ['stopped', 'through'].includes(s.brought.came)) say((Array.isArray(s.findings) && s.findings.length) || isText(s.brought.why), `${label}.brought: it ${s.brought.came === 'through' ? 'went in and nobody noticed' : 'stopped them and nothing said why'}. That is a finding, or "why" says why it is none`);
     }
-    if (dealt.has(s.id) && played) say(nameOf(s) === dealt.get(s.id).name, `${label}.persona: ${dealt.get(s.id).name} was dealt to it: "${dealt.get(s.id).persona}"`);
+    const who = dealt.get(seatOf(String(s.id)));
+    if (who && played) say(nameOf(s) === who.name, `${label}.persona: ${who.name} was dealt to it: "${who.persona}"`);
     if (['full', 'area'].includes(data.mode) && played) say(!met.has(nameOf(s)), `${label}.persona: ${nameOf(s)} played already in run ${met.get(nameOf(s))}. Every run has people of its own`);
     if (played) {
       if (heavy && can.length) say(s.did !== undefined, `${label}.did: what was really done, of what can be done by the map ([] when they got to nothing): ${listed(can.map((c) => c.id))}`);
@@ -199,6 +220,7 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
       tried.add(act);
     }
   });
+  out.push(...problemsOfLeft(run, data, whole));
   if (say(isObject(not), 'round_not: {"offline": "why nobody could try it"}')) for (const [act, why] of Object.entries(not)) say(ACTS.includes(act) && isText(why), `round_not.${act}: ${ACTS.includes(act) ? 'why nobody tried it' : oneOf(ACTS)}`);
   if (whole) {
     const unseen = [...new Set(round.filter((row) => isObject(row.tried) && !('sight' in row.tried)).map((row) => row.screen))];
@@ -222,6 +244,8 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
     say(sat.length >= must || isText(data.panel_not), `panel: ${heavy ? 'the two jobs' : 'the one job'} that matter most, each done by three people who are not alike (P1-A, P1-B, P1-C). There ${sat.length === 1 ? 'is one' : 'is none'}: one person alone does not tell the product from the person. Nobody could play them: panel_not says why`);
   }
   if (whole) say(dealt.size || isText(data.cast_not) || isText(data.panel_not), 'cast: the people of a whole check are dealt, so that they are not alike and are not those of the runs before: audit.mjs cast. They were not: cast_not says why');
+  out.push(...problemsOfWork(run, data, scenarios, dealt.size > 0));
+  out.push(...problemsOfCalendar(data, scenarios, heavy && asksOf(run) >= 3 && dealt.size > 0 && !isText(data.work_not)));
   if (whole && voicesOf(run).size >= SEATS) {
     const said = data.group, some = isObject(said) && [said.agree, said.split].some((v) => Array.isArray(v) && v.length);
     say(some, 'group: {"agree": [{"says", "who": ["P1-A", "S4"]}], "split": [ … ]}: where the people agree and where they part. "audit.mjs group" lays their answers beside each other');
@@ -251,13 +275,28 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
   const lost = claims.filter((c) => !taken.has(c.id)).map((c) => c.id);
   say(!lost.length, `${lost.length} things that were noted are neither in a finding ("from") nor in left_out with a reason. "audit.mjs claims" shows each: ${listed(lost)}`);
 
-  // a picture shows its finding to somebody who was not there: whoever wrote the report sees in it what they know
-  const held = readJson(path.join(run, 'results', 'pictures.json'), null);
-  if (heavy && [...findings.values()].some((f) => f.evidence?.length && f.state !== 'fixed') && existsSync(path.join(run, 'results')) && readdirSync(path.join(run, 'results')).some((f) => /^check.*\.json$/.test(f))) say(held, 'results/pictures.json is not there: a fresh ux-checker holds every finding beside its picture (references/testers.md, "The pictures")');
-  for (const p of rowsOf(held?.pictures)) {
-    const f = findings.get(p.id);
-    if (f && isText(p.says) && p.says !== 'shows') say(isText(f.no_picture) || f.evidence?.[0] !== p.picture, `${p.id}: ${p.picture} does not show it to somebody who was not there (${p.says}${isText(p.why) ? `: ${p.why}` : ''}). Take another picture, or say in no_picture what stands in its place`);
+  // somebody who was not there held every finding beside its picture
+  const shown = [...findings.values()].filter((f) => f.state !== 'fixed' && isTexts(f.evidence) && f.evidence.length), results = path.join(run, 'results');
+  out.push(...problemsOfPictures(run, shown, heavy && existsSync(results) && readdirSync(results).some((f) => /^check.*\.json$/.test(f))));
+
+  // whoever did not write it has read it beside its sources
+  if (data.answered !== undefined) say(isObject(data.answered) && Object.values(data.answered).every(isText), 'answered: {"what was held against the report": "why it stays as it is"}');
+  if (data.reading_not !== undefined) say(isText(data.reading_not), 'reading_not: why nobody but its writer read the report, in words');
+  out.push(...unreadOf(run, data));
+
+  // a real place: what was made there is gone or told of, and what it did not let anybody try is told
+  for (const line of waitsOfSpaces(run)) say(false, line);
+  const waits = waitingToGo(run);
+  say(!waits.length, `${waits.length} records that the check made in a real place wait to be removed: ${waits.map((w) => [w.n, w.made, w.id].filter(Boolean).join(' ')).join(', ')}. Remove each and see that it is gone, then: audit.mjs made gone ${waits[0]?.n} "how it was seen", or for one that stays: audit.mjs made stays ${waits[0]?.n} "why, and where it stands"`);
+  if (data.place !== undefined) {
+    const at = data.place, count = (n) => Number.isInteger(n) && n >= 0;
+    say(isObject(at) && isTexts(at.real) && at.real.length && at.real.every((o) => /^https?:\/\//.test(o)) && isObject(at.held) && ['pay', 'send', 'write', 'erase'].every((k) => count(at.held[k]))
+      && count(at.made) && count(at.gone) && Array.isArray(at.stays) && at.stays.every((s) => isObject(s) && isText(s.what) && isText(s.why)) && [undefined, true].includes(at.signedIn) && (at.spaces === undefined || areSpaces(at.spaces)),
+    'place: written by "report" from what the run holds, {"real": [address], "held": {"pay", "send", "write", "erase"}, "made", "gone", "stays": [{"what", "why"}], "spaces": [{"name", "gone" or "stays" or "returned" or "kept" or "failed"}]}. Take it out, and it is written again');
   }
+  if (data.updated !== undefined) say(Array.isArray(data.updated) && data.updated.every((u) => isObject(u) && isText(u.address) && [u.from, u.to].every((at) => /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(at))), 'updated: written by "report" from what the run holds, [{"address", "from", "to"}]. Take it out, and it is written again');
+  const real = realOf(run);
+  if (real.length || data.place) say(Array.isArray(data.boundaries) && data.boundaries.length, `boundaries: the run was on a real place${real.length ? ` (${real.join(', ')})` : ''}, and what it did not let anybody try has to be told. A place that is in truth for trying: audit.mjs place URL --is trial --says "who said so, and where it stands"`);
 
   // from hand to hand
   rows('handoffs').forEach((h, i) => {
@@ -372,22 +411,29 @@ function eachText(value, at, act) {
   else if (isObject(value)) for (const [k, v] of Object.entries(value)) eachText(v, at ? `${at}.${k}` : k, act);
 }
 
-const JARGON = /(?<![\p{L}\p{N}_./])(?<![A-Za-z0-9]-)(?:README|API|JSON|HTTP|HTML|CSS|DOM|SQL|null|undefined|endpoint|cookies?|commit|back-?end|front-?end|localStorage|retest|(?:apps?|src|lib|packages|pages|server|client|public)\/[\w./-]+|[\w./-]+\.(?:m?[jt]sx?|py|rb|php|go|java|cs|vue|svelte|liquid|css|html|json|ya?ml|sql|env))(?![\p{L}\p{N}_])|(?<=^|[\s(\u200e])\/[a-z][\w/-]*|(?<![\p{L}\p{N}_./])[a-z]\w*\.(?:[a-z]+[A-Z]\w*|(?!(?:com|net|org|co|io|il|uk|eu|app|dev|shop|store|site|info|ai|me|test|local|edu|gov)(?![\w-]))[a-z]{2,}(?![\w.]))|(?<!\p{L})[והבלמש]{0,2}עדשה \d+|(?<!\p{L})[Ll]ens \d+|(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)(?:sweep|check|needs)-\d+(?![\w-])|(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)ux-(?:tester|sweeper|checker|examiner)s?(?![\w-])|(?<!\p{L})[והבלמש]{0,2}(?:עוגיי?ה|עוגיות|קומיט|אנדפוינט|באק-?אנד|פרונט-?אנד|רינדור)(?!\p{L})/gu;
+const JARGON = /(?<![\p{L}\p{N}_./])(?<![A-Za-z0-9]-)(?:README|API|JSON|HTTP|HTML|CSS|DOM|SQL|null|undefined|endpoint|cookies?|commit|back-?end|front-?end|localStorage|retest|(?:apps?|src|lib|packages|pages|server|client|public)\/[\w./-]+|[\w./-]+\.(?:m?[jt]sx?|py|rb|php|go|java|cs|vue|svelte|liquid|css|html|json|ya?ml|sql|env))(?![\p{L}\p{N}_])|(?<=^|[\s(\u200e])\/[a-z][\w/-]*|(?<![\p{L}\p{N}_./])[a-z]\w*\.(?:[a-z]+[A-Z]\w*|(?!(?:com|net|org|co|io|il|uk|eu|app|dev|shop|store|site|info|ai|me|test|local|edu|gov)(?![\w-]))[a-z]{2,}(?![\w.]))|(?<!\p{L})[והבלמש]{0,2}עדשה \d+|(?<!\p{L})[Ll]ens \d+|(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)(?:sweep|check|needs)-\d+(?![\w-])|(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)ux-(?:tester|sweeper|checker|examiner|reader)s?(?![\w-])|(?<!\p{L})[והבלמש]{0,2}(?:עוגיי?ה|עוגיות|קומיט|אנדפוינט|באק-?אנד|פרונט-?אנד|רינדור)(?!\p{L})/gu;
+/** The names that the package gives to its own things: those that are no word of any language, and those that are plain words in English alone. */
+const OWN = /(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?:left_out|round_not|round_names|not_so|not_for_me|not_played|not_tried|seen_on_the_way|panel_not|work_not|cast_not|reading_not|exam-\d+|(?:hand|need|way|word|missed|suspicion|other|left|forgot|pile|slow|sum)-\d+)(?![\w-])/g;
+const OWN_ENGLISH = /(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?:real|pretended|decisions|round|brought|handoffs|boundaries|lessons|scenarios|findings|conclusions|proposals|coverage|mended|through|stopped|caught|unused|friction|partial|blocked|untested|silent|judgement|sweep|check)(?![\w-])/g;
 /** What the person reads. `cause` and the like are for whoever mends. */
-const READ = { '': ['project', 'scope', 'summary'], findings: ['title', 'where', 'happened', 'impact', 'fix', 'check'], conclusions: ['title', 'says'], proposals: ['title', 'gives', 'how', 'first_step'], decisions: ['question', 'recommend', 'why', 'otherwise'], real: ['try', 'watch'], scenarios: ['goal', 'observed'], handoffs: ['what', 'sees', 'back'], left_out: ['why'] };
+const READ = { '': ['project', 'scope', 'summary'], findings: ['title', 'where', 'happened', 'impact', 'fix', 'stays', 'elsewhere', 'check'], conclusions: ['title', 'says'], proposals: ['title', 'gives', 'how', 'first_step'], decisions: ['question', 'recommend', 'why', 'otherwise'], real: ['try', 'watch'], scenarios: ['goal', 'observed'], handoffs: ['what', 'sees', 'back'], left_out: ['why'] };
 
 /** Words that only a programmer knows, where the person reads: "U3.happened: JSON". What is quoted from the screen stays as it is. `names` are those that the map gives to what can be done. */
 export function jargonOf(data, names = []) {
   const out = [], look = (text, at) => {
     const said = isText(text) ? text.replace(/"[^"]*"|«[^»]*»|“[^”]*”|'[^']*'/g, ' ') : '', whole = new Set(said.match(/[a-z][\w-]*\.[\w-]+/g) ?? []);
-    const met = [...new Set([...said.match(JARGON) ?? [], ...names.filter((name) => whole.has(name))])];
+    const met = [...new Set([JARGON, OWN, ...(short(data.language) === 'en' ? [] : [OWN_ENGLISH])].flatMap((of) => said.match(of) ?? []).concat(names.filter((name) => whole.has(name))))];
     if (met.length) out.push(`${at}: ${met.join(', ')}`);
   };
   for (const [field, names] of Object.entries(READ)) {
     (field ? rowsOf(data[field]) : [data]).forEach((row, i) => names.forEach((name) => look(row[name], `${field ? `${row.id ?? `${field}[${i}]`}.` : ''}${name}`)));
   }
+  for (const f of rowsOf(data.findings)) if (isObject(f.risk)) eachText(f.risk, `${f.id}.risk`, look);
   if (isObject(data.next)) eachText(data.next, 'next', look);
   eachText(data.boundaries, 'boundaries', look);
+  eachText(data.pretended, 'pretended', look);
+  rowsOf(data.calendar).forEach(({ what, not, moved }, i) => eachText({ what, not, moved }, `calendar[${i}]`, look));
+  rowsOf(data.not_tried).forEach(({ what, why }, i) => eachText({ what, why }, `not_tried[${i}]`, look));
   eachText(data.keep, 'keep', look);
   if (isObject(data.group)) for (const side of ['agree', 'split']) rowsOf(data.group[side]).forEach((row, i) => look(row.says, `group.${side}[${i}].says`));
   return out;

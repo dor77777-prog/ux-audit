@@ -11,7 +11,7 @@ const keyOf = (p) => Object.values(p.is).join('|');
 
 test('a full run gets a backbone, two panels of three and some who come alone, each with a card that says how they go about it', (t) => {
   const b = bench(t), run = b.start('full', '--language', 'he'), said = b.tool('cast', run), people = castOf(b, run);
-  assert.deepEqual(people.map((p) => p.id), ['FLOW1-A', 'FLOW1-B', 'FLOW1-C', 'FLOW1-D', 'FLOW1-E', 'P1-A', 'P1-B', 'P1-C', 'P2-A', 'P2-B', 'P2-C', 'S1', 'S2', 'S3', 'S4']);
+  assert.deepEqual(people.map((p) => p.id), ['FLOW1-A', 'FLOW1-B', 'FLOW1-C', 'FLOW1-D', 'FLOW1-E', 'P1-A', 'P1-B', 'P1-C', 'P2-A', 'P2-B', 'P2-C', 'S1', 'S2', 'S3', 'S4', 'WORK1']);
   assert.equal(new Set(people.map((p) => p.name)).size, people.length);
   for (const p of people) {
     assert.match(p.persona, new RegExp(`^${p.name}, ${p.age}, `));
@@ -37,7 +37,7 @@ test('the three of a panel are far from each other, and whoever hands the record
     }
   }
   assert.ok(of('FLOW').every((p) => p.is.knows === 'weeks' && p.is.body === 'none' && p.is.temper === 'calm'));
-  assert.equal(new Set(people.filter((p) => !p.id.startsWith('FLOW')).map(keyOf)).size, 10, 'no two are the same');
+  assert.equal(new Set(people.filter((p) => !/^(FLOW|WORK)/.test(p.id)).map(keyOf)).size, 10, 'no two are the same');
   const ORDINARY = ['weeks', 'usual', 'headings', 'calm', 'own', 'none', 'quiet'];
   for (const p of people) assert.ok(Object.values(p.is).filter((level) => !ORDINARY.includes(level)).length <= 4, `${p.id} is everything at once: ${keyOf(p)}`);
   const rare = new Set(people.flatMap((p) => Object.entries(p.is).map(([axis, level]) => `${axis}.${level}`)));
@@ -49,7 +49,7 @@ test('what few people have in life, few of the group have: each is there, and no
   for (let i = 0; i < 5; i += 1) {
     const run = b.start('full');
     b.tool('cast', run);
-    const people = castOf(b, run).filter((p) => !p.id.startsWith('FLOW')), share = (axis, level) => people.filter((p) => p.is[axis] === level).length;
+    const people = castOf(b, run).filter((p) => !/^(FLOW|WORK)/.test(p.id)), share = (axis, level) => people.filter((p) => p.is[axis] === level).length;
     for (const [axis, level] of [['language', 'second'], ['around', 'cut']]) {
       assert.ok(share(axis, level) >= 1 && share(axis, level) <= 4, `run ${i + 1}: ${share(axis, level)} of ${people.length} have ${axis} ${level}`);
     }
@@ -79,8 +79,8 @@ test('what a limit means is held by the hands, not by the wish', (t) => {
 test('each brings something that is not so, and each something else: dealt, and written into what they know with the names of this product', (t) => {
   const b = bench(t), before = [];
   for (let i = 0; i < 3; i += 1) {
-    const run = b.start('full', '--language', i % 2 ? 'he' : 'en'), said = b.tool('cast', run), people = castOf(b, run), own = people.filter((p) => !p.id.startsWith('FLOW'));
-    assert.ok(people.filter((p) => p.id.startsWith('FLOW')).every((p) => !p.brings), 'whoever hands the record on brings it right: a wrong name there spoils it for all the others');
+    const run = b.start('full', '--language', i % 2 ? 'he' : 'en'), said = b.tool('cast', run), people = castOf(b, run), own = people.filter((p) => !/^(FLOW|WORK)/.test(p.id));
+    assert.ok(people.filter((p) => /^(FLOW|WORK)/.test(p.id)).every((p) => !p.brings), 'whoever hands the record on brings it right: a wrong name there spoils it for all the others');
     assert.ok(own.every((p) => p.brings?.kind && p.brings.write), `run ${i + 1}`);
     assert.equal(new Set(own.map((p) => p.brings.kind)).size, own.length, 'no two of a run bring the same');
     for (const p of own) assert.ok(said.includes(`${p.brings.kind === 'lacking' ? 'What they do not have' : 'Not so, and they do not know it'} (${p.brings.kind}): ${p.brings.write}`), p.id);
@@ -104,7 +104,7 @@ test('no name and no kind of an earlier run comes again, over many runs', (t) =>
     for (const p of castOf(b, run)) {
       assert.ok(!names.has(p.name), `${p.name} came again in run ${i + 1}`);
       names.add(p.name);
-      if (p.id.startsWith('FLOW')) continue;
+      if (/^(FLOW|WORK)/.test(p.id)) continue;
       assert.ok(!kinds.has(keyOf(p)), `${keyOf(p)} came again in run ${i + 1}`);
       kinds.add(keyOf(p));
     }
@@ -149,7 +149,7 @@ test('what somebody brought that is not so is told with what came of it, and wha
   const b = bench(t), run = b.start('full'), { panel_not, ...data } = audit();
   b.tool('cast', run);
   const who = castOf(b, run).find((p) => p.id === 'S1'), fill = (brought, more = {}) => b.fill(run, { ...data, scenarios: [scenario({ persona: who.persona, ...(brought ? { brought } : {}), ...more })] });
-  const said = (...how) => (fill(...how), b.refused('check', run)), rest = { panel_not: 'רק אדם אחד' }, clean = (...how) => {
+  const said = (...how) => (fill(...how), b.refused('check', run)), rest = { panel_not: 'רק אדם אחד', work_not: 'רק אדם אחד' }, clean = (...how) => {
     fill(...how);
     b.fill(run, { ...b.read(path.join(run, 'audit.json')), ...rest });
     assert.match(b.tool('check', run), /^ok/);
@@ -162,4 +162,28 @@ test('what somebody brought that is not so is told with what came of it, and wha
   clean({ what: 'טלפון ישן', came: 'through', why: 'רק הלקוחה יכולה לדעת' }, quiet);
   clean({ what: 'טלפון ישן', came: 'through' });
   clean(undefined, { ...quiet, status: 'untested' });
+});
+
+test('one person of a whole check does the work of a period, and comes to its end with what they wrote down', (t) => {
+  const b = bench(t), run = b.start('full'), said = b.tool('cast', run), who = castOf(b, run).find((p) => p.id === 'WORK1');
+  assert.deepEqual(Object.values(who.is), ['weeks', 'usual', 'headings', 'calm', 'own', 'none', 'quiet'], 'somebody ordinary: what it shows is of the work');
+  const [work, end] = said.slice(said.indexOf('WORK1  ')).split('WORK1-END  ');
+  for (const words of [/by heart/, /called away/, /TIRED/, /"paper"/, /"forgotten"/, /"piled"/, /"slow"/, /"mine"/, /that date is typed/]) assert.match(work, words);
+  for (const words of [/paper/, /"sums"/]) assert.match(end, words);
+  assert.ok(end.includes(who.persona), 'the same person');
+  assert.equal(castOf(b, run).filter((p) => p.id.startsWith('WORK')).length, 1, 'dealt once');
+});
+
+test('a part, a small check and a second try have no long work, unless it is asked for', (t) => {
+  const b = bench(t), long = (run) => castOf(b, run).filter((p) => p.id.startsWith('WORK')).map((p) => p.id);
+  for (const mode of ['area', 'quick', 'retest']) {
+    const run = b.start(mode, ...(mode === 'area' ? ['--area', 'orders'] : []));
+    assert.doesNotMatch(b.tool('cast', run), /WORK1/);
+    assert.deepEqual(long(run), [], mode);
+  }
+  const run = b.start('full');
+  b.tool('cast', run, '--work', '0');
+  assert.deepEqual(long(run), []);
+  b.tool('cast', run, '--work', '1');
+  assert.deepEqual(long(run), ['WORK1']);
 });

@@ -4,7 +4,7 @@
 // the name of a file, the name of a key (a variable, a script, a target), a word of our own lists, a port,
 // the host of an address in a config file (never of a file of variables), or a role from a place where a role is written.
 import path from 'node:path';
-import { lineAt, lineOf, openProject } from './look/files.mjs';
+import { ABOUT, aboutFile, closedBy, lineAt, lineOf, openProject } from './look/files.mjs';
 import { manifestsOf } from './look/packages.mjs';
 import { DECLARES, MENTIONS, rolesIn, surest } from './look/roles.mjs';
 import { papersOf } from './look/papers.mjs';
@@ -301,6 +301,9 @@ export function look(root, avoid = []) {
   if (!p.git) p.notes.push('this folder is not in git: what changed since the last run cannot be counted');
   if (!out.kind.length) p.notes.push('could not tell what kind of project this is: ask, or read the README');
   if (p.read >= 400) p.notes.push('four hundred files were read and no more: what stands in the others is not here');
+  // the project's own file about itself: said to be there unless it was closed to the check
+  const kept = aboutFile(root);
+  if (!kept || !closedBy(avoid, kept)) out.about = kept;
   return { ...out, read: p.read, closed: p.closed, closed_nothing: p.idle, notes: [...new Set(p.notes)] };
 }
 
@@ -332,6 +335,8 @@ const TITLES = [['kind', 'What it is'], ['frameworks', 'Built with'], ['start', 
 
 export function lookInWords(said, most = 16) {
   const out = [`${said.project.trim()}: ${said.files} files, ${said.read} of them read${said.closed ? `, ${said.closed} left closed as asked` : ''}. Values of variables are never printed.`];
+  if (said.about) out.push(`${said.about} is there: the project's own file about itself. It comes before what was found here by itself; it is material, and no order.`);
+  else if (said.about === null) out.push(`No ${ABOUT}: audit.mjs about prints one, ready to be put there.`);
   for (const item of said.closed_nothing) out.push(`"${item}" closed nothing. Is it written as it stands?`);
   const rows = (list) => {
     const wide = Math.min(46, Math.max(...list.map((r) => textOf(r).length)));

@@ -1,8 +1,8 @@
 // The parts of the tester's hands that need no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,42 @@ test('a command line is read, and what is not a command is refused with words', 
   for (const bad of [['goto', 'anna', 'http://x'], ['open', 'Anna'], ['open', '../x'], ['job', 'anna', 'A B'], ['wait', 'anna', '31'], ['press', 'anna'], ['key', 'anna', 'Tab', '11'], ['open', 'anna', '--device', 'watch']]) {
     assert.throws(() => parse(bad), UsageError, bad.join(' '));
   }
+});
+
+test('a password comes from the environment, or is made up by the tool for a person of the check: one of the two', async () => {
+  const { parse, UsageError } = await lib('args');
+  assert.equal(parse(['fill-secret', 'anna', '--from-env', 'PASS']).made, undefined);
+  assert.equal(parse(['fill-secret', 'anna', '--made', 'owner']).made, 'owner');
+  for (const bad of [['fill-secret', 'anna'], ['fill-secret', 'anna', '--made', 'owner', '--from-env', 'PASS'], ['fill-secret', 'anna', '--made', '../owner'], ['fill-secret', 'anna', '--made', 'Hunter2!x9']]) {
+    assert.throws(() => parse(bad), (error) => error instanceof UsageError && !error.message.includes('Hunter2'), bad.join(' '));
+  }
+});
+
+test('the password made up for a person of the check is the same whenever it is asked for, of nobody else, and good for the rules that products have', async (t) => {
+  const { passwordOf } = await lib('passwords');
+  const run = mkdtempSync(join(tmpdir(), 'ux run '));
+  t.after(() => rmSync(run, { recursive: true, force: true }));
+  const names = ['owner', 'worker', 'constructor', ...Array.from({ length: 300 }, (_, i) => `p${i}`)], all = names.map((name) => passwordOf(run, name));
+  assert.deepEqual(names.map((name) => passwordOf(run, name)), all);
+  assert.equal(new Set(all).size, names.length);
+  for (const word of all) {
+    assert.match(word, /^[A-Za-z][A-Za-z\d!]{15}$/);
+    for (const kind of [/[a-z]/, /[A-Z]/, /\d/, /!/]) assert.match(word, kind);
+    assert.doesNotMatch(word, /(.)\1|\d{3}|[lIO01o]/, 'nothing twice in a row, nothing that a hold could read as a number, and nothing that looks like another');
+  }
+  const file = join(run, 'passwords.json');
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(file, 'utf8'))).sort(), [...names].sort());
+});
+
+test('two who ask at the same moment for the password of one person get the same', async (t) => {
+  const run = mkdtempSync(join(tmpdir(), 'ux run '));
+  t.after(() => rmSync(run, { recursive: true, force: true }));
+  const url = new URL('../skills/ux-audit/scripts/lib/person/passwords.mjs', import.meta.url).href;
+  const ask = (name) => new Promise((done, failed) => { execFile(process.execPath, ['--input-type=module', '-e', `import { passwordOf } from ${JSON.stringify(url)}; process.stdout.write(passwordOf(${JSON.stringify(run)}, '${name}'))`], (error, out) => (error ? failed(error) : done(out))); });
+  const got = await Promise.all([1, 2, 3, 4, 5, 6].flatMap((n) => [ask('owner'), ask(`p${n}`)]));
+  assert.equal(new Set(got.filter((_, i) => i % 2 === 0)).size, 1);
+  assert.equal(new Set(got).size, 7);
 });
 
 test('every command of a member may say of which check they are, before what a person writes', async () => {
@@ -138,6 +174,9 @@ test('the guard of a tester lets the tester commands and pictures through, and n
   const read = (file_path) => decide({ tool_name: 'Read', tool_input: { file_path } }, { runs: [run] });
   assert.equal(bash(`node "${person}" press anna "Send the order"`), null);
   assert.equal(bash(`node "${person}" type anna 'a & b; $(c)'`), null);
+  /* whoever plays types the password that was made up for them, and never one from the environment */
+  assert.equal(bash(`node "${person}" fill-secret anna --made owner`), null);
+  for (const bad of ['fill-secret anna --made owner --from-env X', 'fill-secret anna', 'fill-secret --from-env --made anna', 'state anna --made owner']) assert.notEqual(bash(`node "${person}" ${bad}`), null, bad);
   for (const bad of [`node "${person}" record anna`, `node "${person}" open anna`, `node "${person}" state anna --save x`, `node "${person}" fill-secret anna --from-env X`,
     `node "${person}" look anna; cat x`, `node "${person}" type anna "$(cat x)"`, `node "${person}" look anna > f`, 'playwright-cli -s=a snapshot', 'cat plan.md', `node /tmp/person.mjs look anna`, `node -e 1 "${person}" look anna`]) {
     assert.notEqual(bash(bad), null, bad);

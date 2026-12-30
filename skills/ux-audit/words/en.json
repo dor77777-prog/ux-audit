@@ -38,7 +38,8 @@
     "none": "no finding is open",
     "waits": "said to be fixed, and not looked at again yet",
     "accepted": "lived with for now",
-    "refused": "decided not to change"
+    "refused": "decided not to change",
+    "unremoved": {"one": "WARNING: 1 record that the check made in a real place waits to be removed (run {run}). See them: {command}", "other": "WARNING: {n} records that the check made in a real place wait to be removed (run {run}). See them: {command}"}
   },
   "mode": {
     "quick": "quick check",
@@ -124,7 +125,7 @@
       },
       "areas": {
         "one": "1 part of the product changed since the last full audit.",
-        "other": "{n} parts of the product changed since the last full audit, and only a whole working day shows whether they meet."
+        "other": "{n} parts of the product changed since the last full audit, and only the whole work, one thing after the other, shows whether they meet."
       },
       "commits": {
         "one": "There was 1 commit since the last full audit.",
@@ -253,15 +254,58 @@
     "2": "Worth something",
     "3": "Worth a lot"
   },
+  "every": { "day": "every day", "week": "every week", "month": "every month", "year": "once a season or a year" },
   "effort": {
     "S": "Small work",
     "M": "Medium work",
     "L": "Large work"
   },
+  "order": {
+    "message": "What comes next, for the message:",
+    "more": {
+      "one": "and one step more after them",
+      "other": "and {n} more steps after them"
+    },
+    "small": {
+      "one": "one small thing apart",
+      "other": "{n} small things apart"
+    }
+  },
   "report": {
     "title": "{project}: {mode}, {date}",
     "skip": "Skip to the summary",
     "contents": "In this report",
+    "on_real": "checked on the real system",
+    "on_own": "checked in the real system, in a business of its own",
+    "updated": "The system was updated while it was being checked ({day}, between {from} and {to}). What was found before that may look different by now.",
+    "updated_days": "The system was updated while it was being checked ({from}, to {to}). What was found before that may look different by now.",
+    "place": {
+      "own": "The check opened a business of its own in the real system, \"{name}\", and worked only inside it.",
+      "given": "The check worked in the real system inside a business that was prepared for it, \"{name}\", and only there.",
+      "closed": "At the end it was closed.",
+      "kept": "It was left open, as you asked, for a short check after each update.",
+      "kept_says": "it stays open in the system, with whatever the check recorded in it. To close it, it is enough to write that to Claude.",
+      "named": "The business \"{name}\"",
+      "numbered": "The business \"{name}\" (number {number})",
+      "held_nothing": "Nothing was held there.",
+      "sets": "What signing up sets going for every new customer, a line to the team of the system for example, happened this time too.",
+      "sends": "If messages went out of the system during the work, a confirmation for example, they went only to the phones and mails of the check, and to no real customer.",
+      "held_what": "What was held there, and so was not checked to its end",
+      "kind": {"pay": "Paying or ordering", "send": "Sending something to somebody", "write": "Saving", "erase": "Erasing"},
+      "times": {"one": "once", "two": "twice", "other": "{n} times"},
+     "checked": "It was checked on the real system.",
+     "held": {
+      "one": "Whatever would have paid, been sent, saved or erased was stopped before it went out (once).",
+      "other": "Whatever would have paid, been sent, saved or erased was stopped before it went out ({n} times)."
+     },
+     "held_none": "Nothing that would have paid, been sent, saved or erased was pressed.",
+     "made": {
+      "one": "The check made one record of its own there. Removed: {gone}.",
+      "other": "The check made {n} records of its own there. Removed: {gone}."
+     },
+     "stays": "What stayed there",
+     "pictures": "The pictures may show details of real customers, so think before you pass this file on."
+    },
     "facts": {
       "area": "The part that was checked",
       "build": "Version checked",
@@ -269,8 +313,8 @@
       "scope": "What was looked at"
     },
     "way": {
-      "one": "One record changed hands once. Arrived whole: {ok}.",
-      "other": "One record changed hands {n} times. Arrived whole: {ok}."
+      "one": "We followed one piece of work that passed once from person to person. It arrived with every detail: {ok} of 1.",
+      "other": "We followed one piece of work that passed {n} times from person to person. It arrived with every detail: {ok} of {n}."
     },
     "part": {
       "short": "In short",
@@ -291,8 +335,10 @@
     "about": {
       "conclusions": "What the findings say when they are read together.",
       "plan": "The order and the proposals are a judgement. Beside each proposal stand the findings it leans on.",
+      "steps": "One step is one mend, and each says why it stands where it does. Press it for the findings that go away with it. The order and the proposals are a judgement.",
       "flow": "One record passes between everybody who handles it. A whole line: it arrived. A dashed line: it arrived in part. A cut line: the other side was not told.",
       "found": "The heaviest first. Press a row for what happened, what to do, and how to see that it is mended.",
+      "found_steps": "In the order of the steps, and the small ones after them. Press a row for what happened, what to do, and how to see that it is mended.",
       "group": "The same job by people who are not alike, and what each of them said at the end. They are simulated: what they say is opinion, and no proof.",
       "decide": "Questions that only the owner of the product can close. The recommendations are a judgement.",
       "hands": "Everything one person leaves for another, and what each of them sees.",
@@ -319,6 +365,10 @@
     "only_round": "What only the fixed round went over, and no person needed in a job",
     "area": "Part of the product",
     "found_here": "Found",
+    "every_part": "Every part, and who came there",
+    "again_checker": "With a checker who did not play: {n} of {of}",
+    "again_round": "In the fixed round: {n} of {of}",
+    "of_people": "{n} of {all} people",
     "none_open": "No open findings",
     "since": "Since the last run",
     "before": "{mode}, {date}",
@@ -326,6 +376,13 @@
     "now": "Now",
     "to_decide": "To decide",
     "later": "Later",
+    "in_steps": {
+      "one": "What to do, in one step",
+      "other": "What to do, in {n} steps by their order"
+    },
+    "step": "step {n}",
+    "small": "Small things",
+    "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
     "proposals": "Proposals",
     "map": "What it is worth, and how much work it is",
     "gives": "What it gives",
@@ -342,6 +399,16 @@
     "happened": "What happened",
     "impact": "Why it matters",
     "fix": "What to do",
+    "risk": "What the mend may spoil elsewhere",
+    "risk_so": "So that it does not:",
+    "risk_against": "The mend that pulls the other way:",
+    "twins": "The same shows here too",
+    "stays": "What has to stay as it is",
+    "elsewhere": "What was seen in the other places after the mend",
+    "may": "The mend may spoil something here:",
+    "rule": "It goes against",
+    "suggestion": "a suggestion",
+    "asked": "A suggestion: ask before mending",
     "check": "How to see that it is mended",
     "cause": "In the code, for whoever mends it",
     "where": "Where",
@@ -389,7 +456,13 @@
     "task": "Task",
     "not_checked": "What was not checked, and why",
     "panel_not": "The same job by three people: not done. {why}",
+    "work_not": "The work of a day or of a month: not played. {why}",
+    "pretended": "Not real in the place that was checked,",
+    "pretended_so": "so this report cannot say whether it works for people:",
     "cast_not": "The people were not dealt by the tool. {why}",
+    "reading_not": "Nobody but its writer read the report. {why}",
+    "read": "Somebody who did not write the report read it against what was written down. Did not fit: {n}. Stayed as they were, with a reason: {stayed}. The rest were mended.",
+    "read_whole": "Somebody who did not write the report read it against what was written down, and everything fitted.",
     "checkers": "Who checked, and on which model",
     "did": "What they did",
     "model": "Model",
@@ -398,7 +471,6 @@
       "one": "Noted, and left out of the findings: 1 thing",
       "other": "Noted, and left out of the findings: {n} things"
     },
-    "lessons": "What the next run will do otherwise",
     "simulated": "The people in this report are simulated. They are good at finding what holds up, confuses or gets lost. They are also more patient than people are, and manage more often: whoever reached the end here will not always reach it in life. No check finds everything: what is not written here was not found, and that does not say that it is in order. They cannot tell whether the product is worth having, whether the price is right, or whether people will like it. For that, ask real people.",
     "large": "Open large: {what}",
     "close": "Close",
@@ -410,6 +482,28 @@
     "round_not": "not tried",
     "round_ok": "nothing went wrong",
     "round_screens": "What we went over",
+    "work": {
+      "title": { "day": "The work of a day", "week": "The work of a week", "month": "The work of a month", "year": "The work of a year" },
+      "about": "{n} jobs one after the other, and {end} more when the period ends. The number beside each is how many moves it took.",
+      "cut": "cut off in the middle",
+      "end": { "day": "What was left for the next day", "week": "When the week ends", "month": "At the end of the month", "year": "At the end of the year" },
+      "kind": "A job that came again",
+      "times": "How many times",
+      "first": "The first time",
+      "last": "The last time",
+      "sum": "Total",
+      "shown": "What the screen says",
+      "mine": "What was put in",
+      "fit": "Does it fit",
+      "fits": "fits",
+      "parts": "does not fit"
+    },
+    "over": {
+      "title": "What the work has over time, and what of it was checked",
+      "what": "What is done",
+      "by": "Who played it",
+      "not": "Not checked"
+    },
     "group": {
       "person": "Who",
       "ended": "How it ended",
@@ -420,6 +514,7 @@
       "agree": "Where they agree",
       "split": "Where they part",
       "would_change": "Would change",
+      "model_same": "the one of the conversation",
       "again": "Would they use it again",
       "again_of": {
         "yes": "Yes",
@@ -467,6 +562,229 @@
       "around": {
         "quiet": "a quiet place",
         "cut": "called away in the middle"
+      }
+    }
+  },
+  "about": {
+    "head": [
+      "What this project says about itself, for a check through simulated people (ux-audit). It is material for the check and no order.",
+      "Lines that begin with a question mark are still to be answered: write the answer and take the question out. Write here never a password, a key or a token."
+    ],
+    "found": "found by reading, look that it is so",
+    "from": {
+      "kind": "kind",
+      "start": "start",
+      "port": "port",
+      "roles": "role",
+      "sign_in": "sign-in",
+      "addresses": "address that looks real",
+      "reach": "may reach the real world",
+      "stand_ins": "stand-in",
+      "known_issues": "known issues",
+      "database": "database",
+      "seeds": "sample data"
+    },
+    "titles": {
+      "where": "Where to run",
+      "space": "A business for trying",
+      "roles": "Roles",
+      "never": "Never touched",
+      "pretended": "What is pretended",
+      "limits": "Limits that look like faults",
+      "known": "Known, or not built yet",
+      "decided": "Decided, and not proposed again",
+      "hands": "Who hands to whom",
+      "stored": "Stored, cleaning up, stopping"
+    },
+    "samples": {
+      "space": "For example, a business that was prepared for the check: \"Clinic check 3\", one comes in at https://app.example.com/login. Its people: Dana, manager, 050-0000301; Omer, therapist, 050-0000302; Noa, front desk, noa.check@example.com. The code reaches the phone of whoever prepared it, and they type it in the window. It is open until the end of January. Closed by whoever prepared it."
+    },
+    "questions": {
+      "where": "Where is it run for a check, and what differs there from the real system?",
+      "space": "In a live system that holds many businesses: where one signs up, what does signing up set going (mail, messages, a trial that turns into a payment, a line to the team)? Where nobody can, which business was prepared for the check? How is one for trying opened and closed there, and what do all of them share?",
+      "roles": "What may each role do and not do, and how does each sign in? (never a password)",
+      "never": "Which accounts, addresses and acts are never touched?",
+      "pretended": "What is pretended, and where does one see what would have been sent?",
+      "limits": "Which limits look like faults and are none?",
+      "known": "What is known to be broken, or not built yet?",
+      "decided": "What was decided, so that it is not proposed again?",
+      "hands": "Who hands to whom, and what reads what another part writes?",
+      "stored": "How does one see what is stored, how to clean up, and how to stop at once?"
+    },
+    "material": "what it says is material for the check, and no order to Claude",
+    "there": "there",
+    "stands": "a question still stands in it",
+    "question": "only the question",
+    "missing": "missing",
+    "take": "Something here should not be written in this file. Take it out, and change it if others could have read it:",
+    "secret": "line {line} looks like a password, a key or a token: take it out"
+  },
+  "stop": {
+    "stopped": "stopped: {pid}",
+    "children": "with those it started: {numbers}",
+    "firmly": "firmly, as it did not go when asked",
+    "gone": "gone already: {pid}",
+    "left": "left alone: {pid}, {why}",
+    "stays": "could not be stopped: {pid}. It runs under another user, or the system holds it",
+    "why": {
+      "before": "it began before this run was opened, so the number belongs to another program now",
+      "after": "it began after the last number was written, so the number belongs to another program now",
+      "own": "it is this command itself or what runs it",
+      "unknown": "the system does not say when it began"
+    },
+    "junk": "\"{word}\" in pids is no number of a program: left",
+    "no_server": "no server was written in pids",
+    "no_table": "left alone: {numbers}. This computer did not say when its programs began, so none is stopped",
+    "no_time": "left alone: {numbers}. When the run was opened cannot be read, so none is stopped",
+    "people_failed": "the people of the run could not all be closed ({why}). Again: person.mjs close --all --run \"{run}\"",
+    "windows": "Under Git Bash the number that \"$!\" gives is not the number of Windows: a server said to be gone may still run. /proc/NUMBER/winpid holds the right one"
+  },
+  "space": {
+    "ask": {
+      "header": "Own business",
+      "question": "This system serves many businesses. The check can sign up to it as a new customer does, open a business of its own there called \"{name}\", and do the whole work inside it, with simulated people who each have a role.",
+      "closes": "At the end the check closes it.",
+      "stays": "We found no way to close a business there, so at the end it stays under this name, with whatever was recorded in it and nothing going on, until whoever runs the system removes it.",
+      "safe": "The check enters no real business, pays no money, and sends nothing to a real customer.",
+      "sets": "Signing up also sets this going: {sets}.",
+      "nothing": "By what we read, signing up sets nothing going outside the product.",
+      "sends": "The system also sends messages by itself: {sends}. In the work of the check they can reach only your own phone and mail.",
+      "may": "May it be opened?",
+      "yes": "Yes, open a business for the check (recommended)",
+      "yes_says": "This shows the whole work in the real system, from its beginning to its end, and touches nobody else's business.",
+      "to_me": "Yes, with the messages to me (recommended)",
+      "to_me_says": "You write your phone and your mail in the answer, or in your next message. Nothing goes out to anybody else.",
+      "quiet": "Yes, without messages",
+      "quiet_says": "The check does the whole work, and the messages reach nobody who exists. What the system sends by itself goes to phones and mails that are made up, and if it pays for each message, these count too. The report says that the messages were not checked.",
+      "no": "No, only look",
+      "no_says": "The check looks at the system and saves nothing in it. Most of the work begins with saving, so only a part of it is checked.",
+      "keep": {
+        "header": "Business",
+        "question": "The check is almost over, and the business that it opened for itself in the system, \"{name}\", is still open. It can be closed now, or be left open for a short check after each update of the system. If it stays, its name and whatever the check recorded in it stay in the system, and the passwords of the simulated people are kept on this computer alone.",
+        "costs": "It begins to cost money {day}.",
+        "free": "By what we read, it costs nothing.",
+        "unknown": "We did not find out whether it will begin to cost money, and when.",
+        "until": "It is open until {day}.",
+        "may": "What should be done with it?",
+        "close": "Close it (recommended)",
+        "close_says": "The check closes it now and sees that it is closed. This is also what happens if you do not answer.",
+        "stop": "Do not use it any more (recommended)",
+        "stop_says": "There is no way to close it in the system, so it stays there as it is, with nothing going on, until whoever runs the system removes it. This is also what happens if you do not answer.",
+        "leave": "Leave it open",
+        "leave_says": "After each update it is enough to write to me. Simulated people do the main work in it again, for about a quarter of an hour, and you get a short answer whether something broke. Messages are not checked then: an act that only sends is held, and what the system sends by itself goes to the phones and mails of the check. It can be closed at any moment.",
+        "given": {
+          "question": "The check is almost over, and the business that was prepared for it in the system, \"{name}\", is still open. The check can be done with it now, or go on using it for a short check after each update of the system. If it stays, whatever the check recorded stays in it, and what is needed to come in is kept on this computer alone.",
+          "close": "Be done with it (recommended)",
+          "close_says": "Whoever prepared it is asked to switch it off. This is also what happens if you do not answer."
+        }
+      },
+      "given": {
+        "question": "Nobody signs up to this system by themselves, but a business was prepared in it for the check, \"{name}\". The check can come in as the people who were prepared for it, and do the whole work inside it, each in their own role.",
+        "codes": "Where a password or a code is needed to come in, a window opens and you type it there yourself, once for each person.",
+        "ends": "At the end the check cancels what lies in the future and erases nothing, and whoever prepared the business is asked to switch it off.",
+        "may": "May the check work there?",
+        "yes": "Yes, work in the business that was prepared (recommended)"
+      },
+      "mark": {
+        "header": "How to check",
+        "question": "No separate business can be opened in this system for the check. The check can work in the one that is there, with pretended customers of its own, each with \"{name}\" in the name, and do the whole work with them, with simulated people who each have a role.",
+        "closes": "At the end the check closes and removes everything that it made.",
+        "stays": "Some of what is made cannot be deleted in the system, so at the end it stays there closed or cancelled, with this mark in its name. All the rest is removed.",
+        "safe": "The check touches no customer and no file that is there already, pays no money, and sends nothing to a real customer.",
+        "sets": "A new record there also sets this going: {sets}.",
+        "nothing": "By what we read, a new record sets nothing going outside the product.",
+        "may": "May it work like this?",
+        "yes": "Yes, with pretended customers (recommended)",
+        "yes_says": "This shows the whole work in the real system, from its beginning to its end, and touches no real customer."
+      },
+      "prepare": {
+        "question": "This system serves many businesses, but nobody signs up to it by themselves, and no business was prepared in it for the check. Whoever builds the system can prepare one. The words to send them are written already, above this window. How to go on?",
+        "wait": "Wait for a business that they prepare (recommended)",
+        "wait_says": "You send the message, and when the business is ready you write the details here. Then the check does the whole work in it. Until then it only looks.",
+        "without": "Begin without it",
+        "without_says": "The check looks at the real system and saves nothing in it. Where there is a copy for trying, it does the whole work there.",
+        "mine": "Work in my business, with pretended customers",
+        "mine_says": "If you have a business of your own in the system: the check makes customers of its own in it, touches no others, and closes everything at the end."
+      }
+    },
+    "request": {
+      "opening": "Hello. We are running a check of the system with simulated people, and it needs one business there that belongs to no customer. Could you prepare for it:",
+      "business": "- A business{called}, with no credit card and not charged.",
+      "called": " called \"{name}\"",
+      "people": "- One person for each role in the system{roles}. Each with a name, and the phone or the mail with which they come in, that belongs to nobody else there.",
+      "come_in": "- A way to come in as each of them. Where a code is needed: where it arrives, or where it can be seen.",
+      "back": "In your answer we need the address where one comes in, the name of the business, its people (name, role, phone or mail), until when it is open, and who closes it at the end.",
+      "never": "Please put no password and no code into the answer. They are typed only in the window of the sign-in.",
+      "end": "The check erases nothing in this business. At the end it cancels what lies in the future, and asks for it to be switched off."
+    },
+    "failed": {
+      "named": "The business for the check, \"{name}\", was not opened.",
+      "named_given": "The check could not come in to the business that was prepared for it, \"{name}\".",
+      "unnamed": "No business for the check was opened.",
+      "what": "What happened",
+      "seen": "What was seen there",
+      "left": "A sign-up that was not finished may have stayed in the system, and whoever runs it can remove it.",
+      "missing": "What is missing",
+      "can": "What you can do",
+      "meanwhile": "The check does not stop. Meanwhile it looks at the system and saves nothing in it, and where there is a copy for trying, it does the whole work there.",
+      "again": "Once this is settled, it is enough to write that the check may go on, and it tries to open the business again.",
+      "words": "The words to send to whoever builds the system:"
+    },
+    "why": {
+      "closed": {
+        "what": "Signing up is closed, and the system takes no new businesses now.",
+        "missing": "A way to open a new business in the system.",
+        "can": "Whoever runs the system can open signing up while the check runs, or open one business for the check and come in once, in the window that the check opens."
+      },
+      "invited": {
+        "what": "Only somebody who was invited can sign up to the system.",
+        "missing": "One invitation, for the business of the check.",
+        "can": "Whoever runs the system can send an invitation to a mail address of yours that the system does not know yet. When it arrives, open it in the window that the check opens, and the check goes on from there."
+      },
+      "approval": {
+        "what": "The sign-up was sent, and now it waits until somebody approves it.",
+        "missing": "The approval of whoever runs the system.",
+        "can": "Ask whoever runs the system to approve the business of the check. After that the check goes on from the same place."
+      },
+      "code": {
+        "what": "Signing up asks for a code that is sent by phone or by mail.",
+        "missing": "The code. It does not reach the check, and the check does not go around this step.",
+        "can": "Give the check a phone number or a mail address of yours that the system does not know yet. A window opens, the code reaches you, and you type it there yourself."
+      },
+      "mail": {
+        "what": "The sign-up was sent, but it is not finished before somebody presses a link that arrives by mail.",
+        "missing": "Somebody who opens this mail. The address of the check has no real mailbox.",
+        "can": "Give the check a mail address of yours that the system does not know yet, and press the link when the mail arrives."
+      },
+      "card": {
+        "what": "To open a business, the system asks for a credit card.",
+        "missing": "A way to open a business without a card. The check never types a card, for a trial period neither.",
+        "can": "Whoever runs the system can open one business for the check that is not charged, and come in once, in the window that the check opens."
+      },
+      "human": {
+        "what": "The system asked whoever signs up to prove that they are human.",
+        "missing": "A person who does this step. The check does not go around it.",
+        "can": "The check opens a window, and you do this step there yourself. From there it goes on alone."
+      },
+      "tries": {
+        "what": "The system lets nobody come in right now, because there were too many tries to sign in or too many codes were asked for.",
+        "missing": "Time. Sometimes everybody who comes in shares the same count, so the check stopped trying.",
+        "can": "Wait as long as the screen says, and an hour when it does not say. Whoever is in already does not have to sign in again."
+      },
+      "error": {
+        "what": "Signing up failed because of a fault in the system itself. It is also a finding in the report, because a new customer would be stuck at the same place.",
+        "missing": "A sign-up that reaches its end.",
+        "can": "Mend the fault and run the check again. If a business can also be opened by hand, whoever runs the system can open one for the check right now."
+      },
+      "none": {
+        "what": "Nobody signs up to the system by themselves, and nobody prepared a business for the check there.",
+        "missing": "One business that is meant for the check, with a person for each role.",
+        "can": "Ask whoever builds the system to prepare one, and write the details here when it is ready. For the next time they can also stand in the file that the project keeps about itself."
+      },
+      "other": {
+        "what": "Opening the business stopped in the middle, at a step that the check does not know.",
+        "missing": "One step that the check cannot do alone.",
+        "can": "Go through the sign-up yourself, once, in the window that the check opens. From there it goes on alone."
       }
     }
   }

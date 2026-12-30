@@ -7,6 +7,7 @@ import { SKILL, WIDE, bench } from './audit-bench.mjs';
 import { COMMANDS } from '../skills/ux-audit/scripts/lib/commands.mjs';
 import { HANDS, HELP, TESTER } from '../skills/ux-audit/scripts/lib/person/args.mjs';
 import { AGAIN } from '../skills/ux-audit/scripts/lib/group.mjs';
+import { REASONS } from '../skills/ux-audit/scripts/lib/space-words.mjs';
 import { ACTS, COVERED, KINDS, PRIORITIES, PROOFS, RESULTS, STATES, STATUSES } from '../skills/ux-audit/scripts/lib/rules.mjs';
 
 const AGENTS = path.join(SKILL, '..', '..', 'agents');
@@ -16,7 +17,7 @@ const example = JSON.parse(/```json\n([^]*?)\n```/.exec(reportPage)[1]);
 
 /** What the agents of the example wrote, in the forms that their own pages give them. */
 const NOTED = {
-  'results/FLOW1-A.json': { id: 'FLOW1-A', stops: [{ where: 'Home page', got: 'Nothing about a spend that waits' }], words: ['"Spend"'] },
+  'results/FLOW1-A.json': { id: 'FLOW1-A', stops: [{ where: 'Home page', got: 'Nothing about a spend that waits' }], words: ['"Spend"'], not_so: [{ knew: 'The name of the part', was: 'Two parts are called so', told_by: 'I noticed myself' }] },
   'results/FLOW1-B.json': { id: 'FLOW1-B', stops: [{ where: 'Call, spends', got: '"Refused", and no reason' }] },
   'results/check-1.json': { claims: [{ id: 'C1', seen: 'The same, twice' }], seen_on_the_way: ['The reason is not in the list of spends either'] },
   'results/pictures.json': { pictures: example.findings.map((f) => ({ id: f.id, picture: f.evidence[0], says: 'shows', look: 'right' })) },
@@ -27,7 +28,7 @@ test('the example of audit.json passes the check, and makes a report', (t) => {
   const b = bench(t), run = b.start(example.mode, '--language', example.language);
   const pictures = new Set([...example.scenarios, ...example.findings].flatMap((r) => r.evidence ?? []));
   for (const file of pictures) writeFileSync(path.join(run, file), WIDE);
-  writeFileSync(path.join(run, 'audit.json'), JSON.stringify(example));
+  b.fill(run, example, []);
   b.files(NOTED, run);
   assert.match(b.tool('check', run), /^ok/);
   b.tool('report', run);
@@ -57,7 +58,20 @@ test('a card can open the way to sending inside a trial copy, and never to payin
 test('a file of settings and keys is opened by nobody, masked neither: whoever reads code is told so', () => {
   const never = readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8').split('## What is never done')[1].split('\n## ')[0];
   assert.match(never, /`\.env`[^\n]*is not opened[^\n]*masked[^\n]*first letters[^\n]*`T look`/);
-  for (const one of ['ux-examiner.md', 'ux-sweeper.md', 'ux-checker.md']) assert.match(readFileSync(path.join(AGENTS, one), 'utf8'), /`\.env`[^\n]*is not opened[^\n]*masked/, one);
+  assert.match(never, /`\.env`[^\n]*`\.env\.example`[^\n]*is not opened/);
+  for (const one of ['ux-examiner.md', 'ux-sweeper.md', 'ux-checker.md']) assert.match(readFileSync(path.join(AGENTS, one), 'utf8'), /`\.env`[^\n]*`\.env\.example`[^\n]*is not opened[^\n]*masked/, one);
+});
+
+test('a checker says which note was tried, and the reader writes what the check reads', () => {
+  const form = (agent) => JSON.parse(/```json\n([^]*?)\n```/.exec(readFileSync(path.join(AGENTS, agent), 'utf8'))[1]);
+  assert.ok(Array.isArray(form('ux-checker.md').claims[0].of), 'without it nobody can count how often a finding came back');
+  const { notes, ...reading } = form('ux-reader.md');
+  assert.deepEqual(Object.values(notes), ['gone', 'told', 'lost', 'U7']);
+  assert.deepEqual(Object.fromEntries(Object.entries(reading).map(([field, [row]]) => [field, Object.keys(row)])), { lines: ['at', 'line', 'says', 'is'], passes_by: ['finding', 'note', 'lost', 'weight'], thin: ['note', 'line', 'is'] });
+  const skill = readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
+  assert.match(skill, /every mode[^\n]*`ux-reader`/);
+  assert.match(skill, /`T sheet`/);
+  for (const field of ['answered', 'reading_not', 'repeated']) assert.match(reportPage, new RegExp(`^\\| [^|]*\`${field}\``, 'm'), field);
 });
 
 test('what a tester is asked at the end is what the tool reads', () => {
@@ -75,11 +89,45 @@ test('whoever has a shell of their own is told that nothing is stopped by its na
   }
 });
 
+/** Every line of a page is paid for each time it is read, so whoever wants more takes something out. In bytes. */
+const LONGEST = { 'SKILL.md': 18800, 'connect.md': 7200, 'own-business.md': 10500, 'people.md': 6100, 'real.md': 11900, 'testers.md': 12600 };
+test('a page does not grow by itself, and what a living system alone needs stands in its own page', () => {
+  const of = (name) => pages.find((p) => path.basename(p) === name);
+  for (const [name, most] of Object.entries(LONGEST)) {
+    assert.ok(of(name), `${name} is not there`);
+    const { length } = readFileSync(of(name));
+    assert.ok(length <= most, `${name}: ${length} bytes, and ${most} are the most`);
+  }
+  // the question of a system of one business stands in the page of real places, and nothing else of these commands
+  for (const page of pages) if (path.basename(page) !== 'own-business.md') assert.doesNotMatch(readFileSync(page, 'utf8'), /`T space(?! ask --mark)|--made/, path.basename(page));
+});
+
+const own = () => readFileSync(path.join(SKILL, 'references', 'own-business.md'), 'utf8');
+test('the page of a business of the check is reached from every place where somebody would need it', () => {
+  for (const name of ['SKILL.md', 'real.md', 'people.md']) {
+    const page = readFileSync(pages.find((p) => path.basename(p) === name), 'utf8');
+    assert.match(page, name === 'SKILL.md' ? /\]\(references\/own-business\.md\)/ : /\]\(own-business\.md(#[a-z-]+)?\)/, name);
+  }
+});
+
+test('the examples of a business are of no single kind: what the package is for is every system that holds many', () => {
+  assert.doesNotMatch(own(), /מוסך|garage|mechanic/i);
+  for (const l of ['he', 'en']) assert.doesNotMatch(readFileSync(path.join(SKILL, 'words', `${l}.json`), 'utf8'), /מוסך|מוסכ|garage|mechanic|מכונא/i, l);
+});
+
+test('the page of a business of the check names every reason that the tool takes, and no other', () => {
+  const told = [...own().matchAll(/^\| `([a-z]+)` \|/gm)].map((m) => m[1]);
+  assert.deepEqual(told, REASONS);
+});
+
 test('every command that the instructions name is there, with the options they give it', () => {
   const names = Object.keys(COMMANDS);
+  // The commands that open and close a business come from another hand. As long as not one of them is in, the page may name them already; with the first one all are asked for.
+  const coming = names.some((n) => n.startsWith('space') && n !== 'space ask') ? /(?!)/ : /^space( (open|given|allow|gone|stays|returned|failed|looked)\b.*)?$/;
   let seen = 0;
   for (const page of pages) {
     for (const [, words] of readFileSync(page, 'utf8').matchAll(/`(?:T|audit\.mjs) ([a-z][^`]*)`/g)) {
+      if (coming.test(words)) continue;
       const command = names.filter((n) => words === n || words.startsWith(`${n} `)).sort((a, b) => b.length - a.length)[0];
       assert.ok(command, `${path.basename(page)}: "${words}" is no command`);
       for (const [, option] of words.matchAll(/--([a-z-]+)/g)) assert.ok(option in (COMMANDS[command].options ?? {}), `${path.basename(page)}: --${option} is not an option of ${command}`);

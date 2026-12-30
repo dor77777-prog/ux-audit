@@ -1,6 +1,6 @@
 // What the tests of audit.mjs share: a computer of their own in a folder that goes when the test ends.
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -79,6 +79,10 @@ export function bench(t, { name = 'my app ' } = {}) {
     fill(run, data, shots = ['S1-01.png']) {
       for (const shot of shots) writeFileSync(path.join(run, 'shots', shot), PNG);
       writeFileSync(path.join(run, 'audit.json'), JSON.stringify(data));
+      // somebody read it and had nothing to say: what happens when they had is the matter of audit-reading alone
+      const reading = path.join(run, 'results', 'reading.json'), joined = (Array.isArray(data.findings) ? data.findings : []).flatMap((f) => (Array.isArray(f?.from) ? f.from : []));
+      if (existsSync(reading) && !b.read(reading).made) return;
+      b.files({ 'results/reading.json': { made: 'by the bench', lines: [], passes_by: [], thin: [], notes: Object.fromEntries(joined.map((id) => [id, 'gone'])) } }, run);
     },
     /** A run from its start to its report. */
     whole(data, mode = data.mode) {
@@ -120,16 +124,29 @@ export const scenario = (more = {}) => ({
   moves: 9, wrong: 2, minutes: 4, ...more,
 });
 
+/** The order of what comes next as a whole report has it: a step for each finding, the heavy ones first, and what is small apart. */
+export const placed = (findings) => {
+  const live = (Array.isArray(findings) ? findings : []).filter((f) => f?.id && f.state !== 'fixed'), heavy = live.filter((f) => f.priority !== 'P3').sort((a, b) => String(a.priority).localeCompare(String(b.priority)));
+  return { order: heavy.map((f) => ({ title: `לתקן את ${f.id}`, why: `${f.id}: בגלל מה שקרה שם`, effort: 'S', findings: [f.id] })), small: live.filter((f) => f.priority === 'P3').map((f) => f.id) };
+};
+
+/** What the work of the product has over time, every line played or said why not. */
+export const calendar = (more = []) => [
+  { every: 'day', what: 'לפתוח קריאות ולסגור אותן', who: ['מוקדנית'], played: ['WORK1'] },
+  { every: 'month', what: 'לסכם את החודש: כמה קריאות וכמה הוצאות', who: ['מוקדנית'], played: ['WORK1-END'] },
+  { every: 'year', what: 'שום דבר לא נסגר לפי שנה', who: ['מוקדנית'], not: 'אין דוח שנתי במוצר' }, ...more,
+];
+
 export const audit = (more = {}) => ({
   version: 3, language: 'he', project: 'מוקד', mode: 'full', date: `${clock().day} 16:00`, build: '0.4', environment: 'שרת מקומי', scope: 'הכול',
   summary: 'שמירה אחת מטעה.', models: [{ who: 'הבודקים', did: 'שיחקו את האנשים', model: 'Opus 5.6' }],
-  boundaries: ['חשבוניות: בגרסה הבאה'], scenarios: [scenario()], findings: [finding()], handoffs: [],
+  boundaries: ['חשבוניות: בגרסה הבאה'], pretended: [], scenarios: [scenario()], findings: [finding()], handoffs: [],
   coverage: [{ role: 'מוקדנית', areas: { קריאות: 'played', חשבוניות: 'not' } }],
   panel_not: 'בדיקה קטנה של הכלי, בלי סוכנים',
   round: [{ screen: 'כרטיס קריאה', role: 'מוקדנית', tried: Object.fromEntries(ACTS.map((a) => [a, 'ok'])) }],
   conclusions: [{ title: 'המערכת אומרת "נשמר" לפני שנשמר', says: 'כל שמירה מאשרת את עצמה.', findings: ['U1'] }],
   proposals: [{ title: 'אישור רק אחרי שמירה', gives: 'סומכים על מה שכתוב', how: 'המסך מחכה לתשובה', value: 3, effort: 'S', findings: ['U1'], first_step: 'שדה הטלפון' }],
-  decisions: [], keep: [], lessons: [], next: { now: ['לתקן את U1'], decide: [], later: [] },
+  decisions: [], keep: [], lessons: [], next: placed(more.findings ?? [finding()]),
   real: more.findings?.length === 0 ? undefined : [{ try: 'לבקש ממישהי לשנות מספר טלפון', watch: 'אם היא בודקת שוב שנשמר', findings: [more.findings?.[0]?.id ?? 'U1'] }], ...more,
 });
 

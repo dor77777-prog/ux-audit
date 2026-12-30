@@ -87,11 +87,51 @@ test('a picture that does not show its finding to somebody who was not there is 
   const with_ = (says, more = {}) => { const { b, at } = run(t, audit({ findings: [finding({ ...told, ...more })], left_out }), { ...RESULTS, 'results/pictures.json': { pictures: [{ id: 'U1', picture: 'shots/S1-01.png', says }] } }); return [b, at]; };
   const [b, at] = with_('wrong moment');
   assert.match(b.refused('check', at), /U1: .*S1-01\.png.*wrong moment/);
-  for (const [says, more] of [['shows'], ['cannot be seen', { no_picture: 'שום דבר לא קרה: כתוב רק "נשמר"' }]]) { const [x, there] = with_(says, more); assert.match(x.tool('check', there), /^ok/); }
+  for (const [says, more] of [['shows'], ['cannot be seen', { evidence: [], no_picture: 'שום דבר לא קרה: כתוב רק "נשמר"' }]]) { const [x, there] = with_(says, more); assert.match(x.tool('check', there), /^ok/); }
 });
 
 test('where somebody repeated the claims, somebody fresh also held the pictures beside the findings', (t) => {
   const { 'results/pictures.json': _, ...without } = RESULTS;
   const { b, at } = run(t, audit({ findings: [finding({ from: ALL })] }), without);
   assert.match(b.refused('check', at), /results\/pictures\.json/);
+});
+
+/** A run with one finding, its pictures, and what those who held them wrote. */
+function pictured(t, more, held, asks = 3) {
+  const from = ALL.filter((id) => id !== 'check-1:way-1'), b = bench(t), at = b.start('full'), about = at + '/run.json';
+  b.files({ 'run.json': { ...b.read(about), asks } }, at);
+  b.fill(at, audit({ findings: [finding({ from, ...more })], left_out: [{ claims: ['check-1:way-1'], why: 'לא חזר' }] }), ['S1-01.png', 'S1-02.png', 'S1-03.png']);
+  b.files({ ...RESULTS, ...Object.fromEntries(Object.entries(held).map(([name, pictures]) => [`results/${name}.json`, { pictures }])) }, at);
+  return { b, at };
+}
+const row = (n, says = 'shows', more = {}) => ({ id: 'U1', picture: `shots/S1-0${n}.png`, says, ...more });
+
+test('a picture that came in the place of another is held too, or it is as good as the first', (t) => {
+  const swapped = { evidence: ['shots/S1-02.png'] };
+  const alone = pictured(t, swapped, { pictures: [row(1, 'wrong moment')] });
+  assert.match(alone.b.refused('check', alone.at), /1 findings? stands? beside a picture that nobody held.*U1 \(shots\/S1-02\.png\).*pictures-2\.json/);
+  const again = pictured(t, swapped, { pictures: [row(1, 'wrong moment')], 'pictures-2': [row(2)] });
+  assert.match(again.b.tool('check', again.at), /^ok/);
+  const worse = pictured(t, swapped, { pictures: [row(2)], 'pictures-2': [row(2, 'cannot be seen')] });
+  assert.match(worse.b.refused('check', worse.at), /U1: .*S1-02\.png.*cannot be seen/, 'the last word counts');
+});
+
+test('a picture that does not show it goes: a sentence beside it does not make it show', (t) => {
+  const { b, at } = pictured(t, { no_picture: 'שום דבר לא קרה' }, { pictures: [row(1, 'cannot be seen')] });
+  assert.match(b.refused('check', at), /U1: .*S1-01\.png.*cannot be seen/);
+});
+
+test('a change is shown by two pictures, before and after, and they are held together', (t) => {
+  const two = { evidence: ['shots/S1-01.png', 'shots/S1-02.png'] }, both = row(1, 'shows', { after: 'shots/S1-02.png' });
+  const good = pictured(t, two, { pictures: [both] });
+  assert.match(good.b.tool('check', good.at), /^ok/);
+  const other = pictured(t, { evidence: ['shots/S1-01.png', 'shots/S1-03.png'] }, { pictures: [both] });
+  assert.match(other.b.refused('check', other.at), /U1 \(shots\/S1-01\.png/);
+});
+
+test('whoever held them under other names is understood, and a run from before is asked for what it was asked', (t) => {
+  const named = pictured(t, {}, { pictures: [{ finding: 'U1', picture: 'shots/S1-01.png', verdict: 'wrong screen' }] });
+  assert.match(named.b.refused('check', named.at), /U1: .*wrong screen/);
+  const before = pictured(t, { evidence: ['shots/S1-02.png'] }, { pictures: [row(1, 'wrong moment')] }, 2);
+  assert.match(before.b.tool('check', before.at), /^ok/);
 });

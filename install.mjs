@@ -140,12 +140,18 @@ const hash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest
 
 // Every file of ours: the name it is written down by, where it comes from, where it goes.
 const source = path.join(pack, 'skills', 'ux-audit')
+const others = fs.readdirSync(path.join(pack, 'skills')).filter((n) => n !== 'ux-audit' && fs.existsSync(path.join(pack, 'skills', n, 'SKILL.md')))
+const skillDir = (n) => path.join(base, 'skills', n)
 const ours = [
   ...filesOf(source).map((f) => ({ name: f, from: path.join(source, f), to: path.join(target, f) })),
   ...filesOf(path.join(pack, 'agents')).map((f) => ({ name: `agents/${f}`, from: path.join(pack, 'agents', f), to: path.join(agentsDir, f), agent: f })),
+  ...others.flatMap((n) => filesOf(path.join(pack, 'skills', n)).map((f) => ({ name: `skills/${n}/${f}`, from: path.join(pack, 'skills', n, f), to: path.join(skillDir(n), f) }))),
 ]
 const before = fs.existsSync(record) ? JSON.parse(fs.readFileSync(record, 'utf8')) : null
-const placeOf = (name) => (name.startsWith('agents/') ? path.join(agentsDir, name.slice(7)) : path.join(target, name))
+const placeOf = (name) => (name.startsWith('agents/') ? path.join(agentsDir, name.slice(7)) : name.startsWith('skills/') ? path.join(base, name) : path.join(target, name))
+const beside = (name) => /^(agents|skills)\//.test(name)
+/** The other skills that a record of ours holds. */
+const besideSkills = () => [...new Set(Object.keys(before?.files ?? {}).filter((n) => n.startsWith('skills/')).map((n) => n.split('/')[1]))]
 const changedSince = () => Object.entries(before.files).filter(([name, h]) => !fs.existsSync(placeOf(name)) || hash(placeOf(name)) !== h).map(([name]) => name)
 
 if (options.check) {
@@ -166,7 +172,11 @@ function takeCopyAway() {
     if (changed.includes(name)) move(placeOf(name), path.join(aside, name))
     else fs.rmSync(placeOf(name))
   }
-  if (changed.some((n) => !n.startsWith('agents/'))) move(target, path.join(aside, 'skill'))
+  for (const n of besideSkills()) {
+    if (changed.some((name) => name.startsWith(`skills/${n}/`))) move(skillDir(n), path.join(aside, 'skills', n))
+    else fs.rmSync(skillDir(n), { recursive: true, force: true })
+  }
+  if (changed.some((n) => !beside(n))) move(target, path.join(aside, 'skill'))
   else fs.rmSync(target, { recursive: true })
   return changed.length > 0
 }
@@ -209,6 +219,7 @@ const written = []
 try {
   fs.mkdirSync(agentsDir, { recursive: true })
   if (fs.existsSync(target)) put(target, path.join(aside, 'skill'))
+  for (const n of new Set([...others, ...besideSkills()])) if (fs.existsSync(skillDir(n))) put(skillDir(n), path.join(aside, 'skills', n))
   for (const f of ours.filter((f) => f.agent && fs.existsSync(f.to))) put(f.to, path.join(aside, 'agents', f.agent))
   for (const f of ours) {
     fs.mkdirSync(path.dirname(f.to), { recursive: true })
@@ -219,6 +230,7 @@ try {
 } catch (error) {
   for (const f of written) fs.rmSync(f, { force: true })
   if (moved.some(([from]) => from === target) || written.length) fs.rmSync(target, { recursive: true, force: true })
+  for (const n of others) if (moved.some(([from]) => from === skillDir(n)) || written.some((f) => f.startsWith(skillDir(n) + path.sep))) fs.rmSync(skillDir(n), { recursive: true, force: true })
   for (const [from, to] of moved.reverse()) move(to, from)
   fs.rmSync(aside, { recursive: true, force: true })
   stop(1, say.failed(error.message))

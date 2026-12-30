@@ -16,9 +16,9 @@ export const TESTER = ['job', 'look', 'press', 'type', 'key', 'scroll', 'back', 
 export const ENDS = ['done', 'hard', 'gaveup'];
 
 export const HANDS = {
-  open: { words: [], flags: ['run', 'address', 'device', 'also', 'state', 'hands', 'zoom', 'lang', 'files', 'most', 'moves', 'wrong'], switches: ['dark'] },
+  open: { words: [], flags: ['run', 'address', 'device', 'also', 'state', 'hands', 'zoom', 'lang', 'files', 'most', 'moves', 'wrong'], switches: ['dark', 'window'] },
   state: { words: [], flags: ['save'] },
-  'fill-secret': { words: [], flags: ['from-env'] },
+  'fill-secret': { words: [], flags: ['from-env', 'made'] },
   record: { words: [], flags: [], switches: ['json'] },
   close: { words: [], flags: ['run'], switches: ['all'] },
   list: { nobody: true, words: [], flags: [] },
@@ -45,10 +45,12 @@ for (const spec of Object.values(HANDS)) if (!spec.nobody && !spec.flags?.includ
 export const HELP = `For whoever leads:
   open <member> --run <folder> --address <url> --device phone|tablet|computer|large
        [--also <url>]... [--state <file>] [--hands keyboard|finger] [--zoom 200] [--lang he-IL] [--dark]
-       [--files <folder the person may attach from>] [--most 4]
+       [--files <folder the person may attach from>] [--most 4]    (in a real place 2)
+       [--window]                              on the screen of the computer, for the person to come in by themselves (then: state, close)
        [--moves 40] [--wrong 4]                the patience of this person for one job; whoever plays cannot say more
   state <member> --save <file>                 the signed-in state, for this user alone
   fill-secret <member> --from-env <NAME>       into the field that has the cursor
+  fill-secret <member> --made <name>           the password that the tool made up for this person of the check, always the same in this run
   record <member> [--json]                     every move, and what the page said behind the scenes
   strip <member> <job>                         the pictures of a job in one row
   close <member> | close --all | list          --all: whoever came in from this folder; with --run <folder>, those of one check
@@ -117,12 +119,15 @@ export function parse(argv) {
     if (out.hands) one('hands', ['keyboard', 'finger']);
     out.also ??= [];
     out.zoom = out.zoom === undefined ? 100 : whole('zoom', out.zoom, 100, 400);
-    out.most = out.most === undefined ? 4 : whole('most', out.most, 1, 16);
+    if (out.most !== undefined) out.most = whole('most', out.most, 1, 16);
     patience(out);
     if (out.lang && !/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(out.lang)) bad('--lang looks like he-IL');
   }
   if (command === 'state' && !out.save) bad('state needs --save <file>');
-  if (command === 'fill-secret' && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(out['from-env'] ?? '')) bad('fill-secret needs --from-env <NAME>');
+  if (command === 'fill-secret') {
+    if ((out['from-env'] === undefined) === (out.made === undefined)) bad('fill-secret needs --from-env <NAME>, or --made <name>');
+    if (out.made === undefined ? !/^[A-Za-z_][A-Za-z0-9_]*$/.test(out['from-env']) : !NAME.test(out.made)) bad(out.made === undefined ? 'fill-secret needs --from-env <NAME>' : '--made: whose password it is, a name of small letters, digits and "-", and never a password');
+  }
   if ((command === 'job' || command === 'strip') && !JOB.test(out.job)) bad('a job is named with small letters, digits and "-"');
   if (command === 'job') patience(out);
   if (command === 'press') {

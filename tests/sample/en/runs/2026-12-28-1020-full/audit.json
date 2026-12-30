@@ -59,17 +59,69 @@
     }
   ],
   "next": {
-    "now": [
-      "U3: every change of an allergy goes to the top of the kitchen board, and stays until it was seen",
-      "U8: \"Saved\" is shown only once the order really is",
-      "U11: the driver cannot open the page of prices, not by its address either"
+    "order": [
+      {
+        "title": "A change in an approved order reaches the kitchen and the driver, until they have seen it",
+        "why": "A dish with an allergy in it can go out, and the driver went to the old address. It also came back after it was mended",
+        "effort": "M",
+        "findings": [
+          "U3",
+          "U7"
+        ]
+      },
+      {
+        "title": "\"Saved\" only once the order really is",
+        "why": "A whole order is lost and nobody knows, and the mend is small",
+        "effort": "S",
+        "findings": [
+          "U8"
+        ]
+      },
+      {
+        "title": "The page of prices checks who opens it",
+        "why": "Details of customers are open, but only to whoever knows the address",
+        "effort": "S",
+        "findings": [
+          "U11"
+        ]
+      },
+      {
+        "title": "Tell the customer until when the price holds",
+        "why": "Open since the first check, and one line closes it",
+        "effort": "S",
+        "findings": [
+          "U2"
+        ]
+      },
+      {
+        "title": "Two words in the place of \"Amount\": guests and trays",
+        "why": "Everybody who is new at the desk stops here, and it is only a change of a word",
+        "effort": "S",
+        "findings": [
+          "U9"
+        ]
+      },
+      {
+        "title": "The kitchen board by the hour of leaving, and the hour in large letters",
+        "why": "Felt on a busy day alone, and so after what happens every day",
+        "effort": "S",
+        "findings": [
+          "U10",
+          "U12"
+        ]
+      },
+      {
+        "title": "The deposit beside the amount to pay",
+        "why": "Best together with the work on invoices, which has not begun",
+        "effort": "M",
+        "findings": [
+          "U4"
+        ]
+      }
     ],
-    "decide": [
-      "Who is told when an approved order changes, and how (U7, U2)"
-    ],
-    "later": [
-      "Check the payment by card once there is a trial account with the card company",
-      "U4: the column of the deposit, together with the work on invoices"
+    "small": [
+      "U6",
+      "U13"
     ]
   },
   "proposals": [
@@ -611,7 +663,16 @@
         "shots/FLOW2-A-02.png",
         "shots/FLOW1-C-02.png"
       ],
-      "cause": "The board reads the notes from the quote and not from the order (kitchen/board.ts). In 2.6 the query was replaced, and the earlier mend went with it."
+      "cause": "The board reads the notes from the quote and not from the order (kitchen/board.ts). In 2.6 the query was replaced, and the earlier mend went with it.",
+      "twins": [
+        "\"Notes for the driver\" in the list of deliveries"
+      ],
+      "stays": "The amounts that the kitchen has already marked as ready",
+      "risk": {
+        "touches": "The kitchen, in the middle of a dish that is marked already",
+        "worse": "A card that changes under their hands looks like a new order, and it is cooked twice",
+        "so": "Leave the card where it is and mark only the line that changed"
+      }
     },
     {
       "id": "U7",
@@ -756,6 +817,7 @@
       "fix": "One column: \"Paid in advance\".",
       "check": "An order with a deposit: what is left to pay is seen in the list itself.",
       "state": "open",
+      "rule": "The requirements (docs/requirements.md, 7): \"Beside every amount to pay stands what was paid\"",
       "mended": "The deposit is now written inside the order. At the last run it was nowhere.",
       "happened": "The list has the whole sum. The deposit is found only inside the order.",
       "proof": "seen",
@@ -1158,6 +1220,10 @@
         "U9"
       ]
     }
+  ],
+  "pretended": [
+    "Signing in: by a name, with no code to the phone",
+    "Messages to customers: written into a folder, and none went out"
   ],
   "boundaries": [
     "Payment by card: the card company is connected to a real account, so nothing was pressed.",

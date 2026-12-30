@@ -33,6 +33,8 @@ const PAGES = {
   '/slow': () => page(`<button onclick="this.textContent='Sending';fetch('/slow-answer').then(()=>this.textContent='Sent')">Send</button><button onclick="fetch('/missing');console.error('it broke')">Break</button>`),
   '/poll': () => page(`<p id="n">0</p><button onclick="this.textContent='Pressed'">Press me</button><script>setInterval(()=>fetch('/tick?'+Date.now()),300)</script>`),
   '/rtl': () => page(`<p style="text-align:start"><button onclick="hit('rtl')">שמירת ההזמנה</button></p><div dir="rtl" style="width:100%;height:30px"></div>`, 'dir="rtl" lang="he"'),
+  // wider than the phone: a real phone shows where it begins, and what is seen there is what a press reaches
+  '/wide': (q) => page(`<div style="width:900px;height:3000px;position:relative">${[['begin', 20, 100], ['middle', 200, 100], ['below', 20, 1300]].map(([n, x, y]) => `<button onclick="hit('wide-${n}')" style="position:absolute;inset-inline-start:${x}px;top:${y}px;width:110px;height:50px">${n}</button>`).join('')}</div>`, q.url.includes('rtl') ? 'dir="rtl" lang="he"' : ''),
   '/frame': () => page(`<h1>Outer</h1><iframe src="/inner" style="width:320px;height:200px;border:2px solid;margin-top:40px"></iframe><div id="h"></div><script>const s=document.getElementById('h').attachShadow({mode:'open'});s.innerHTML='<button style="min-height:44px">In shadow</button>';s.querySelector('button').onclick=()=>hit('shadow')</script>`),
   '/inner': () => page(`<button onclick="hit('inner')">Inside frame</button> <input placeholder="Card holder" oninput="if(this.value==='Dana')hit('typed-in-frame')">`),
   '/tabs': () => page(`<a href="/second" target="_blank">Open details</a>`),
@@ -40,6 +42,7 @@ const PAGES = {
   '/file': () => page(`<input type="file" id="f" onchange="hit('file:'+this.files[0].name)" hidden><label for="f" style="display:inline-block;padding:12px;border:1px solid">Attach a paper</label><p><label for="s">Colour</label> <select id="s" onchange="hit('colour:'+this.value)"><option>White</option><option>Grey</option></select></p>`),
   '/replaced': () => page(`<div id="r"></div><script>let i=0;setInterval(()=>{document.getElementById('r').innerHTML='<button onclick="hit(\\'replaced\\')">Moving target</button><p>'+(i++)+'</p>'},60)</script>`),
   '/login': () => page(`<p><input id="u" placeholder="Name"></p><p><input id="p" type="text" placeholder="Code" style="width:240px" oninput="document.getElementById('echo').textContent=this.value;if(this.value==='Zq9-very-secret-77')hit('secret-arrived')"></p><p id="echo"></p><button onclick="document.cookie='in=1;max-age=999';location.href='/home'">Enter</button>`),
+  '/join': () => page(`<p><input id="a" type="password" placeholder="Choose a password" style="width:300px"></p><p><input id="b" type="password" placeholder="Once more" style="width:300px"></p><p id="echo"></p><button onclick="document.getElementById('echo').textContent='Yours: '+a.value;hit('joined:'+a.value+':'+b.value)">Join</button>`),
   '/home': (q) => page(/in=1/.test(q.headers.cookie ?? '') ? '<h1>Welcome inside</h1>' : '<h1>Stranger</h1>'),
   '/more': () => page(`<p><a href="/redir-tls">Pay by card</a></p><button onclick="fetch('OUT/api?card=4111').catch(()=>{});try{new WebSocket('OUT/ws'.replace('http','ws'))}catch(e){};navigator.sendBeacon('OUT/beacon','x');hit('tried')">Call them</button>`),
   '/onload': () => page(`<h1>Behind</h1><script>alert('Welcome, read this first')</script>`),
@@ -241,6 +244,16 @@ test('right to left', async () => {
   await got('rtl');
 });
 
+for (const way of ['ltr', 'rtl']) test(`a page wider than the phone: what is seen is what is pressed, and it scrolls (${way})`, async () => {
+  hits.length = 0;
+  const m = await at(`/wide?${way}`);
+  await ok('press', m, 'middle');
+  await got('wide-middle');
+  await ok('scroll', m, 'down');
+  await ok('press', m, 'below');
+  await got('wide-below');
+});
+
 test('a frame and a shadow root are part of the picture', async () => {
   const m = await at('/frame');
   await ok('press', m, 'Inside frame');
@@ -312,6 +325,41 @@ test('a password is typed from the environment, shows in no text and in no pictu
   assert.match((await ok('press', 'again', 'Welcome inside')).out, /picture:/);
   assert.ok(!(await ok('press', 'again', 'Welcome inside')).out.includes('not in the picture'));
   await ok('close', 'again');
+});
+
+test('a password that the tool made up is the same in both fields and in another browser, shows in no text and in no picture, and lies in one file of this user alone', async () => {
+  const joined = async (m, ...names) => {
+    const said = [];
+    for (const [field, name] of [['Choose a password', names[0]], ['Once more', names[1]]]) {
+      await ok('press', m, field);
+      said.push((await ok('fill-secret', m, '--made', name)).out);
+    }
+    const before = hits.length, last = await ok('press', m, 'Join');
+    for (let i = 0; i < 20 && hits.length === before; i += 1) await settle();
+    return { words: hits.at(-1).split(':').slice(1), said: [...said, last.out], shot: picture(last.out) };
+  };
+  const maker = await at('/join'), first = await joined(maker, 'owner', 'owner');
+  assert.equal(first.words[0], first.words[1]);
+  assert.match(first.words[0], /^[A-Za-z][A-Za-z\d!]{15}$/);
+  const png = decode(readFileSync(first.shot));
+  let masked = 0;
+  for (let i = 0; i < png.data.length; i += 4) if (png.data[i] === 255 && png.data[i + 1] === 0 && png.data[i + 2] === 255) masked += 1;
+  assert.ok(masked > 6000, 'both fields and what the page says of them are covered');
+  assert.match((await ok('record', maker)).out, /fill-secret from made up for owner/);
+  await ok('close', maker);
+  open = null;
+  await ok('open', 'other', '--run', RUN, '--address', `${IN}/join`, '--device', 'computer');
+  open = 'other';
+  await ok('job', 'other', 'one');
+  const second = await joined('other', 'owner', 'worker');
+  assert.equal(second.words[0], first.words[0]);
+  assert.notEqual(second.words[1], first.words[0]);
+  const file = join(RUN, 'passwords.json'), all = [...first.said, ...second.said, (await ok('record', 'other', '--json')).out];
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
+  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (p !== file && !p.endsWith('.png')) all.push(readFileSync(p, 'utf8')); } };
+  walk(RUN);
+  walk(join(base, 'home'));
+  for (const word of [...first.words, ...second.words]) assert.ok(!all.join('\n').includes(word));
 });
 
 test('the keyboard alone, the patience, the notes, the end, and the row of pictures', async () => {

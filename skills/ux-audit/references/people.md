@@ -8,7 +8,7 @@ A role that nobody played is a part of the product that nobody checked. For ever
 2. **Through the screen, as real people come:** the first one signs up, and invites the others by their roles. It is also a scenario worth playing: the first day of a new customer.
 3. **The project's own functions,** from a small script in the folder of the run, against a local database that was made for this.
 4. **A line written straight into a local database,** when nothing else is there. The report says so, because such a person may lack what the product would have given.
-Never: a real person's account, a change in the code that lets everybody in, a rule of access that is switched off, a database that you did not make and that nobody calls a place for trying.
+Never: a real person's account, a change in the code that lets everybody in, a rule of access that is switched off, a database that you did not make and that nobody calls a place for trying. In a system that real people use, the people come into being in [a business of the check](own-business.md); where it serves one business, the person makes them or lets you make them on the screen, and comes in once by themselves: [there](real.md#coming-in).
 
 **Where the code of the sign-in arrives:** a folder or a page of outgoing messages in development, the log of the server, a local mail catcher. It is read there and typed by you, the lead, and not by a tester. A sign-in through an outside company (Google, Apple): the project's development way, or the person signs in themselves in the window you open, once, and the state is kept.
 
@@ -38,7 +38,7 @@ Invented, short, and plain that they are invented: a first name and the role. Ma
 ## Keeping them and letting go
 
 - `T people add <name> --role <role> --via "<how to come in, in words, with no password>" --remove "<how to remove>"`. The next run finds them with `T people list`.
-- The signed-in state is saved by `person.mjs state <name> --save <file>` into the home of the audits, readable by this user alone. A password goes from the environment into the field with `person.mjs fill-secret`, and is never written in a card, in a report or in the chat.
+- The signed-in state is saved by `person.mjs state <name> --save <file>` into the home of the audits, readable by this user alone; of a real place into the folder of the run, and it goes with it. A password goes from the environment into the field with `person.mjs fill-secret`, and is never written in a card, in a report or in the chat.
 - A product that limits codes or sign-ins (five an hour): save the state once, and do not sign in again for each scenario.
 - At the end: those who serve the next run stay and are written; the others are removed by the way that is written beside them, and then `T people gone <name>`.
 

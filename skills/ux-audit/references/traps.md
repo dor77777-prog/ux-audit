@@ -11,6 +11,7 @@ Two kinds. **What can be tried on every screen** (a look at the screen itself, t
 | Nobody was chosen | A step is passed on with the next person left empty | "Handed over", and it stands with no one |
 | Two on one record | Two testers at the same time, each with a job of their own on the same record | Whoever was second wiped the first and nobody knows |
 | Came back tomorrow | Signed out in the middle, or two hours went by | Is it clear where they stopped |
+| The edge of time | The same job at 23:58, on 31 December, and on the day on which the clocks change: a typed date, or a copy whose clock was moved | Under which day, month or hour it stands; what falls between two of them, counted twice or never |
 | Mistake and way back | Closed, approved or deleted the wrong one | Can it be undone, by whom, and what does the other side see |
 | Moved to another | The record goes from one person to another in the middle | What waits with the first; may they still act; is the second told |
 | The person is not here | The one who should approve is away today | Does anything move it on; does anybody see that it stands |
@@ -20,4 +21,4 @@ Two kinds. **What can be tried on every screen** (a look at the screen itself, t
 | Dark | `--dark`, when the product has it | Text that disappears |
 | Another language | Right to left, a long word, mixed letters and numbers | Order of numbers and phones, cut words |
 
-**In a shop,** also: a size that is out of stock; a wrong and an old coupon; the price of delivery before the checkout; what is left of the basket after going back; two of one and one of another; a change of quantity to zero; how to return it, looked for before buying.
+**In a shop,** also, and **the basket is opened after every step,** because the sum on the screen parts from the one that is charged only in certain baskets: the price of the advertisement beside the first price that is seen and the one on the button; one basket just under the line of free delivery and one just over it, after the discounts, and once for each country that is sold to; a pair, a pair and one more, and a code beside an offer that comes by itself; everything pressed again when something is already chosen; a size that is out of stock; a wrong and an old coupon; a quantity of zero, and what is left after going back; how to return it, looked for before buying.

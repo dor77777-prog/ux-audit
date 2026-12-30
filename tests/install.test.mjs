@@ -28,14 +28,14 @@ test('installs the skill and the three agents, and says how to begin', (t) => {
   assert.equal(out.status, 0, out.stderr)
   assert.ok(fs.existsSync(path.join(skill(dir), 'SKILL.md')))
   assert.ok(fs.existsSync(path.join(skill(dir), 'references', 'connect.md')))
-  for (const a of ['ux-tester', 'ux-checker', 'ux-examiner', 'ux-sweeper']) assert.ok(fs.existsSync(path.join(dir, 'agents', `${a}.md`)), a)
+  for (const a of ['ux-tester', 'ux-checker', 'ux-examiner', 'ux-sweeper', 'ux-reader']) assert.ok(fs.existsSync(path.join(dir, 'agents', `${a}.md`)), a)
   assert.match(out.stdout, /\/ux-audit/)
 })
 
 test('nothing of the package that is not for use goes along', (t) => {
   const dir = home(t)
   run(dir)
-  assert.deepEqual(fs.readdirSync(path.join(dir, 'skills')), ['ux-audit'])
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'skills')).sort(), fs.readdirSync(path.join(pack, 'skills')).filter((n) => !n.startsWith('.')).sort())
   assert.ok(!fs.existsSync(path.join(skill(dir), 'tests')))
 })
 
@@ -252,4 +252,31 @@ test('every link in the instructions leads to a file of the package', () => {
     }
   }
   assert.deepEqual(missing, [])
+})
+
+test('the other skills of the package go along, work from there, and are taken away with it', (t) => {
+  const dir = home(t), quick = path.join(dir, 'skills', 'quick-look')
+  assert.equal(run(dir).status, 0)
+  assert.ok(fs.existsSync(path.join(quick, 'SKILL.md')))
+  const asked = spawnSync(process.execPath, [path.join(quick, 'scripts', 'quick.mjs'), 'help'], { encoding: 'utf8' })
+  assert.equal(asked.status, 0, asked.stderr)
+  fs.appendFileSync(path.join(quick, 'SKILL.md'), 'by hand')
+  assert.match(run(dir, '--check').stdout, /quick-look\/SKILL\.md/)
+  const gone = run(dir, '--remove')
+  assert.equal(gone.status, 0, gone.stderr)
+  assert.ok(!fs.existsSync(quick))
+  const [stamp] = fs.readdirSync(path.join(dir, 'ux-audit-before'))
+  assert.match(fs.readFileSync(path.join(dir, 'ux-audit-before', stamp, 'skills', 'quick-look', 'SKILL.md'), 'utf8'), /by hand$/)
+})
+
+test("somebody's own skill of the same name is kept aside whole", (t) => {
+  const dir = home(t), quick = path.join(dir, 'skills', 'quick-look')
+  fs.mkdirSync(quick, { recursive: true })
+  fs.writeFileSync(path.join(quick, 'mine.md'), 'my own')
+  assert.equal(run(dir).status, 0)
+  assert.ok(!fs.existsSync(path.join(quick, 'mine.md')))
+  const [stamp] = fs.readdirSync(path.join(dir, 'ux-audit-before'))
+  assert.equal(fs.readFileSync(path.join(dir, 'ux-audit-before', stamp, 'skills', 'quick-look', 'mine.md'), 'utf8'), 'my own')
+  assert.equal(run(dir).status, 0)
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'ux-audit-before')), [stamp], 'and a second time keeps nothing more')
 })

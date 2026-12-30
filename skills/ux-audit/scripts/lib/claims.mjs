@@ -2,12 +2,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isObject } from './base.mjs';
+import { fits, sumsOf } from './work.mjs';
 
 /** Where things that were noticed stand, and the name of one that has none of its own. */
-const KEPT = { claims: '', findings: '', stops: '', seen_on_the_way: 'way-', suspicions: 'suspicion-', words: 'word-', not_for_me: 'other-', handoffs: 'hand-', missed: 'missed-', needs: 'need-' };
+const KEPT = { claims: '', findings: '', stops: '', seen_on_the_way: 'way-', suspicions: 'suspicion-', words: 'word-', not_for_me: 'other-', handoffs: 'hand-', missed: 'missed-', needs: 'need-', forgotten: 'forgot-', piled: 'pile-', slow: 'slow-', sums: 'sum-' };
 const UNANSWERED = (item) => !String(item?.answer ?? '').trim();
-/** A hand-over that arrived whole is no question, and neither is what somebody came for and found on the screen before them, or can do without. */
-const ASKS = (field, item) => (field === 'handoffs' ? ['gap', 'silent'].includes(item?.result) : field !== 'needs' || !(UNANSWERED(item) || item.answer === 'there' || item.without === ''));
+/** A hand-over that arrived whole is no question, nor a total that is what they put in, nor what somebody came for and found on the screen before them, or can do without. */
+const ASKS = (field, item) => (field === 'sums' ? sumsOf({ sums: [item] }).some((s) => !fits(s)) : field === 'handoffs' ? ['gap', 'silent'].includes(item?.result) : field !== 'needs' || !(UNANSWERED(item) || item.answer === 'there' || item.without === ''));
 /** What says which thing it is: its name, its place, and what happened there. */
 const SAID = [['title'], ['where'], ['from'], ['to'], ['got', 'happened', 'what', 'seen', 'says', 'claim'], ['sees']];
 
@@ -32,7 +33,7 @@ export function claimsOf(run) {
     for (const [field, before] of Object.entries(KEPT)) {
       if (!Array.isArray(data?.[field]) || (field === 'claims' && name.startsWith('check'))) continue;
       data[field].forEach((item, i) => {
-        const says = words(item, field === 'needs' ? NEED : SAID), own = isObject(item) && typeof item.id === 'string' && item.id.trim();
+        const says = field === 'sums' && isObject(item) ? `${item.where} · the screen: ${item.shown}, what they put in: ${item.mine}` : words(item, field === 'needs' ? NEED : SAID), own = isObject(item) && typeof item.id === 'string' && item.id.trim();
         if (says && ASKS(field, item)) claims.push({ id: `${name}:${own || `${before}${i + 1}`}`, says, weight: isObject(item) && /^P[0-3]$/.test(item.weight) ? item.weight : '' });
       });
       const open = field === 'needs' ? data[field].filter(UNANSWERED).length : 0;

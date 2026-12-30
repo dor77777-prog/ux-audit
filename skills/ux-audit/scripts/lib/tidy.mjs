@@ -2,10 +2,16 @@
 import { existsSync, lstatSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { Problem } from './base.mjs';
+import { waitingToGo } from './real.mjs';
 import { auditOf } from './runs.mjs';
+import { waitsOfSpaces } from './space.mjs';
+import { keepWays } from './ways.mjs';
+
+/** A run whose records still wait in a real place is left as it is: whoever removes them may need it. */
+const waits = (run) => (waitingToGo(run).length ? `records that the check made wait to be removed: audit.mjs made list ${path.basename(run)}` : waitsOfSpaces(run)[0] ?? '');
 
 /** What a later run, a later reader and the page made again need. Copies of the project, saved entries, logs and drafts are none of it. */
-const STAYS = ['audit.json', 'cards', 'cast.json', 'map.json', 'plan.md', 'report.html', 'results', 'run.json', 'shots'];
+const STAYS = ['audit.json', 'cards', 'cast.json', 'map.json', 'made.jsonl', 'plan.md', 'report.html', 'results', 'run.json', 'served.jsonl', 'shots', 'ways'];
 
 const megabytes = (bytes) => Math.round(bytes / 1024 / 1024);
 
@@ -24,7 +30,7 @@ function wordsIn(value, all = new Set()) {
 
 /** What of a run no report needs: [the path, its size]. A run that has no report yet needs everything. */
 export function leavingsOf(run) {
-  if (!existsSync(path.join(run, 'report.html'))) return [];
+  if (!existsSync(path.join(run, 'report.html')) || waits(run)) return [];
   const shown = wordsIn(auditOf(run)), pictures = path.join(run, 'shots');
   const rest = readdirSync(run).filter((name) => !STAYS.includes(name)).map((name) => path.join(run, name));
   const unseen = existsSync(pictures) && lstatSync(pictures).isDirectory() ? readdirSync(pictures).filter((name) => !shown.has(`shots/${name}`)).map((name) => path.join(pictures, name)) : [];
@@ -35,8 +41,13 @@ export const heavyOf = (runs) => megabytes(runs.reduce((all, run) => all + leavi
 
 export function tidy(runs, named) {
   if (named && !existsSync(path.join(runs[0], 'report.html'))) throw new Problem(`${runs[0]} has no report yet, and whoever goes on with it needs what is there. First: audit.mjs report`);
+  if (named && waits(runs[0])) throw new Problem(`${runs[0]}: ${waits(runs[0])}`);
   let freed = 0, many = 0;
-  const held = [];
+  const held = [], lost = [];
+  // what the people did is walked again by the guard after a change, and the records that tell of it go now
+  for (const run of runs.filter((r) => leavingsOf(r).some(([at]) => path.basename(at) === 'people'))) {
+    try { keepWays(run); } catch (error) { lost.push(`the ways of the people were not kept, so the guard cannot walk them: ${error.message}`); }
+  }
   for (const [at, size] of runs.flatMap(leavingsOf)) {
     try {
       rmSync(at, { recursive: true, force: true, maxRetries: 3 });
@@ -47,5 +58,6 @@ export function tidy(runs, named) {
     }
   }
   return [many ? `tidied: ${megabytes(freed)} MB given back. The reports, their pictures and what the agents wrote stay` : held.length ? 'nothing could be taken away' : 'nothing to tidy: only the reports and what they stand on are here',
+    ...lost, ...runs.filter(waits).map((run) => `left whole, ${path.basename(run)}: ${waits(run)}`),
     ...(held.length ? ['still held, by a server or a browser that was not stopped:', ...held] : [])].join('\n');
 }

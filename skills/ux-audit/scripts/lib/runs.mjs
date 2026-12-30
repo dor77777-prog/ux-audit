@@ -6,6 +6,7 @@ import { changeLedger, inState, ledgerOf, lineOf, nextNumber } from './ledger.mj
 import { mapOf, waiting } from './map.mjs';
 import { peopleOf, personLine } from './people.mjs';
 import { homeOf, keepSettings, settingsOf } from './places.mjs';
+import { ASKS } from './reading.mjs';
 import { commitOf, dirtyOf, filesOf } from './repo.mjs';
 import { DRAFT } from './rules.mjs';
 import { isScreen } from './screens.mjs';
@@ -16,7 +17,7 @@ function draft(root, about) {
   return {
     version: 3, language: about.language, project: path.basename(root).trim() || DRAFT, mode: about.mode, ...(about.area ? { area: about.area } : {}), number: about.number,
     date: about.at, commit: about.commit, build: DRAFT, environment: DRAFT, scope: DRAFT, summary: DRAFT,
-    conclusions: [], proposals: [], next: { now: [], decide: [], later: [] }, scenarios: [], findings: [], handoffs: [], coverage: [], decisions: [],
+    conclusions: [], proposals: [], next: { order: [], small: [] }, scenarios: [], findings: [], handoffs: [], coverage: [], decisions: [],
     keep: [], boundaries: [], models: [], lessons: [],
   };
 }
@@ -40,7 +41,7 @@ export function start(root, { mode, area, language }) {
   });
   const about = { number, mode, ...(area ? { area } : {}), language: spoken, at: now.minute, commit: git?.commit ?? null };
   writeWhole(path.join(run, 'plan.md'), `${words.get('plan').join('\n')}\n`);
-  writeJson(path.join(run, 'run.json'), { ...about, branch: git?.branch ?? null, dirty: git ? dirtyOf(root) : {}, screens: (files ?? []).filter(isScreen) });
+  writeJson(path.join(run, 'run.json'), { ...about, opened: now.iso, asks: ASKS, branch: git?.branch ?? null, dirty: git ? dirtyOf(root) : {}, screens: (files ?? []).filter(isScreen) });
   writeJson(path.join(run, 'audit.json'), draft(root, about));
   const profile = path.join(home, 'project.md');
   if (!existsSync(profile)) writeWhole(profile, `${words.get('profile').join('\n')}\n`);

@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { Problem, clock, isObject, readJson, writeJson } from './base.mjs';
 import { alone } from './lock.mjs';
+import { thereOf } from './risk.mjs';
 
 export const DECIDED = ['fixed', 'accepted', 'refused'];
 
@@ -43,7 +44,8 @@ export function inState(ledger, ...states) {
     .sort(([a, x], [b, y]) => String(x.priority).localeCompare(String(y.priority)) || numberOf(a) - numberOf(b));
 }
 
-export const lineOf = ([id, f]) => `  ${id} ${f.priority} ${f.title}${f.why ? ` (${f.why})` : ''}`;
+/** One that was said to be mended brings the other places of its mend, as long as nobody has looked there. */
+export const lineOf = ([id, f]) => `  ${id} ${f.priority} ${f.title}${f.why ? ` (${f.why})` : ''}${f.state === 'fixed' && thereOf(f) ? `\n     try there too: ${thereOf(f)}` : ''}`;
 
 /** The place of a run in the order of the runs, by its number and not by its name. */
 export const orderOf = (ledger, run) => ledger.runs.find((r) => r.run === run)?.number ?? null;

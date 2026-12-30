@@ -7,7 +7,7 @@ A check is worth most the moment something can still be changed cheaply, and a c
 | A screen or a flow changed, one or two of them | `quick` on it and on the screen beside it | Small, and the one who built it still remembers |
 | A module is said to be finished, or a role got its screens | `area` | Before the next part is built on top of it |
 | Findings were said to be mended | `retest` | "Mended" is a claim until somebody saw it. The act beside it breaks most often |
-| Three to five large parts were joined, the way of work changed, before a release or before a new customer, or a month went by | `full` | Parts that are each fine and do not meet: only a whole day shows it |
+| Three to five large parts were joined, the way of work changed, before a release or before a new customer, or a month went by | `full` | Parts that are each fine and do not meet: only the work of a month shows it |
 | Only the inside changed: server, tests, documents | nothing | No person will feel it |
 
 - **Small and large side by side.** While a large part is being built, small ones that are finished are checked in their own runs: each run has its folder, and the memory is shared and safe for two at once. Two runs at the same time have separate test customers.

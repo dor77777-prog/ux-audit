@@ -8,6 +8,7 @@
 {
   "version": 3, "language": "en", "project": "Service desk", "mode": "full", "date": "2026-12-29 16:05",
   "build": "0.4, a1b2c3d", "environment": "Local server, invented data, a phone's size and not a phone", "scope": "From opening a call to closing it",
+  "pretended": ["Signing in: a name is pressed in a list, and no code arrives", "What is stored: gone when the server stops"],
   "summary": "People can work with it, but in two places it says that something was done when it was not.\nTwo or three more lines, each of its own: where they get stuck, what to mend first. No count of people: the page counts by itself.",
   "models": [{"who": "The testers", "did": "Played the people, from pictures alone", "model": "Opus 5.6"}, {"who": "The checker", "did": "Repeated every finding, and did not play", "model": "Opus 5.6"}, {"who": "The lead", "did": "Planned, sorted and wrote", "model": "Opus 5.6"}],
   "conclusions": [{"title": "An answer is saved and nobody is told", "says": "In both hand-overs the other side has to look for it. It is one missing part, not two mends.", "findings": ["U1", "U2"]}],
@@ -46,7 +47,7 @@
   "panel_not": "An example with two people. A real check has its groups, P1-A, P1-B, P1-C",
   "keep": ["What worked well, so that a mend does not break it"],
   "boundaries": ["Invoices: the next version, says the README", "Screen reader: not checked"],
-  "next": {"now": ["U1: show the reason"], "decide": [], "later": ["Check invoices once they are connected"]},
+  "next": {"order": [{"title": "Show the reason beside 'refused'", "why": "He buys without approval, and the reason is already there", "effort": "S", "findings": ["U1"]}, {"title": "The number of waiting spends in the menu", "why": "It costs a phone call each time, and stops nobody", "effort": "S", "findings": ["U2"]}], "small": []},
   "real": [{"try": "Hand a technician the phone after a spend was refused, and ask: 'What do you do now?'", "watch": "Whether they look for the reason, call the office, or buy anyway", "findings": ["U1"]}],
   "lessons": ["The seed has no old records: make some before 'what waits the longest'"]
 }
@@ -65,17 +66,27 @@
 | `sent` | In a scenario: what its job asked for, by the same names, whether they got to it or not. Whoever was sent and did not arrive says something of the product, and the page says it apart from what nobody was asked to do |
 | `brought` | In a scenario of a dealt person: `what` they had that was not so, in words that the reader understands, and what `came` of it. `caught` the screen noticed and said what to mend. `mended` they noticed by themselves. `stopped` it stopped them and nothing said why. `through` it went in, and nobody noticed: look in what is stored. `unused` it never came up. `stopped` and `through` lead to a finding, or `why` says why not |
 | `group` | Where the people agree and where they part, each with the scenarios that say it, two at least. Said by what they part ("whoever is new", "whoever needs large letters"), in words of a person. Only what stands in their results. What only one said is no group |
-| `panel_not`, `cast_not` | Why no job was done by three people, or why the people were not dealt. A reason of the place ("only one record can be made"), not of time |
+| `pretended` | What was not real in the place that was used and that a reader would else take for tried: a sign-in without a code, messages that go to a folder, a payment that always succeeds, files that are kept nowhere. Five at most, at the head of the report. `[]` when everything was as people have it |
+| `calendar` | [What the work has over time](testers.md#the-work-of-a-month): `[{"every": "month", "what": "Closing the hours", "who": ["manager"], "played": ["WORK1-END"]}]`, `every` one of `day`, `week`, `month`, `year`, and `not` with the reason in the place of `played` where nobody did it |
+| `panel_not`, `work_not`, `cast_not`, `reading_not` | Why no job was done by three people, why nobody did the work of a period, why the people were not dealt, or why nobody but its writer read the report. A reason of the place ("only one record can be made", "no agents here"), not of time |
+| `repeated` | How often it came back, where no file says it: "2 of 2, another tester". What a checker tried (`of`, `again`) and what a sweeper tried twice the page counts by itself, and `T report` writes it here |
+| `answered` | What the `ux-reader` held against the report and stays as it is all the same: `{"group.agree[0].says": "S5 says it too: results/S5.json, stop 2"}`. The name is the one that `T check` prints. For the few times that the reader is wrong, and never for "it is about right": then the sentence is written again. The page says how many stayed |
 | `from` | In a finding: what the agents noted that it is made of, by the names that `T claims` prints (`S4:2` is the second stop in `RUN/results/S4.json`, `S4:missed-1` what they looked for and did not find) |
 | `real` | What to try with one real person, one to five things. The people here are simulated: what the product did was seen, and what somebody understands, or gives up on, is a guess. So choose the findings that rest on that and not on what was stored, the ones the group parted over, and a dear mend that hangs on a guess. `try`: what to ask of whom, without a word that stands on the screen, because whoever hears the word finds the button. `watch`: what they do, and not what they say of it. A thing that can be checked without a person is not here |
+| `next` | The one order over everything that is open: whoever mends goes by it, and nothing says it a second time. A step of `order` is one mend, with every finding that is gone when it alone was done, so join by the mend and not by the screen. `title` is what to do, `effort` as in a proposal, `why` what puts it here and not further down, in words of its own. First what loses data, money or trust; then what many meet every day and costs little; then what is dear, rare or waits for a decision. `small`: every P3 that goes along with no step |
+| `rule` | On a finding: what the project itself says and this goes against, and where it stands: a document, a decision, the words of the product ("README, 'Every refusal has its reason'"). A P2 or P3 that names none, and is no `fault` and not `hollow`, goes out as a suggestion: `T report` marks it, the page and the order show it apart, and it is asked before it is mended. `T check` says which they are |
+| `twins`, `stays`, `risk` | On a finding, and only where something can be named: most have none. Before you write a mend, ask who else uses that field, rule or number; the map (`records`, `to`) and the code say it. `twins`: the other screens or files in which the same thing shows, because mending one and leaving the other is the usual wrong mend. `stays`: what has to stay as it is. `risk`: `{"touches": "the clerk who opens calls for walk-ins", "worse": "a phone is asked for, she has none to give and invents one", "so": "ask for it only when the call came by phone"}`, and in `against` the finding whose mend pulls the other way: then the `why` of the step that goes first names it. "May affect other parts" is no risk |
+| `elsewhere` | On a finding that is `fixed` and had `twins` or a `risk`: what was seen in those places now. `T start` says which they are |
 | `left_out` | Whatever of `T claims` became no finding, with the reason in words that a person reads: it did not come back, it was a slip, known or decided and where it is written, not built yet. "Small" is no reason, that is P3. The page says how many and why |
 | `proof` | `seen` in a run. `code` read in code or a document. `judgement`. A hand-over has one too, unless it is `untested` |
 | `result` | `ok` arrives and they are told. `gap` arrives in part. `silent` nobody knows. `untested`. Where it is `gap` or `silent`, `findings` says which finding tells of it, or `why` says why it is none |
 | `between` | In a hand-over: the two scenarios of the flow that it stands between. Every two neighbours of a flow need such a row |
 | `look` | In a finding: where on its picture the thing is, `{"shots/S2-04.png": [x, y, width, height]}` in pixels. The page shows that place from near with a ring around it, and the whole screen when it is pressed. Asked for wherever the first picture is wider than a phone. The checker gives it; look that the ring is on the right thing |
 | `round` | What the agents `ux-sweeper` tried: a row for each screen, and for each act of their list `"ok"` or the findings that came of it. Their claims that did not hold turn into `"ok"`. With a map each row has `part`, by its title there, and a part that was gone over is at least `seen` in `coverage`. In `full` and `area` every screen has `sight`, and every act was tried on some screen, or `round_not` says why it could not be |
+| `not_tried` | What the sweepers left and the fresh one did not get to either: `[{"left": ["sweep-1:left-2"], "what": "The menu with the keyboard alone", "why": ""}]`, in words of a person. Those of one kind go in one row |
 | `round_names` | When a sweeper called a deed by a name that the map does not have: `{"orders.edit": "orders.change"}`, or in words why it is none. Their file in `results/` stays as they wrote it. Really something that can be done and the map does not know: add it to `can` there |
 | `coverage` | A row for each role, with the parts by their names in the map. With a map you write only what was done, and the rest appears as not covered. `played` somebody did a job there. `seen` a screen was looked at. `read` only in code. `not` |
+| `place` | Written by `T report` where the place was a real one: what was held, the business of the check and how it ended, and the records of the check that were made, removed or left. You write in `boundaries` what the place did not let anybody try, in words of a person, and in `scenarios` that a job was stopped before its last press |
 | `not_played` | In `full` with a map: every part in which nobody did a job, and why, in words that the person reads: `{"Spends": "needs an account at the bank"}`. "No time" is a reason too, and the next run begins there. `T check` names whatever you forgot |
 
 ## The weight
@@ -89,7 +100,7 @@ Two questions: what is lost, and does the person know?
 | `P2` | It works, at a price: a detour, a guess, a phone call |
 | `P3` | Polish |
 
-A finding is weighed by what happened to the person, and not by how easy it is to mend. In doubt between two: the lower one, and say what would raise it. P0 and P1 need `repeated`: how many times of how many, and in whose hands (another tester, the sweeper). Name a hand only when its file in `results/` says so. How many people met it is not written there: the page counts them out of `from`. `judgement` is P2 at most.
+A finding is weighed by what happened to the person, and not by how easy it is to mend. In doubt between two: the lower one, and say what would raise it. P0 and P1 are tried again, by a checker who names in `of` the notes that were tried; tried by somebody else, `repeated` says how many times of how many and in whose hands. Name a hand only when its file in `results/` says so. How many people met a thing is written nowhere, not in a finding and not in a conclusion: the page counts them out of `from`. `judgement` is P2 at most.
 
 ## The rules
 
@@ -100,7 +111,7 @@ A finding is weighed by what happened to the person, and not by how easy it is t
 - Before a picture goes in: no password, code, token or detail of a real person.
 - `fix` is the smallest change, in this order: take something away, let the system do it, say it better, move it, and only then add.
 - `check` is how somebody who was not there sees that it was mended.
-- A **conclusion** says something that no single finding says. How many, how often and how far it reaches stand in one of its findings, or it says "we did not count". A **proposal** may go further than a mend: it is where "this whole step is not needed" belongs. Its value is for the people of the product, its effort is a guess and says so.
+- A **conclusion** says something that no single finding says. How often and how far it reaches stand in one of its findings, or it says "we did not count"; how many people met it the page writes under it. A **proposal** goes further than a mend, or it is a step of `next`: it is where "this whole step is not needed" belongs. Its value is for the people of the product, its effort is a guess and says so.
 - What worked is written as exactly as what did not. `keep` holds only what somebody saw hold in this run, in the very case that it speaks of: "a double press makes one order" was pressed twice, on a slow net too.
 
 ## Reading a report later
@@ -108,6 +119,6 @@ A finding is weighed by what happened to the person, and not by how easy it is t
 A person sends you to a report: `T status`, then `audit.json` of the run they mean (`T home` says where; the page itself is for people). Then:
 1. **Is it still true?** What changed since its `build`: by git, and by looking at the screen of each heavy finding when it can be opened. A report is a picture of one day.
 2. **Look for causes, not for rows.** Which findings does one change close? Is it already planned, and is the plan right in the light of this?
-3. **Propose in an order:** first what loses data or misleads, then what is cheap and felt every day, then what needs a decision. For each: what changes for the person, where in the code, how it is tested, what it may break, and which findings it closes. What you would not do, and why.
-4. Ask the decisions, each with your recommendation. Write the answers with `T settle`.
+3. **Go by `next.order`,** and leave it only for what changed since, or a cause that you found (a report from before has none: first what loses data or misleads, then what is cheap and felt every day, then what needs a decision). For each step: what changes for the person, where in the code, how it is tested, what it may break (`risk`, `twins` and `stays` say what is known), and which findings it closes. What you would not do, and why.
+4. Ask the decisions, and once over all the findings that carry `suggestion`, each with your recommendation. Write the answers with `T settle`.
 5. **Change nothing until they say yes.** Then the project's own way of work applies (its tests, its branches, its reviews), and after it `retest`.

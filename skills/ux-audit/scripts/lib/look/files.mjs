@@ -25,6 +25,18 @@ function closers(items) {
   });
 }
 
+/** The short file that a project keeps about itself. */
+export const ABOUT = 'UX-AUDIT.md';
+
+/** Where it is, by its name in the project, or null. A link is not followed, and an empty file is none: "about > UX-AUDIT.md" makes one before the tool runs. */
+export const aboutFile = (root) => [ABOUT, `docs/${ABOUT}`].find((file) => {
+  const is = lstatSync(path.join(root, file), { throwIfNoEntry: false });
+  return is?.isFile() && is.size > 0;
+}) ?? null;
+
+/** Did the person close this file, by the items of `--avoid`? */
+export const closedBy = (avoid, file) => closers(avoid).some((c) => c.closes.test(plain(file)));
+
 function walked(root) {
   const found = [];
   const into = (folder, deep) => {

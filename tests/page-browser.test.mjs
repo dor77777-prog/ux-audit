@@ -7,7 +7,7 @@ import path from 'node:path';
 import test, { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { TOOL } from './audit-bench.mjs';
-import { large } from './sample/make/large.mjs';
+import { WORK_FILES, large } from './sample/make/large.mjs';
 import { spawnSync } from 'node:child_process';
 import { findTool, installedBrowser, runTool } from '../skills/ux-audit/scripts/lib/person/tool.mjs';
 
@@ -35,7 +35,10 @@ before(async () => {
   tool('start', '--mode', 'full', '--language', 'he');
   const run = path.join(home, 'runs', readdirSync(path.join(home, 'runs'))[0]);
   writeFileSync(path.join(home, 'map.json'), JSON.stringify(map));
+  data.findings[0].from = ['WORK1-END:sum-2'];
   writeFileSync(path.join(run, 'audit.json'), JSON.stringify({ ...JSON.parse(readFileSync(path.join(run, 'audit.json'), 'utf8')), ...data }));
+  mkdirSync(path.join(run, 'results'), { recursive: true });
+  for (const [id, told] of Object.entries(WORK_FILES)) writeFileSync(path.join(run, 'results', `${id}.json`), JSON.stringify(told));
   tool('report', run);
   pages['/large'] = readFileSync(path.join(run, 'report.html'));
   server = http.createServer((q, r) => (pages[q.url] ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(pages[q.url]) : r.writeHead(204).end()));
@@ -133,6 +136,15 @@ test('the filter shows what was chosen, says how many, and opens and closes them
   assert.deepEqual(said, { all: 12, p1: 4, words: '4 of 12 shown', none: 0, noneWords: 'No finding fits this choice.', opened: 12, button: 'Close all', closed: 0 });
 });
 
+test('the work of a month is there to see: twenty jobs, also on a small phone', { skip }, async () => {
+  const seen = await inBrowser(async (page, { address }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`${address}/large`);
+    return page.locator('.work .job:visible').count();
+  });
+  assert.equal(seen, 20);
+});
+
 test('in a very large report the findings of one part are one choice away', { skip }, async () => {
   const said = await inBrowser(async (page, { address }) => {
     await page.goto(`${address}/large`);
@@ -153,10 +165,14 @@ test('the table of thirty-six parts is short on a phone, and says the roles all 
     const said = {};
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${address}/large`);
+    // it stands closed: whoever wants it opens it
+    const high = () => page.evaluate(() => Math.ceil(document.getElementById('covered').getBoundingClientRect().height / innerHeight));
+    said.short = await high() <= 4;
+    said.closed = await page.evaluate(() => { const table = document.querySelector('.parts'), was = table.checkVisibility(); table.closest('details').open = true; return !was; });
+    said.windows = await high(); // one of them is the work over time
     Object.assign(said, await page.evaluate(() => ({
       nobody: [...document.querySelectorAll('.parts .c-not')].filter((e) => e.checkVisibility()).length,
       somebody: [...document.querySelectorAll('.parts .c-played')].filter((e) => e.checkVisibility()).length > 20,
-      windows: Math.ceil(document.getElementById('covered').getBoundingClientRect().height / innerHeight),
     })));
     for (const width of [1000, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -170,9 +186,9 @@ test('the table of thirty-six parts is short on a phone, and says the roles all 
     }
     return said;
   });
-  assert.ok(said.windows <= 8, `${said.windows} windows of a phone`);
+  assert.ok(said.windows <= 10, `${said.windows} windows of a phone`);
   delete said.windows;
-  assert.deepEqual(said, { nobody: 0, somebody: true, 1000: true, 1440: true });
+  assert.deepEqual(said, { short: true, closed: true, nobody: 0, somebody: true, 1000: true, 1440: true });
 });
 
 test('a link to a finding opens its row, also when the filter hides it', { skip }, async () => {
