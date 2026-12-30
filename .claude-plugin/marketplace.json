@@ -1,0 +1,12 @@
+{
+  "name": "ux-audit",
+  "owner": { "name": "ux-audit" },
+  "description": "The place that ux-audit is installed from, and from which its new versions come.",
+  "plugins": [
+    {
+      "name": "ux-audit",
+      "source": "./",
+      "description": "Simulated people try your product, role by role, and you get a report with evidence, conclusions and proposals. Changes no code."
+    }
+  ]
+}

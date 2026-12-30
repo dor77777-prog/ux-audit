@@ -1,0 +1,26 @@
+{
+  "round": [],
+  "claims": [
+    {
+      "id": "W1",
+      "act": "offline",
+      "where": "A new order",
+      "got": "It says \"The order was saved\", and after a refresh it is not there",
+      "weight": "P1"
+    },
+    {
+      "id": "W2",
+      "act": "twice",
+      "where": "Orders",
+      "got": "The order was there twice for a moment",
+      "weight": "P2"
+    },
+    {
+      "id": "W3",
+      "act": "again",
+      "where": "Deliveries",
+      "got": "The list opened empty",
+      "weight": "P2"
+    }
+  ]
+}

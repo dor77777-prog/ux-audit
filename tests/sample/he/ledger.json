@@ -1,0 +1,102 @@
+{
+  "version": 2,
+  "counter": 4,
+  "findings": {
+    "U1": {
+      "title": "לא ברור מי מאשר הנחה",
+      "priority": "P2",
+      "state": "refused",
+      "first": "2026-11-18-0930-full",
+      "last": "2026-11-18-0930-full",
+      "why": "הנחה מאשרים בטלפון, וזה בסדר",
+      "settled": "2026-11-20",
+      "looked": null
+    },
+    "U2": {
+      "title": "הלקוחה לא יודעת עד מתי ההצעה בתוקף",
+      "priority": "P1",
+      "state": "open",
+      "first": "2026-11-18-0930-full",
+      "last": "2026-12-14-1105-retest"
+    },
+    "U3": {
+      "title": "אלרגיה שנוספה אחרי האישור לא מגיעה למטבח",
+      "priority": "P0",
+      "state": "fixed",
+      "first": "2026-11-18-0930-full",
+      "last": "2026-12-14-1105-retest",
+      "looked": "2026-12-14-1105-retest"
+    },
+    "U4": {
+      "title": "המקדמה לא מופיעה ליד הסכום לתשלום",
+      "priority": "P3",
+      "state": "open",
+      "first": "2026-11-18-0930-full",
+      "last": "2026-12-14-1105-retest"
+    },
+    "U5": {
+      "title": "הדף המודפס של המטבח נחתך אחרי השורה העשירית",
+      "priority": "P2",
+      "state": "fixed",
+      "first": "2026-11-18-0930-full",
+      "last": "2026-12-03-1710-quick",
+      "looked": "2026-12-03-1710-quick"
+    }
+  },
+  "runs": [
+    {
+      "run": "2026-11-18-0930-full",
+      "number": 1,
+      "mode": "full",
+      "at": "2026-11-18 09:30",
+      "commit": "91d0b7e5c4aa0d1f2b3c4d5e6f708192a3b4c5d6",
+      "build": "2.3",
+      "results": {
+        "pass": 1,
+        "friction": 2,
+        "partial": 1,
+        "blocked": 1,
+        "untested": 0
+      }
+    },
+    {
+      "run": "2026-12-03-1710-quick",
+      "number": 2,
+      "mode": "quick",
+      "at": "2026-12-03 17:10",
+      "commit": "a7c2f0de11b2c3d4e5f60718293a4b5c6d7e8f90",
+      "build": "2.4",
+      "results": {
+        "pass": 1,
+        "friction": 1,
+        "partial": 0,
+        "blocked": 0,
+        "untested": 0
+      }
+    },
+    {
+      "run": "2026-12-14-1105-retest",
+      "number": 3,
+      "mode": "retest",
+      "at": "2026-12-14 11:05",
+      "commit": "c3e9a1b45d6e7f8091a2b3c4d5e6f708192a3b4c",
+      "build": "2.5",
+      "results": {
+        "pass": 1,
+        "friction": 2,
+        "partial": 0,
+        "blocked": 0,
+        "untested": 0
+      }
+    }
+  ],
+  "taken": {
+    "U6": "2026-12-28-1020-full",
+    "U7": "2026-12-28-1020-full",
+    "U8": "2026-12-28-1020-full",
+    "U9": "2026-12-28-1020-full",
+    "U10": "2026-12-28-1020-full",
+    "U11": "2026-12-28-1020-full",
+    "U12": "2026-12-28-1020-full"
+  }
+}

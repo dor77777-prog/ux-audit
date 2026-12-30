@@ -1,0 +1,178 @@
+{
+  "version": 2,
+  "project": "Sample Catering",
+  "mode": "full",
+  "date": "2026-11-18 09:30",
+  "build": "2.3",
+  "environment": "x",
+  "scope": "x",
+  "summary": "x",
+  "boundaries": [],
+  "scenarios": [
+    {
+      "id": "FLOW1-A",
+      "persona": "Customer",
+      "role": "Customer",
+      "device": "Computer 1280×800",
+      "goal": "Approve the quote for my father's party and know that it is settled",
+      "checkpoint": "Approve the quote for my father's party and know that it is settled",
+      "status": "friction",
+      "observed": "Approve the quote for my father's party and know that it is settled",
+      "steps": [
+        "Approve the quote for my father's party and know that it is settled"
+      ],
+      "evidence": [],
+      "findings": [
+        "U2"
+      ]
+    },
+    {
+      "id": "FLOW1-C",
+      "persona": "Kitchen",
+      "role": "Kitchen",
+      "device": "Computer 1280×800",
+      "goal": "What do we cook today, and what leaves first",
+      "checkpoint": "What do we cook today, and what leaves first",
+      "status": "partial",
+      "observed": "What do we cook today, and what leaves first",
+      "steps": [
+        "What do we cook today, and what leaves first"
+      ],
+      "evidence": [],
+      "findings": [
+        "U5"
+      ]
+    },
+    {
+      "id": "FLOW1-E",
+      "persona": "Bookkeeping",
+      "role": "Bookkeeping",
+      "device": "Computer 1280×800",
+      "goal": "Close the bill for yesterday's party",
+      "checkpoint": "Close the bill for yesterday's party",
+      "status": "friction",
+      "observed": "Close the bill for yesterday's party",
+      "steps": [
+        "Close the bill for yesterday's party"
+      ],
+      "evidence": [],
+      "findings": [
+        "U4"
+      ]
+    },
+    {
+      "id": "FLOW2-B",
+      "persona": "Kitchen",
+      "role": "Kitchen",
+      "device": "Computer 1280×800",
+      "goal": "Make sure there is no allergy today that we missed",
+      "checkpoint": "Make sure there is no allergy today that we missed",
+      "status": "blocked",
+      "observed": "Make sure there is no allergy today that we missed",
+      "steps": [
+        "Make sure there is no allergy today that we missed"
+      ],
+      "evidence": [],
+      "findings": [
+        "U3"
+      ]
+    },
+    {
+      "id": "S1",
+      "persona": "Order desk",
+      "role": "Order desk",
+      "device": "Computer 1280×800",
+      "goal": "Write down an order from my phone, in a basement with no signal",
+      "checkpoint": "Write down an order from my phone, in a basement with no signal",
+      "status": "pass",
+      "observed": "Write down an order from my phone, in a basement with no signal",
+      "steps": [
+        "Write down an order from my phone, in a basement with no signal"
+      ],
+      "evidence": [],
+      "findings": []
+    }
+  ],
+  "findings": [
+    {
+      "id": "U3",
+      "title": "An allergy added after the approval never reaches the kitchen",
+      "kind": "handoff",
+      "priority": "P0",
+      "state": "new",
+      "who": "Kitchen",
+      "where": "The kitchen board, the card of the order",
+      "happened": "The kitchen cooks with nuts for a guest who is allergic to nuts, and nobody is there to stop it.",
+      "impact": "The kitchen cooks with nuts for a guest who is allergic to nuts, and nobody is there to stop it.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [],
+      "no_picture": "The words on the screen were copied into the notes of the run",
+      "fix": "Every change of an allergy opens a line at the top of the board, and it stays until somebody in the kitchen presses \"Seen\".",
+      "check": "The customer adds \"nuts\" to an approved order, and within a minute the kitchen sees it without a refresh.",
+      "cause": ""
+    },
+    {
+      "id": "U2",
+      "title": "The customer is not told until when the quote holds",
+      "kind": "missing",
+      "priority": "P1",
+      "state": "new",
+      "who": "Customer",
+      "where": "The page of the quote, on a phone",
+      "happened": "She leaves it for the evening and finds that the price is gone. The desk gets an angry call about something it knew in advance.",
+      "impact": "She leaves it for the evening and finds that the price is gone. The desk gets an angry call about something it knew in advance.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [],
+      "no_picture": "The words on the screen were copied into the notes of the run",
+      "fix": "One line above the button: \"This price holds until Thursday\".",
+      "check": "Open a quote on a phone: the last day is seen without scrolling.",
+      "cause": ""
+    },
+    {
+      "id": "U4",
+      "title": "The deposit is not shown beside the amount to pay",
+      "kind": "missing",
+      "priority": "P3",
+      "state": "new",
+      "who": "Bookkeeping",
+      "where": "The list of invoices",
+      "happened": "Before each invoice the order is opened, only to see what was paid already.",
+      "impact": "Before each invoice the order is opened, only to see what was paid already.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [],
+      "no_picture": "The words on the screen were copied into the notes of the run",
+      "fix": "One column: \"Paid in advance\".",
+      "check": "An order with a deposit: what is left to pay is seen in the list itself.",
+      "cause": ""
+    },
+    {
+      "id": "U5",
+      "title": "The printed kitchen sheet is cut after the tenth line",
+      "kind": "fault",
+      "priority": "P2",
+      "state": "new",
+      "who": "Kitchen",
+      "where": "Printing the list of the day",
+      "happened": "What stood at the end of the list was not cooked.",
+      "impact": "What stood at the end of the list was not cooked.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [],
+      "no_picture": "The words on the screen were copied into the notes of the run",
+      "fix": "The list goes on to a second page, with page numbers.",
+      "check": "Print a day of twenty lines: all of them are on paper.",
+      "cause": ""
+    }
+  ],
+  "handoffs": [],
+  "decisions": [],
+  "keep": [],
+  "next": {
+    "now": [],
+    "decide": [],
+    "later": []
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "ux-audit",
+  "version": "3.0.0",
+  "description": "Simulated people try your product, role by role, and you get a report. For Claude Code.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "ux-audit": "install.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node tests/all.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dor77777-prog/ux-audit.git"
+  }
+}

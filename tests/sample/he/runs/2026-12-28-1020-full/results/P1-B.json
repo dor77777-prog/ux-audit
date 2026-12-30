@@ -1,0 +1,19 @@
+{
+  "id": "P1-B",
+  "jobs": [
+    {
+      "job": "one",
+      "end": "gaveup",
+      "moves": 6,
+      "wrong": 3
+    }
+  ],
+  "stops": [],
+  "after": {
+    "missed": [],
+    "ease": 2,
+    "again": "forced",
+    "tell": "לא מצאתי, אז לא אישרתי",
+    "change": ""
+  }
+}

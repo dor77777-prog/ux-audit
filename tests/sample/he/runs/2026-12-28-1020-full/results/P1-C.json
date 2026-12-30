@@ -1,0 +1,19 @@
+{
+  "id": "P1-C",
+  "jobs": [
+    {
+      "job": "one",
+      "end": "hard",
+      "moves": 9,
+      "wrong": 2
+    }
+  ],
+  "stops": [],
+  "after": {
+    "missed": [],
+    "ease": 3,
+    "again": "forced",
+    "tell": "זה כתוב, אבל במקום שאף אחד לא קורא",
+    "change": ""
+  }
+}

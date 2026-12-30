@@ -1,0 +1,103 @@
+{
+  "version": 3,
+  "language": "en",
+  "project": "Sample Catering",
+  "mode": "quick",
+  "date": "2026-12-03 17:10",
+  "build": "2.4",
+  "environment": "x",
+  "scope": "x",
+  "summary": "x",
+  "boundaries": [],
+  "scenarios": [
+    {
+      "id": "FLOW1-A",
+      "persona": "Customer",
+      "role": "Customer",
+      "device": "Computer 1280×800",
+      "goal": "Approve the quote for my father's party and know that it is settled",
+      "checkpoint": "Approve the quote for my father's party and know that it is settled",
+      "status": "friction",
+      "observed": "Approve the quote for my father's party and know that it is settled",
+      "steps": [
+        "Approve the quote for my father's party and know that it is settled"
+      ],
+      "evidence": [],
+      "findings": [
+        "U2"
+      ],
+      "moves": 12,
+      "wrong": 2,
+      "minutes": 4
+    },
+    {
+      "id": "FLOW1-C",
+      "persona": "Kitchen",
+      "role": "Kitchen",
+      "device": "Computer 1280×800",
+      "goal": "What do we cook today, and what leaves first",
+      "checkpoint": "What do we cook today, and what leaves first",
+      "status": "pass",
+      "observed": "What do we cook today, and what leaves first",
+      "steps": [
+        "What do we cook today, and what leaves first"
+      ],
+      "evidence": [],
+      "findings": [],
+      "moves": 7,
+      "wrong": 0,
+      "minutes": 2
+    }
+  ],
+  "findings": [
+    {
+      "id": "U2",
+      "title": "The customer is not told until when the quote holds",
+      "kind": "missing",
+      "priority": "P1",
+      "state": "open",
+      "who": "Customer",
+      "where": "The page of the quote, on a phone",
+      "happened": "She leaves it for the evening and finds that the price is gone. The desk gets an angry call about something it knew in advance.",
+      "impact": "She leaves it for the evening and finds that the price is gone. The desk gets an angry call about something it knew in advance.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [],
+      "no_picture": "The words on the screen were copied into the notes of the run",
+      "fix": "One line above the button: \"This price holds until Thursday\".",
+      "check": "Open a quote on a phone: the last day is seen without scrolling.",
+      "cause": ""
+    },
+    {
+      "id": "U5",
+      "title": "The printed kitchen sheet is cut after the tenth line",
+      "kind": "fault",
+      "priority": "P2",
+      "state": "fixed",
+      "who": "Kitchen",
+      "where": "Printing the list of the day",
+      "happened": "What stood at the end of the list was not cooked.",
+      "impact": "What stood at the end of the list was not cooked.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [],
+      "no_picture": "The words on the screen were copied into the notes of the run",
+      "fix": "The list goes on to a second page, with page numbers.",
+      "check": "Print a day of twenty lines: all of them are on paper.",
+      "cause": ""
+    }
+  ],
+  "handoffs": [],
+  "decisions": [],
+  "keep": [],
+  "next": {
+    "now": [],
+    "decide": [],
+    "later": []
+  },
+  "coverage": [],
+  "conclusions": [],
+  "proposals": [],
+  "lessons": [],
+  "models": []
+}

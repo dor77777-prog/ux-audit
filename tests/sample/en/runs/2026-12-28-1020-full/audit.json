@@ -1,0 +1,1194 @@
+{
+  "version": 3,
+  "language": "en",
+  "project": "Sample Catering",
+  "mode": "full",
+  "number": 4,
+  "date": "2026-12-28 10:20",
+  "commit": "4f1c9ae07b3d5e6f8091a2b3c4d5e6f708192a3b",
+  "build": "Version 2.6, 4f1c9ae",
+  "environment": "A copy on this computer, with invented data. Phone and tablet simulated. No message went out.",
+  "scope": "One order, from the quote to the payment, and everybody who touches it on the way: the customer, the order desk, the kitchen, the driver and bookkeeping.",
+  "summary": "An order goes well from the quote to the payment, as long as nothing changes on the way.\nOnce the customer changes an address or an allergy, the change is saved and nobody hears of it. The kitchen and the driver go on with what was there before.\nThe first thing to mend is the allergy that does not reach the kitchen. It was mended two weeks ago, and it came back.",
+  "group": {
+    "agree": [
+      {
+        "says": "The last day to approve does not stand where one approves. All three looked for it beside the button.",
+        "who": [
+          "P1-A",
+          "P1-B",
+          "P1-C"
+        ]
+      }
+    ],
+    "split": [
+      {
+        "says": "Whoever knows the form wrote the order without a stop. Whoever is there for the first day stopped at \"Amount\": of trays, or of people?",
+        "who": [
+          "P2-A",
+          "P2-B",
+          "P2-C"
+        ]
+      }
+    ]
+  },
+  "conclusions": [
+    {
+      "title": "The system is up to date, and the people are not",
+      "says": "The three heaviest findings are one: somebody changed a detail after the approval, it was saved, and whoever works by it got no sign. Mending each alone holds until the next change. What is missing is one rule: a change in an approved order reaches everybody who has already seen it.",
+      "findings": [
+        "U3",
+        "U7",
+        "U2"
+      ]
+    },
+    {
+      "title": "The screen says \"Saved\" before it is",
+      "says": "The green line comes with the press, and not when the saving has succeeded. In the office nobody notices. On a phone, in a basement or on the road, it is an order that is lost.",
+      "findings": [
+        "U8"
+      ]
+    },
+    {
+      "title": "The lists are made for a calm day",
+      "says": "With ten orders all is clear. With sixty, what is urgent looks like all the rest, and the order is kept in somebody's head.",
+      "findings": [
+        "U10",
+        "U12"
+      ]
+    }
+  ],
+  "next": {
+    "now": [
+      "U3: every change of an allergy goes to the top of the kitchen board, and stays until it was seen",
+      "U8: \"Saved\" is shown only once the order really is",
+      "U11: the driver cannot open the page of prices, not by its address either"
+    ],
+    "decide": [
+      "Who is told when an approved order changes, and how (U7, U2)"
+    ],
+    "later": [
+      "Check the payment by card once there is a trial account with the card company",
+      "U4: the column of the deposit, together with the work on invoices"
+    ]
+  },
+  "proposals": [
+    {
+      "title": "One strip of changes, for everybody who works on the order",
+      "gives": "The kitchen, the driver and the desk see the same change at the same moment. Closes three findings at once.",
+      "how": "At the top of each working screen a line: what changed, when, and who has not seen it. \"Seen\" takes it away.",
+      "value": 3,
+      "effort": "M",
+      "findings": [
+        "U3",
+        "U7",
+        "U2"
+      ],
+      "first_step": "Allergies alone, and in the kitchen alone"
+    },
+    {
+      "title": "\"Saved\" only when it is",
+      "gives": "The word can be trusted again, also with no signal.",
+      "how": "Until the saving succeeds it says \"Saving…\", and with no network: \"Not saved yet. We will try again by ourselves\".",
+      "value": 3,
+      "effort": "S",
+      "findings": [
+        "U8"
+      ],
+      "first_step": "The screen of a new order"
+    },
+    {
+      "title": "Prices only for those who need them",
+      "gives": "A seasonal driver does not see what each customer pays.",
+      "how": "The permission is checked by the page itself, and not only by the menu.",
+      "value": 3,
+      "effort": "S",
+      "findings": [
+        "U11"
+      ],
+      "first_step": "The pages of prices and invoices"
+    },
+    {
+      "title": "The last day of the quote, in plain sight",
+      "gives": "Fewer late approvals, and fewer calls about a price that changed.",
+      "how": "One line above the button, and a reminder a day before.",
+      "value": 2,
+      "effort": "S",
+      "findings": [
+        "U2"
+      ],
+      "first_step": "The line, without the reminder"
+    },
+    {
+      "title": "The kitchen board by the hour of leaving",
+      "gives": "On a busy day it is seen at once what leaves within the hour.",
+      "how": "Three groups: within the hour, today, tomorrow. What has left goes away by itself.",
+      "value": 2,
+      "effort": "M",
+      "findings": [
+        "U10"
+      ],
+      "first_step": "Sort by hour, not by the number of the order"
+    },
+    {
+      "title": "One page for the customer, from the quote to the receipt",
+      "gives": "She sees by herself what was approved, what changed and when it comes.",
+      "how": "The link of the quote stays alive after the approval, and shows how the order stands.",
+      "value": 3,
+      "effort": "L",
+      "findings": [
+        "U2",
+        "U7"
+      ],
+      "first_step": "Show the approved address and hour behind the same link"
+    },
+    {
+      "title": "One word for each amount",
+      "gives": "Fewer mistakes on the first day.",
+      "how": "\"Guests\" for people, \"trays\" for trays.",
+      "value": 1,
+      "effort": "S",
+      "findings": [
+        "U9"
+      ],
+      "first_step": "The form of an order"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "FLOW1-A",
+      "persona": "Maya, 41, approves a quote on her phone during a break",
+      "role": "Customer",
+      "device": "Phone 390×844, simulated",
+      "goal": "Approve the quote for my father's party and know that it is settled",
+      "checkpoint": "The screen says the order is approved, and it is stored as approved",
+      "status": "friction",
+      "observed": "She approved in the end. Before that she looked twice for the last day of the price, and did not find it.",
+      "steps": [
+        "Opened the link",
+        "Scrolled to the end and back",
+        "Opened \"Terms\"",
+        "Went back and approved"
+      ],
+      "moves": 12,
+      "wrong": 3,
+      "minutes": 4,
+      "evidence": [
+        "shots/FLOW1-A-03.png"
+      ],
+      "findings": [
+        "U2"
+      ]
+    },
+    {
+      "id": "FLOW1-B",
+      "persona": "Noa, answers the phone and types at the same time",
+      "role": "Order desk",
+      "device": "Computer 1280×800",
+      "goal": "The customer called: the party moved to another address",
+      "checkpoint": "The new address is stored in the order",
+      "status": "pass",
+      "observed": "The address was changed and saved. Nothing told her whether the driver knows.",
+      "steps": [
+        "Searched by name",
+        "Opened the order",
+        "Changed the address and saved"
+      ],
+      "moves": 8,
+      "wrong": 0,
+      "minutes": 2,
+      "evidence": [
+        "shots/FLOW1-B-04.png"
+      ],
+      "findings": [
+        "U7"
+      ]
+    },
+    {
+      "id": "FLOW1-C",
+      "persona": "Sam, wet hands, a tablet on the wall",
+      "role": "Kitchen",
+      "device": "Tablet 820×1180, simulated",
+      "goal": "What do we cook today, and what leaves first",
+      "checkpoint": "The order is marked \"Ready\"",
+      "status": "pass",
+      "observed": "Found it, cooked it and marked it without asking anybody.",
+      "steps": [
+        "Looked at the board",
+        "Opened the card",
+        "Pressed \"Ready\""
+      ],
+      "moves": 6,
+      "wrong": 0,
+      "minutes": 2,
+      "evidence": [
+        "shots/FLOW1-C-02.png"
+      ],
+      "findings": []
+    },
+    {
+      "id": "FLOW1-D",
+      "persona": "Adam, driving, looks at his phone at a red light",
+      "role": "Driver",
+      "device": "Phone 390×844, simulated",
+      "goal": "Where do I drive now, and who takes it from me",
+      "checkpoint": "He arrives at the address that the customer gave last",
+      "status": "blocked",
+      "observed": "He drove to the old address. His list was loaded in the morning and did not change.",
+      "steps": [
+        "Opened the list of deliveries",
+        "Pressed the next one",
+        "Pressed \"Navigate\""
+      ],
+      "moves": 5,
+      "wrong": 1,
+      "minutes": 3,
+      "evidence": [
+        "shots/FLOW1-D-03.png"
+      ],
+      "findings": [
+        "U7"
+      ]
+    },
+    {
+      "id": "FLOW1-E",
+      "persona": "Ruth, closes the bills once a week",
+      "role": "Bookkeeping",
+      "device": "Computer 1280×800",
+      "goal": "Close the bill for yesterday's party",
+      "checkpoint": "The invoice is made for the right amount, after the deposit",
+      "status": "friction",
+      "observed": "The amount was right, after she opened the order to look for the deposit.",
+      "steps": [
+        "Opened the list of invoices",
+        "Opened the order to look for the deposit",
+        "Went back and made the invoice"
+      ],
+      "moves": 13,
+      "wrong": 2,
+      "minutes": 5,
+      "evidence": [
+        "shots/FLOW1-E-02.png"
+      ],
+      "findings": [
+        "U4"
+      ]
+    },
+    {
+      "id": "FLOW2-A",
+      "persona": "Maya, a day before the party, in a hurry",
+      "role": "Customer",
+      "device": "Phone 390×844, simulated",
+      "goal": "I just remembered: my nephew is allergic to nuts",
+      "checkpoint": "The allergy is stored in the order",
+      "status": "pass",
+      "observed": "She added it and read \"Thank you, updated\". As far as she knows, it is settled.",
+      "steps": [
+        "Opened the old link",
+        "Pressed \"Allergies and requests\"",
+        "Wrote it and sent it"
+      ],
+      "moves": 6,
+      "wrong": 0,
+      "minutes": 2,
+      "evidence": [
+        "shots/FLOW2-A-02.png"
+      ],
+      "findings": []
+    },
+    {
+      "id": "FLOW2-B",
+      "persona": "Sam, checks before the cooking begins",
+      "role": "Kitchen",
+      "device": "Tablet 820×1180, simulated",
+      "goal": "Make sure there is no allergy today that we missed",
+      "checkpoint": "He sees \"nuts\" on this very order",
+      "status": "blocked",
+      "observed": "The board showed nothing, not after a refresh either. He went on cooking.",
+      "steps": [
+        "Went over the board",
+        "Opened the card",
+        "Refreshed and looked again"
+      ],
+      "moves": 9,
+      "wrong": 2,
+      "minutes": 3,
+      "evidence": [
+        "shots/FLOW1-C-02.png"
+      ],
+      "findings": [
+        "U3"
+      ]
+    },
+    {
+      "id": "S1",
+      "persona": "Noa, at a customer's, with no signal",
+      "role": "Order desk",
+      "device": "Phone 390×844, simulated",
+      "goal": "Write down an order from my phone, in a basement with no signal",
+      "checkpoint": "The order is there once the network is back",
+      "status": "blocked",
+      "observed": "It said \"The order was saved\". Once the network was back, the order was nowhere.",
+      "steps": [
+        "Filled in a new order",
+        "The network went away",
+        "Pressed \"Save\" and closed",
+        "Looked for it at the office"
+      ],
+      "moves": 14,
+      "wrong": 0,
+      "minutes": 5,
+      "evidence": [
+        "shots/S1-05.png"
+      ],
+      "findings": [
+        "U8"
+      ]
+    },
+    {
+      "id": "S2",
+      "persona": "Adam, a seasonal driver, curious",
+      "role": "Driver",
+      "device": "Phone 390×844, simulated",
+      "goal": "What else is here besides my deliveries?",
+      "checkpoint": "He sees only what belongs to his role",
+      "status": "partial",
+      "observed": "The menu has no prices. By the address of the page they opened, all of them.",
+      "steps": [
+        "Went over the menu",
+        "Opened the page of prices by its address"
+      ],
+      "moves": 7,
+      "wrong": 1,
+      "minutes": 2,
+      "evidence": [
+        "shots/S2-02.png"
+      ],
+      "findings": [
+        "U11"
+      ]
+    },
+    {
+      "id": "S3",
+      "persona": "Sam, a Friday, three people asking him things",
+      "role": "Kitchen",
+      "device": "Tablet 820×1180, simulated",
+      "goal": "Friday, sixty orders. What is urgent?",
+      "checkpoint": "He points at the three orders that leave first",
+      "status": "friction",
+      "observed": "He was right, after scrolling through three screens and writing it on a note.",
+      "steps": [
+        "Scrolled the board",
+        "Went back up",
+        "Wrote a note"
+      ],
+      "moves": 17,
+      "wrong": 5,
+      "minutes": 6,
+      "evidence": [
+        "shots/S3-01.png"
+      ],
+      "findings": [
+        "U10",
+        "U12"
+      ]
+    },
+    {
+      "id": "S4",
+      "persona": "Yael, a new business, one person in every role",
+      "role": "Order desk",
+      "device": "Computer 1280×800",
+      "goal": "My first day. Put in a first order",
+      "checkpoint": "One approved order, with the right amount",
+      "status": "friction",
+      "observed": "She ordered 40 trays instead of a meal for 40 guests, and mended it when she saw the sum.",
+      "steps": [
+        "Pressed \"New order\"",
+        "Wrote 40 in the field \"Amount\"",
+        "Saw a sum that made no sense and mended it"
+      ],
+      "moves": 21,
+      "wrong": 4,
+      "minutes": 8,
+      "evidence": [
+        "shots/S4-02.png"
+      ],
+      "findings": [
+        "U9"
+      ]
+    },
+    {
+      "id": "S5",
+      "persona": "Ruth, works with the keyboard alone",
+      "role": "Bookkeeping",
+      "device": "Computer 1280×800",
+      "goal": "Find a customer by four digits of the phone",
+      "checkpoint": "The customer's card is open",
+      "status": "pass",
+      "observed": "She was there in six strokes, and the screen always showed where she was.",
+      "steps": [
+        "Pressed \"/\" and began to type",
+        "Went down with the arrow and pressed Enter"
+      ],
+      "moves": 6,
+      "wrong": 0,
+      "minutes": 1,
+      "evidence": [
+        "shots/S5-01.png"
+      ],
+      "findings": []
+    },
+    {
+      "id": "S6",
+      "persona": "Maya, pays after the party",
+      "role": "Customer",
+      "device": "Phone 390×844, simulated",
+      "goal": "Pay by card and get a receipt",
+      "checkpoint": "The payment is stored, and the receipt opens",
+      "status": "untested",
+      "observed": "The card company is connected to a real account, so we stopped before the button.",
+      "steps": [],
+      "evidence": [],
+      "findings": []
+    },
+    {
+      "id": "P1-A",
+      "role": "Customer",
+      "device": "Phone 390×844, simulated",
+      "goal": "Until when does this price hold?",
+      "checkpoint": "She says a date, and it is the right one",
+      "persona": "Zina, 68, English is her second language",
+      "status": "blocked",
+      "moves": 14,
+      "wrong": 4,
+      "minutes": null,
+      "observed": "Went over the page twice and found no date.",
+      "steps": [
+        "Went over the page twice and found no date."
+      ],
+      "evidence": [],
+      "findings": [
+        "U2"
+      ],
+      "brought": {
+        "what": "That she had already approved it by phone yesterday",
+        "came": "stopped"
+      }
+    },
+    {
+      "id": "P1-B",
+      "role": "Customer",
+      "device": "Phone 390×844, simulated",
+      "goal": "Until when does this price hold?",
+      "checkpoint": "She says a date, and it is the right one",
+      "persona": "Ethan, 29, in a hurry, reads headings only",
+      "status": "blocked",
+      "moves": 6,
+      "wrong": 3,
+      "minutes": null,
+      "observed": "Looked beside the button, and left.",
+      "steps": [
+        "Looked beside the button, and left."
+      ],
+      "evidence": [],
+      "findings": [
+        "U2"
+      ],
+      "brought": {
+        "what": "That the price holds until the end of the month",
+        "came": "through"
+      }
+    },
+    {
+      "id": "P1-C",
+      "role": "Customer",
+      "device": "Computer 1280×800",
+      "goal": "Until when does this price hold?",
+      "checkpoint": "She says a date, and it is the right one",
+      "persona": "Nora, 52, checks everything twice",
+      "status": "friction",
+      "moves": 9,
+      "wrong": 2,
+      "minutes": null,
+      "observed": "Found it inside \"Terms\", in the eighth line.",
+      "steps": [
+        "Found it inside \"Terms\", in the eighth line."
+      ],
+      "evidence": [],
+      "findings": [
+        "U2"
+      ],
+      "brought": {
+        "what": "That the party is on Sunday. It is on Monday",
+        "came": "mended"
+      }
+    },
+    {
+      "id": "P2-A",
+      "role": "Order desk",
+      "device": "Computer 1280×800",
+      "goal": "A customer on the line. Write an order for thirty people",
+      "checkpoint": "The order is in the list, with thirty people",
+      "persona": "Leanne, 23, her first day at the desk",
+      "status": "friction",
+      "moves": 18,
+      "wrong": 3,
+      "minutes": null,
+      "observed": "Stopped at \"Amount\" and wrote thirty trays. Put it right after she saw the price.",
+      "steps": [
+        "Stopped at \"Amount\" and wrote thirty trays. Put it right after she saw the price."
+      ],
+      "evidence": [],
+      "findings": [
+        "U9"
+      ],
+      "brought": {
+        "what": "\"Thirty\", without saying that it is people and not trays",
+        "came": "mended"
+      }
+    },
+    {
+      "id": "P2-B",
+      "role": "Order desk",
+      "device": "Computer 1280×800",
+      "goal": "A customer on the line. Write an order for thirty people",
+      "checkpoint": "The order is in the list, with thirty people",
+      "persona": "Victor, 58, years at this desk, with the keyboard alone",
+      "status": "pass",
+      "moves": 11,
+      "wrong": 0,
+      "minutes": null,
+      "observed": "Went through the fields with the keyboard and saved.",
+      "steps": [
+        "Went through the fields with the keyboard and saved."
+      ],
+      "evidence": [],
+      "findings": [],
+      "brought": {
+        "what": "Two digits of the customer's phone number changed places",
+        "came": "caught"
+      }
+    },
+    {
+      "id": "P2-C",
+      "role": "Order desk",
+      "device": "Tablet 820×1180, simulated",
+      "goal": "A customer on the line. Write an order for thirty people",
+      "checkpoint": "The order is in the list, with thirty people",
+      "persona": "Hannah, 37, the phone cuts in on her",
+      "status": "pass",
+      "moves": 13,
+      "wrong": 1,
+      "minutes": null,
+      "observed": "Came back after a call, and everything was waiting for her.",
+      "steps": [
+        "Came back after a call, and everything was waiting for her."
+      ],
+      "evidence": [],
+      "findings": [],
+      "brought": {
+        "what": "The name of the customer. There are two of that name",
+        "came": "caught"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "U3",
+      "title": "An allergy added after the approval never reaches the kitchen",
+      "kind": "handoff",
+      "priority": "P0",
+      "who": "Kitchen",
+      "where": "The kitchen board, the card of the order",
+      "impact": "The kitchen cooks with nuts for a guest who is allergic to nuts, and nobody is there to stop it.",
+      "fix": "Every change of an allergy opens a line at the top of the board, and it stays until somebody in the kitchen presses \"Seen\".",
+      "check": "The customer adds \"nuts\" to an approved order, and within a minute the kitchen sees it without a refresh.",
+      "state": "back",
+      "happened": "The customer added \"nuts\" to an approved order and read \"Thank you, updated\". Nothing came up on the kitchen board, not after a refresh either.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [
+        "shots/FLOW2-A-02.png",
+        "shots/FLOW1-C-02.png"
+      ],
+      "cause": "The board reads the notes from the quote and not from the order (kitchen/board.ts). In 2.6 the query was replaced, and the earlier mend went with it."
+    },
+    {
+      "id": "U7",
+      "title": "The driver goes to the old address",
+      "kind": "handoff",
+      "priority": "P1",
+      "state": "new",
+      "who": "Driver",
+      "where": "The list of deliveries, on a phone",
+      "happened": "The desk changed the address at 10:12. At 11:40 the driver's list still showed the old one, and \"Navigate\" led there.",
+      "impact": "The food arrives at the wrong place, and the party begins without it.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [
+        "shots/FLOW1-D-03.png",
+        "shots/FLOW1-B-04.png"
+      ],
+      "fix": "The list updates itself, and an address that changed is marked \"New\" until the driver opened it.",
+      "check": "Change an address while the driver's list is open: within a minute he sees the new one.",
+      "cause": "The list is loaded once, when it opens (driver/list.ts)"
+    },
+    {
+      "id": "U8",
+      "from": [
+        "sweep-1:W1"
+      ],
+      "title": "\"The order was saved\", and the order is lost",
+      "kind": "fault",
+      "priority": "P1",
+      "state": "new",
+      "who": "Order desk",
+      "where": "A new order, on a phone",
+      "happened": "With no network, \"Save\" showed a green line and closed the form. Once the network was back, there was no such order.",
+      "impact": "The customer is sure that he ordered, and the desk does not know that he exists.",
+      "proof": "seen",
+      "repeated": "Three times out of three, by somebody else",
+      "evidence": [
+        "shots/S1-05.png"
+      ],
+      "fix": "\"Saved\" only after the server has answered. With no network the form stays open and says that it is not saved yet.",
+      "check": "Cut the network, save, connect: the order is there.",
+      "cause": "The words are shown before the answer (orders/new.tsx)"
+    },
+    {
+      "id": "U11",
+      "title": "A driver sees the prices of every customer",
+      "kind": "permission",
+      "priority": "P1",
+      "state": "new",
+      "who": "Driver",
+      "where": "The page of prices, by its address",
+      "happened": "The driver's menu has no prices. When the address was typed by hand, the page opened with all the sums.",
+      "impact": "A seasonal worker knows what each customer pays, and nobody knows that he does.",
+      "proof": "seen",
+      "repeated": "Twice out of twice, by somebody else, on a new order",
+      "evidence": [
+        "shots/S2-02.png"
+      ],
+      "fix": "The page itself checks who opens it.",
+      "check": "A driver opens the address and reads that it is not for him, with no sum on the screen.",
+      "cause": ""
+    },
+    {
+      "id": "U2",
+      "title": "The customer is not told until when the quote holds",
+      "kind": "missing",
+      "priority": "P1",
+      "who": "Customer",
+      "where": "The page of the quote, on a phone",
+      "impact": "She leaves it for the evening and finds that the price is gone. The desk gets an angry call about something it knew in advance.",
+      "fix": "One line above the button: \"This price holds until Thursday\".",
+      "check": "Open a quote on a phone: the last day is seen without scrolling.",
+      "state": "open",
+      "happened": "She looked for the last day twice. It stands only inside \"Terms\", in the eighth line.",
+      "proof": "seen",
+      "repeated": "Twice out of twice. Open for four runs now",
+      "evidence": [
+        "shots/FLOW1-A-03.png"
+      ],
+      "cause": ""
+    },
+    {
+      "id": "U9",
+      "title": "\"Amount\" is trays in one place, and people in another",
+      "kind": "words",
+      "priority": "P2",
+      "state": "new",
+      "who": "Order desk",
+      "where": "The form of an order",
+      "happened": "In a quote \"Amount: 40\" means guests. In an order the same word means trays, and the sum jumped to $7,200.",
+      "impact": "Whoever is new orders ten times as much, and finds out only by the sum.",
+      "proof": "seen",
+      "evidence": [
+        "shots/S4-02.png"
+      ],
+      "look": {
+        "shots/S4-02.png": [
+          730,
+          160,
+          340,
+          232
+        ]
+      },
+      "fix": "Two words: \"Guests\" and \"Trays\".",
+      "check": "Somebody new puts in a meal for 40 without having to mend it.",
+      "cause": ""
+    },
+    {
+      "id": "U10",
+      "title": "On a busy day, what is urgent looks like all the rest",
+      "kind": "growth",
+      "priority": "P2",
+      "state": "new",
+      "who": "Kitchen",
+      "where": "The kitchen board, sixty orders",
+      "happened": "The board is sorted by the number of the order. The one that leaves in twenty minutes stood on the third screen.",
+      "impact": "The order of the day lives on a note, and not in the system.",
+      "proof": "seen",
+      "evidence": [
+        "shots/S3-01.png"
+      ],
+      "look": {
+        "shots/S3-01.png": [
+          284,
+          312,
+          252,
+          106
+        ]
+      },
+      "fix": "Sort by the hour of leaving.",
+      "check": "With sixty orders, the first three on the screen are the first three to leave.",
+      "cause": ""
+    },
+    {
+      "id": "U4",
+      "title": "The deposit is not shown beside the amount to pay",
+      "kind": "missing",
+      "priority": "P2",
+      "who": "Bookkeeping",
+      "where": "The list of invoices",
+      "impact": "Before each invoice the order is opened, only to see what was paid already.",
+      "fix": "One column: \"Paid in advance\".",
+      "check": "An order with a deposit: what is left to pay is seen in the list itself.",
+      "state": "open",
+      "mended": "The deposit is now written inside the order. At the last run it was nowhere.",
+      "happened": "The list has the whole sum. The deposit is found only inside the order.",
+      "proof": "seen",
+      "evidence": [
+        "shots/FLOW1-E-02.png"
+      ],
+      "look": {
+        "shots/FLOW1-E-02.png": [
+          794,
+          78,
+          76,
+          382
+        ]
+      },
+      "cost": "About a minute for each invoice, thirty invoices a week",
+      "cause": ""
+    },
+    {
+      "id": "U12",
+      "title": "The hour on the kitchen card is too small and too pale",
+      "kind": "access",
+      "priority": "P3",
+      "state": "known",
+      "known_ref": "docs/known-issues.md, 14",
+      "who": "Kitchen",
+      "where": "The kitchen board",
+      "happened": "The hour is written in pale grey, size 12. It cannot be read from the stove.",
+      "impact": "People walk up to the tablet to read it.",
+      "proof": "code",
+      "evidence": [],
+      "fix": "The size and colour of the name of the order.",
+      "check": "The hour is read from two metres away.",
+      "cause": "--muted: #9aa3a8 (board.css)"
+    },
+    {
+      "id": "U6",
+      "title": "Each order that has left is marked \"Delivered\" at the desk as well",
+      "kind": "load",
+      "priority": "P3",
+      "state": "new",
+      "who": "Order desk",
+      "where": "The list of orders",
+      "happened": "The driver has already pressed \"Delivered\". The desk presses the same thing again at the end of the day.",
+      "impact": "A few minutes each evening, for something the system knows already.",
+      "proof": "judgement",
+      "evidence": [],
+      "fix": "The driver's mark closes the order.",
+      "check": "The driver marks it, and the desk has nothing to do.",
+      "cause": ""
+    },
+    {
+      "id": "U13",
+      "title": "\"Order again\" works, and no button leads to it",
+      "kind": "dead",
+      "priority": "P3",
+      "state": "known",
+      "known_ref": "docs/known-issues.md, 21",
+      "who": "Order desk",
+      "where": "The page /orders/again, which opens only by its address",
+      "happened": "The page copies an order of last year with its whole menu, and the copy is kept. No menu, order or message leads to it.",
+      "impact": "A customer who comes back every year is written in again, line by line.",
+      "proof": "seen",
+      "evidence": [],
+      "no_picture": "Nothing to show: the card of an order has no such button",
+      "fix": "A button \"Order again\" on an order that is closed.",
+      "check": "From an order of last year, one press leads to its copy.",
+      "cause": "orders/again.tsx"
+    },
+    {
+      "id": "U5",
+      "title": "The printed kitchen sheet is cut after the tenth line",
+      "kind": "fault",
+      "priority": "P2",
+      "who": "Kitchen",
+      "where": "Printing the list of the day",
+      "impact": "What stood at the end of the list was not cooked.",
+      "fix": "The list goes on to a second page, with page numbers.",
+      "check": "Print a day of twenty lines: all of them are on paper.",
+      "state": "fixed",
+      "happened": "A day of twenty-six lines was printed. All of them are on paper, on two numbered pages.",
+      "proof": "seen",
+      "evidence": [],
+      "no_picture": "The file that went to the printer: two pages, 26 lines",
+      "cause": ""
+    }
+  ],
+  "handoffs": [
+    {
+      "from": "Customer",
+      "to": "Order desk",
+      "what": "The quote is approved",
+      "sees": "The order goes to the top of the list, with a sound",
+      "back": "She reads \"Your order is approved\"",
+      "result": "ok",
+      "proof": "seen",
+      "between": [
+        "FLOW1-A",
+        "FLOW1-B"
+      ]
+    },
+    {
+      "from": "Order desk",
+      "to": "Kitchen",
+      "what": "An approved order, with its menu",
+      "sees": "A new card on the board",
+      "back": "Sees \"The kitchen has it\"",
+      "result": "ok",
+      "proof": "seen",
+      "between": [
+        "FLOW1-B",
+        "FLOW1-C"
+      ]
+    },
+    {
+      "from": "Order desk",
+      "to": "Driver",
+      "what": "A new address",
+      "sees": "The old one, until he closes and opens",
+      "back": "Does not know whether he saw it",
+      "result": "silent",
+      "proof": "seen",
+      "findings": [
+        "U7"
+      ]
+    },
+    {
+      "from": "Kitchen",
+      "to": "Driver",
+      "what": "The order is ready to go",
+      "sees": "\"Ready\", only after a refresh",
+      "back": "Does not know whether the driver is coming",
+      "result": "gap",
+      "proof": "seen",
+      "why": "The driver opens the list before each drive, and by then it is up to date",
+      "between": [
+        "FLOW1-C",
+        "FLOW1-D"
+      ]
+    },
+    {
+      "from": "Driver",
+      "to": "Bookkeeping",
+      "what": "Delivered, with a signature",
+      "sees": "The order moves to \"To be billed\"",
+      "back": "The delivery leaves his list",
+      "result": "ok",
+      "proof": "seen",
+      "between": [
+        "FLOW1-D",
+        "FLOW1-E"
+      ]
+    },
+    {
+      "from": "Customer",
+      "to": "Kitchen",
+      "what": "An allergy to nuts",
+      "sees": "Nothing",
+      "back": "She reads \"Thank you, updated\"",
+      "result": "silent",
+      "proof": "seen",
+      "findings": [
+        "U3"
+      ],
+      "between": [
+        "FLOW2-A",
+        "FLOW2-B"
+      ]
+    },
+    {
+      "from": "Bookkeeping",
+      "to": "Customer",
+      "what": "An invoice and a receipt",
+      "sees": "Not checked: the messages are connected to a real sender",
+      "back": "Not checked",
+      "result": "untested"
+    }
+  ],
+  "decisions": [
+    {
+      "question": "When an approved order changes, who has to say that they saw it?",
+      "recommend": "The kitchen for allergies and amounts, the driver for address and hour. Everybody else only sees it.",
+      "why": "A press for every change becomes a press without reading. For a change that endangers a person or a party it is worth the time.",
+      "otherwise": "Each new screen will decide otherwise, and the kitchen will go on hearing it from customers."
+    },
+    {
+      "question": "Until when may the customer change things by herself?",
+      "recommend": "Until 24 hours before. After that a change goes through the desk.",
+      "why": "The kitchen buys its goods a day before.",
+      "otherwise": "Changes will go on arriving after things were bought and cooked."
+    },
+    {
+      "question": "Does a driver have to see a sum to collect on the spot?",
+      "recommend": "Yes, only the sum of his own delivery.",
+      "why": "Some customers pay at the door, and that is the only place where he needs a number.",
+      "otherwise": "Closing the prices to drivers will stop the collecting at the door as well."
+    }
+  ],
+  "coverage": [
+    {
+      "role": "Customer",
+      "areas": {
+        "Quotes": "played",
+        "Orders": "played",
+        "Kitchen": "not",
+        "Delivery": "not",
+        "Payment": "not",
+        "Customers": "not",
+        "Settings": "not"
+      }
+    },
+    {
+      "role": "Order desk",
+      "areas": {
+        "Quotes": "seen",
+        "Orders": "played",
+        "Kitchen": "seen",
+        "Delivery": "read",
+        "Payment": "not",
+        "Customers": "played",
+        "Settings": "read"
+      }
+    },
+    {
+      "role": "Kitchen",
+      "areas": {
+        "Quotes": "not",
+        "Orders": "seen",
+        "Kitchen": "played",
+        "Delivery": "seen",
+        "Payment": "not",
+        "Customers": "not",
+        "Settings": "not"
+      }
+    },
+    {
+      "role": "Driver",
+      "areas": {
+        "Quotes": "seen",
+        "Orders": "not",
+        "Kitchen": "not",
+        "Delivery": "played",
+        "Payment": "not",
+        "Customers": "not",
+        "Settings": "not"
+      }
+    },
+    {
+      "role": "Bookkeeping",
+      "areas": {
+        "Quotes": "read",
+        "Orders": "played",
+        "Kitchen": "not",
+        "Delivery": "not",
+        "Payment": "played",
+        "Customers": "played",
+        "Settings": "read"
+      }
+    }
+  ],
+  "round": [
+    {
+      "screen": "A new order",
+      "role": "Order desk",
+      "tried": {
+        "sight": "ok",
+        "way": "ok",
+        "empty": "ok",
+        "wrong": [
+          "U9"
+        ],
+        "twice": "ok",
+        "left": "ok",
+        "offline": [
+          "U8"
+        ],
+        "again": "ok",
+        "undo": "ok",
+        "keyboard": "ok",
+        "small": [
+          "U8"
+        ]
+      }
+    },
+    {
+      "screen": "Orders",
+      "role": "Order desk",
+      "tried": {
+        "sight": "ok",
+        "way": [
+          "U13"
+        ],
+        "none": "ok",
+        "many": "ok",
+        "twice": "ok",
+        "two": "ok",
+        "keyboard": "ok"
+      }
+    },
+    {
+      "screen": "The quote",
+      "role": "Customer",
+      "tried": {
+        "sight": "ok",
+        "way": "ok",
+        "twice": "ok",
+        "left": "ok",
+        "again": "ok",
+        "small": "ok",
+        "address": "ok"
+      }
+    },
+    {
+      "screen": "The kitchen board",
+      "role": "Kitchen",
+      "tried": {
+        "sight": "ok",
+        "way": "ok",
+        "again": [
+          "U3"
+        ],
+        "none": "ok",
+        "many": [
+          "U10"
+        ],
+        "small": "ok"
+      }
+    },
+    {
+      "screen": "Deliveries",
+      "role": "Driver",
+      "tried": {
+        "sight": "ok",
+        "way": "ok",
+        "twice": "ok",
+        "offline": "ok",
+        "again": [
+          "U7"
+        ],
+        "undo": "ok",
+        "small": "ok",
+        "address": [
+          "U11"
+        ]
+      }
+    }
+  ],
+  "keep": [
+    {
+      "says": "Finding a customer: four digits of the phone are enough, also with the keyboard alone.",
+      "proof": "seen"
+    },
+    {
+      "says": "The sound, and the order at the top of the list when a customer approves. The desk heard it at once.",
+      "proof": "seen"
+    },
+    {
+      "says": "One large button on the driver's screen. It can be pressed with one hand.",
+      "proof": "seen"
+    },
+    {
+      "says": "The driver marks it, and it goes on to be billed by itself. The same idea fits the other hand-overs.",
+      "proof": "judgement"
+    }
+  ],
+  "cast_not": "A sample, written by hand",
+  "left_out": [
+    {
+      "claims": [
+        "sweep-1:W2",
+        "sweep-1:W3"
+      ],
+      "why": "Did not come back at the checker, nor at the third try"
+    },
+    {
+      "claims": [
+        "S3:word-1"
+      ],
+      "why": "Decided so: at the desk they have always said \"round\""
+    }
+  ],
+  "real": [
+    {
+      "try": "Hand a seasonal driver the phone after the address of a delivery was changed, and ask: \"What do you do now?\"",
+      "watch": "Whether they see by themselves that something changed, or go by what they remember",
+      "findings": [
+        "U7"
+      ]
+    },
+    {
+      "try": "Ask a customer who has never ordered to answer a quote while busy with something else",
+      "watch": "Whether they can say until when it holds, and what they do when they cannot",
+      "findings": [
+        "U2"
+      ]
+    },
+    {
+      "try": "Ask somebody on their first day at the desk to write an order for forty people",
+      "watch": "What they write beside \"Amount\", and whether they ask somebody",
+      "findings": [
+        "U9"
+      ]
+    }
+  ],
+  "boundaries": [
+    "Payment by card: the card company is connected to a real account, so nothing was pressed.",
+    "Messages to customers: what they say was checked, and not whether they arrive.",
+    "The holiday menu: not built yet, by ROADMAP.md.",
+    "A screen reader: not checked. Keyboard, sizes and contrast were."
+  ],
+  "models": [
+    {
+      "who": "Whoever planned and wrote",
+      "did": "Choosing the jobs, the sorting, the conclusions and the proposals",
+      "model": "Opus 5.6"
+    },
+    {
+      "who": "Six testers",
+      "did": "Played the people, from a card and pictures alone",
+      "model": "Opus 5.6"
+    },
+    {
+      "who": "A sweeper",
+      "did": "Went over every screen with one fixed list",
+      "model": "Opus 5.6"
+    },
+    {
+      "who": "A second checker",
+      "did": "Repeated each finding on a new order, without knowing who found it",
+      "model": "Sonnet 5.6"
+    }
+  ],
+  "lessons": [
+    "Begin with an order from last week, and not only with orders of today",
+    "Look at each mend in the next version too: what was fixed in 2.5 came back in 2.6"
+  ]
+}

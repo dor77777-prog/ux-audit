@@ -1,0 +1,19 @@
+{
+  "id": "P2-C",
+  "jobs": [
+    {
+      "job": "one",
+      "end": "done",
+      "moves": 13,
+      "wrong": 1
+    }
+  ],
+  "stops": [],
+  "after": {
+    "missed": [],
+    "ease": 5,
+    "again": "yes",
+    "tell": "חזרתי אחרי שיחה, ולא איבדתי כלום",
+    "change": ""
+  }
+}

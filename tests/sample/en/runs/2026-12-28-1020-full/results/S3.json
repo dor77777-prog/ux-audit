@@ -1,0 +1,21 @@
+{
+  "id": "S3",
+  "words": [
+    "\"Round\": not clear what it is"
+  ],
+  "jobs": [
+    {
+      "job": "urgent",
+      "end": "hard",
+      "moves": 9,
+      "wrong": 1
+    }
+  ],
+  "after": {
+    "ease": 3,
+    "again": "forced",
+    "tell": "In the end I write the order on the board with a marker",
+    "missed": [],
+    "change": "What leaves first should stand first"
+  }
+}

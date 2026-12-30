@@ -1,0 +1,19 @@
+{
+  "id": "P2-A",
+  "jobs": [
+    {
+      "job": "one",
+      "end": "hard",
+      "moves": 18,
+      "wrong": 3
+    }
+  ],
+  "stops": [],
+  "after": {
+    "missed": [],
+    "ease": 3,
+    "again": "yes",
+    "tell": "Apart from the amount it was fine",
+    "change": "Write \"How many people\""
+  }
+}

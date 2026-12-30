@@ -1,0 +1,473 @@
+{
+  "plan": [
+    "# The plan of the audit",
+    "",
+    "Written before anything is touched. If the work is cut, it goes on from here.",
+    "",
+    "- Build, place, and how it is started:",
+    "- What is built today, and how that is known:",
+    "- What stays out, and why:",
+    "",
+    "| Id | Who, device, state of mind | What they want, in their own words | The end point, fixed in advance | State |",
+    "| --- | --- | --- | --- | --- |"
+  ],
+  "profile": [
+    "# What is known of this project",
+    "",
+    "Read when an audit begins and brought up to date when it ends. Only what will still be true next time. No passwords, no keys, no details of real people.",
+    "",
+    "- **What the product is, and for whom:**",
+    "- **How to run it safely** (command, address, how sample data is made, what must not be touched):",
+    "- **The roles, and what each comes to do:**",
+    "- **The main way** (what goes from hand to hand, and with whom it ends):",
+    "- **Where it is written what is ready, what is planned, what was decided and what is known:**",
+    "- **Limits of the tools of the audit, which are not findings:**",
+    "- **What was never checked yet:**"
+  ],
+  "closing": "Now the message at the end: in English, with no developer's words, and the last thing that is said. First cancel every wait and reminder that was set on the way (ScheduleWakeup with stop), or they go off after it.",
+  "lessons": "## What the next audit does otherwise",
+  "status": {
+    "runs": {
+      "one": "1 run",
+      "other": "{n} runs"
+    },
+    "open": {
+      "one": "1 finding is open",
+      "other": "{n} findings are open"
+    },
+    "none": "no finding is open",
+    "waits": "said to be fixed, and not looked at again yet",
+    "accepted": "lived with for now",
+    "refused": "decided not to change"
+  },
+  "mode": {
+    "quick": "quick check",
+    "area": "check of one part",
+    "full": "full audit",
+    "retest": "retest"
+  },
+  "priority": {
+    "P0": "critical",
+    "P1": "blocks",
+    "P2": "slows down",
+    "P3": "polish"
+  },
+  "state": {
+    "new": "found for the first time",
+    "part": "mended in part",
+    "open": "still open",
+    "known": "known before",
+    "fixed": "fixed",
+    "back": "came back",
+    "refused": "decided not to change",
+    "unseen": "not looked at"
+  },
+  "status_of": {
+    "pass": "reached the end",
+    "friction": "reached it with difficulty",
+    "partial": "got part of the way",
+    "blocked": "got stuck",
+    "untested": "not checked"
+  },
+  "moves": {
+    "one": "1 move",
+    "other": "{n} moves"
+  },
+  "compare": {
+    "stands_out": "What stands out",
+    "nothing": "nothing came back, got worse or stayed open for long",
+    "findings": "The findings, run after run",
+    "scenarios": "The jobs, run after run",
+    "back": "Fixed, and came back: {name}",
+    "long": "Open for {n} runs: {name}",
+    "heavier": "Weighs more than it did: {name} (was: {from}, now: {to})",
+    "worse": "Got worse: {name} ({how})",
+    "better": "Got better: {name} ({how})",
+    "by_result": "was: {from}, now: {to}",
+    "by_moves": "was {from} moves, now {to}",
+    "unreadable": "{run}: its file cannot be read, so it is not here"
+  },
+  "due": {
+    "recommend": {
+      "nothing": "Nothing has to be checked now",
+      "quick": "Worth running now: a quick check (quick)",
+      "area": "Worth running now: one part, whole (area)",
+      "retest": "Worth running now: a second look at what was mended (retest)",
+      "full": "Worth running now: the full audit (full)"
+    },
+    "why": {
+      "never": "Nothing was ever checked here.",
+      "same": "Nothing changed since the last run.",
+      "inside": {
+        "one": "1 file changed, and no person sees it.",
+        "other": "{n} files changed, and no person sees any of them."
+      },
+      "screens": {
+        "one": "1 file of a screen changed.",
+        "other": "{n} files of screens changed."
+      },
+      "others": {
+        "one": "1 file that is no screen changed.",
+        "other": "{n} files that are no screens changed. Something on the screens may behave otherwise now."
+      },
+      "large": {
+        "one": "In one part, 1 file of a screen changed.",
+        "other": "In one part, {n} files of screens changed."
+      },
+      "many_quick": {
+        "one": "There was 1 quick check in a row.",
+        "other": "There were {n} quick checks in a row, and none of them sees the whole way."
+      },
+      "waits": {
+        "one": "1 finding was said to be fixed, and nobody saw that it is.",
+        "other": "{n} findings were said to be fixed, and nobody saw that they are."
+      },
+      "areas": {
+        "one": "1 part of the product changed since the last full audit.",
+        "other": "{n} parts of the product changed since the last full audit, and only a whole working day shows whether they meet."
+      },
+      "commits": {
+        "one": "There was 1 commit since the last full audit.",
+        "other": "There were {n} commits since the last full audit."
+      },
+      "days": {
+        "one": "1 day went by since the last full audit, and screens changed.",
+        "other": "{n} days went by since the last full audit, and screens changed."
+      },
+      "days_alone": {
+        "one": "1 day went by since the last run. Without git that is all that can be counted.",
+        "other": "{n} days went by since the last run. Without git that is all that can be counted."
+      }
+    },
+    "since": "Since run {number} ({run}), {days}:",
+    "days": {
+      "one": "1 day ago",
+      "other": "{n} days ago"
+    },
+    "commits": {
+      "one": "1 commit",
+      "other": "{n} commits"
+    },
+    "screens": {
+      "one": "1 file of a screen changed",
+      "other": "{n} files of screens changed"
+    },
+    "others": {
+      "one": "1 other file changed",
+      "other": "{n} other files changed"
+    },
+    "no_git": "This folder is not in git, so what changed cannot be counted. The advice goes by days alone.",
+    "no_commit": "The commit that was checked then is gone from git, so the count goes by its date.",
+    "last_full": "The last full audit: {days}.",
+    "no_full": "There was no full audit yet.",
+    "heavy": {
+      "one": "1 blocking finding is still open. First it is mended, then checked again.",
+      "other": "{n} blocking findings are still open. First they are mended, then checked again."
+    },
+    "decided_by": "The advice goes by these numbers, and settings.json may change them:"
+  },
+  "doctor": {
+    "fine": "fine  ",
+    "do": "to do ",
+    "mind": "mind  ",
+    "node": "Node {version}",
+    "old_node": "Node {version} is too old. Version 20 or newer is needed: https://nodejs.org",
+    "tool": "playwright-cli {version}",
+    "no_tool": "There is no tool that drives a browser. One line installs it: npm install -g @playwright/cli",
+    "browser": "a browser opened, showed a page and was closed",
+    "no_browser": "The browser did not open. One line installs it: playwright-cli install-browser chromium",
+    "browser_skipped": "the browser was not checked now",
+    "pictures": "heavy pictures go into the report smaller ({program})",
+    "no_pictures": "This computer has no program that makes pictures smaller. The report works, and only weighs more. ImageMagick would do it",
+    "home": "the folder of the audits can be written: {home}",
+    "no_home": "{home} cannot be written. Choose another folder: audit.mjs home --set <folder>"
+  },
+  "kind": {
+    "fault": "Fault",
+    "handoff": "Hand-over",
+    "missing": "Something missing",
+    "duplicate": "Work done twice",
+    "load": "Needless effort",
+    "words": "Wording",
+    "permission": "Permission",
+    "access": "Accessibility",
+    "decision": "Open decision",
+    "growth": "Under load",
+    "hollow": "Only looks as if it works",
+    "dead": "Dead place"
+  },
+  "proof": {
+    "seen": "seen in the run",
+    "code": "read in the code",
+    "judgement": "judgement"
+  },
+  "proof_says": {
+    "seen": "Somebody did it in the running system, and it happened in front of them.",
+    "code": "The code says so. Nobody saw it happen.",
+    "judgement": "The opinion of whoever checked. You may disagree."
+  },
+  "result": {
+    "ok": "Arrived",
+    "gap": "Arrived in part",
+    "silent": "The other side was not told",
+    "untested": "Not checked"
+  },
+  "covered": {
+    "played": "played",
+    "seen": "seen",
+    "read": "read",
+    "not": "not covered"
+  },
+  "covered_says": {
+    "played": "somebody did a whole job there",
+    "seen": "we looked at the screen",
+    "read": "we read the code only",
+    "not": "we did not touch it"
+  },
+  "came": {
+    "caught": "the screen noticed, and said what to mend",
+    "mended": "they noticed by themselves",
+    "stopped": "it stopped them, and nothing said why",
+    "through": "it went in, and nobody noticed",
+    "unused": "it never came up"
+  },
+  "act": {
+    "sight": "A look at the screen itself",
+    "way": "The way here from the menu, without an address",
+    "empty": "Sent with nothing in it",
+    "wrong": "A value that does not fit",
+    "twice": "Pressed twice",
+    "left": "Left in the middle, refreshed, went back",
+    "offline": "The net falls while it saves",
+    "again": "Opened again after saving, by the next person too",
+    "undo": "A mistake, and the way back",
+    "two": "Two people on one thing at once",
+    "none": "An empty list, a search that finds nothing",
+    "many": "A hundred rows",
+    "keyboard": "The keyboard alone",
+    "small": "A small phone and large letters",
+    "address": "Somebody else's page, by its address"
+  },
+  "value": {
+    "1": "Worth a little",
+    "2": "Worth something",
+    "3": "Worth a lot"
+  },
+  "effort": {
+    "S": "Small work",
+    "M": "Medium work",
+    "L": "Large work"
+  },
+  "report": {
+    "title": "{project}: {mode}, {date}",
+    "skip": "Skip to the summary",
+    "contents": "In this report",
+    "facts": {
+      "area": "The part that was checked",
+      "build": "Version checked",
+      "environment": "Where it was checked",
+      "scope": "What was looked at"
+    },
+    "way": {
+      "one": "One record changed hands once. Arrived whole: {ok}.",
+      "other": "One record changed hands {n} times. Arrived whole: {ok}."
+    },
+    "part": {
+      "short": "In short",
+      "conclusions": "Conclusions",
+      "plan": "What to do",
+      "flow": "From hand to hand",
+      "found": "Findings",
+      "group": "The group",
+      "decide": "What to decide",
+      "hands": "What passed, and what arrived",
+      "covered": "What was covered",
+      "tried": "Who tried what",
+      "runs": "Run beside run",
+      "keep": "What works well",
+      "method": "How it was checked, and what was not",
+      "pictures": "The pictures, large"
+    },
+    "about": {
+      "conclusions": "What the findings say when they are read together.",
+      "plan": "The order and the proposals are a judgement. Beside each proposal stand the findings it leans on.",
+      "flow": "One record passes between everybody who handles it. A whole line: it arrived. A dashed line: it arrived in part. A cut line: the other side was not told.",
+      "found": "The heaviest first. Press a row for what happened, what to do, and how to see that it is mended.",
+      "group": "The same job by people who are not alike, and what each of them said at the end. They are simulated: what they say is opinion, and no proof.",
+      "decide": "Questions that only the owner of the product can close. The recommendations are a judgement.",
+      "hands": "Everything one person leaves for another, and what each of them sees.",
+      "tried": "Each row is one person who came to do one thing. The bar shows how many moves it took, and how many of them were wrong turns.",
+      "runs": "The same findings and the same tasks, in every run that was made here.",
+      "keep": "Worth keeping as they are when other things change."
+    },
+    "tasks": {
+      "one": "One task",
+      "other": "{n} tasks"
+    },
+    "open": {
+      "one": "One open finding",
+      "other": "{n} open findings"
+    },
+    "reached": "{n} of the {all} parts of the product were tried",
+    "missed": "Nobody worked here this time",
+    "reached_deeds": "People did {n} of the {all} things that can be done here",
+    "deeds_here": "done by people: {n} of {all}",
+    "dead_places": "Dead places: they work, and no way leads to them",
+    "hollow_places": "They look as if they work, and nothing stands behind them",
+    "sent_lost": "Sent there, and did not arrive",
+    "undone": "What nobody did this time",
+    "only_round": "What only the fixed round went over, and no person needed in a job",
+    "area": "Part of the product",
+    "found_here": "Found",
+    "none_open": "No open findings",
+    "since": "Since the last run",
+    "before": "{mode}, {date}",
+    "stands_on": "Leans on",
+    "now": "Now",
+    "to_decide": "To decide",
+    "later": "Later",
+    "proposals": "Proposals",
+    "map": "What it is worth, and how much work it is",
+    "gives": "What it gives",
+    "how": "How",
+    "first_step": "First step",
+    "between": "What passed",
+    "sees": "What the receiver sees",
+    "back": "What the sender sees",
+    "from": "From",
+    "to": "To",
+    "arrived": "Arrived?",
+    "proof": "Based on",
+    "not_passed": "This hand-over was not checked",
+    "happened": "What happened",
+    "impact": "Why it matters",
+    "fix": "What to do",
+    "check": "How to see that it is mended",
+    "cause": "In the code, for whoever mends it",
+    "where": "Where",
+    "met": "Met by",
+    "repeated": "Tried again",
+    "cost": "What it costs today",
+    "mended": "What already holds",
+    "known_ref": "Already in your notes",
+    "no_picture": "In place of a picture",
+    "none_found": "No finding was written down in this run.",
+    "weight": "How urgent",
+    "who": "For whom",
+    "kind": "Kind",
+    "all": "All",
+    "shown": "{n} of {all} shown",
+    "nothing_shown": "No finding fits this choice.",
+    "open_all": "Open all",
+    "close_all": "Close all",
+    "recommend": "Recommended",
+    "why": "Why",
+    "otherwise": "If nobody decides",
+    "role": "Role",
+    "device": "Device",
+    "brought": "What they brought that was not so",
+    "brought_strip": "Each of {n} people was given one detail that is not so. What became of it",
+    "checkpoint": "What counted as done",
+    "observed": "What happened",
+    "steps": "The moves",
+    "minutes": {
+      "one": "one minute",
+      "other": "{n} minutes"
+    },
+    "wrong": {
+      "one": "one of them wrong",
+      "other": "{n} of them wrong"
+    },
+    "no_wrong": "no wrong turns",
+    "real": "Worth trying with one real person",
+    "real_says": "The people here are simulated: what the product did was checked, but what a person will understand, or give up on, is an educated guess. These few are worth seeing for yourself, without helping.",
+    "watch": "Look for:",
+    "settles": "It would settle",
+    "not_counted": "moves not counted",
+    "last_runs": "The last {n} runs of {all}.",
+    "finding": "Finding",
+    "task": "Task",
+    "not_checked": "What was not checked, and why",
+    "panel_not": "The same job by three people: not done. {why}",
+    "cast_not": "The people were not dealt by the tool. {why}",
+    "checkers": "Who checked, and on which model",
+    "did": "What they did",
+    "model": "Model",
+    "grounds": "What each claim stands on",
+    "left_out": {
+      "one": "Noted, and left out of the findings: 1 thing",
+      "other": "Noted, and left out of the findings: {n} things"
+    },
+    "lessons": "What the next run will do otherwise",
+    "simulated": "The people in this report are simulated. They are good at finding what holds up, confuses or gets lost. They are also more patient than people are, and manage more often: whoever reached the end here will not always reach it in life. No check finds everything: what is not written here was not found, and that does not say that it is in order. They cannot tell whether the product is worth having, whether the price is right, or whether people will like it. For that, ask real people.",
+    "large": "Open large: {what}",
+    "close": "Close",
+    "round": "The same things, on every screen",
+    "screens": {
+      "one": "on one screen",
+      "other": "on {n} screens"
+    },
+    "round_not": "not tried",
+    "round_ok": "nothing went wrong",
+    "round_screens": "What we went over",
+    "group": {
+      "person": "Who",
+      "ended": "How it ended",
+      "effort": "What it took",
+      "ease": "How easy it was",
+      "ease_of": "{n} of 7",
+      "said": "What they said",
+      "agree": "Where they agree",
+      "split": "Where they part",
+      "would_change": "Would change",
+      "again": "Would they use it again",
+      "again_of": {
+        "yes": "Yes",
+        "forced": "Only if there is no choice",
+        "no": "No"
+      },
+      "others": "What the others said"
+    }
+  },
+  "cast": {
+    "names": ["Abena", "Agnes", "Ahmed", "Alma", "Amir", "Anders", "Anita", "Arjun", "Astrid", "Aylin", "Bartek", "Beatriz", "Bernice", "Bilal", "Birgit", "Bruno", "Camila", "Carlos", "Celeste", "Chidi", "Clara", "Cyrus", "Dalia", "Desmond", "Dolores", "Edith", "Elif", "Emeka", "Enzo", "Esther", "Farid", "Fatou", "Felix", "Fiona", "Gareth", "Gloria", "Greta", "Hana", "Harold", "Hector", "Hilda", "Hugo", "Ibrahim", "Imani", "Ines", "Ivan", "Jamal", "Jun", "Kaori", "Karim", "Keiko", "Kofi", "Lars", "Laszlo", "Leila", "Lena", "Lin", "Lourdes", "Luca", "Magda", "Malik", "Marta", "Mei", "Milos", "Mirela", "Nadia", "Nasser", "Neema", "Nikos", "Nora", "Odette", "Olga", "Omar", "Oscar", "Paola", "Petra", "Priya", "Rafael", "Ramona", "Rosa", "Rufus", "Samira", "Sanjay", "Selma", "Stefan", "Svetlana", "Tariq", "Tomasz", "Ursula", "Viktor", "Wanda", "Wei", "Yara", "Yusuf", "Zofia"],
+    "is": {
+      "knows": {
+        "first": "first day here",
+        "weeks": "some weeks here",
+        "other": "years of doing it in Excel and on paper"
+      },
+      "skill": {
+        "low": "little practice with computers",
+        "usual": "ordinary practice with computers",
+        "quick": "works very fast"
+      },
+      "reads": {
+        "all": "reads every word",
+        "headings": "reads headings only",
+        "first": "presses the first thing that fits"
+      },
+      "temper": {
+        "calm": "calm",
+        "careful": "afraid to spoil",
+        "hurry": "in a hurry",
+        "gives_up": "little patience"
+      },
+      "language": {
+        "own": "mother tongue",
+        "second": "the language of the screen is a second one"
+      },
+      "body": {
+        "none": "no limit",
+        "small": "needs large letters",
+        "one_hand": "one hand free",
+        "keys": "keyboard only, no mouse",
+        "colours": "does not tell red from green"
+      },
+      "around": {
+        "quiet": "a quiet place",
+        "cut": "called away in the middle"
+      }
+    }
+  }
+}

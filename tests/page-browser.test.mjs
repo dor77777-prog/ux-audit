@@ -1,0 +1,247 @@
+// The report in a real browser: what no reading of its text can tell. Needs playwright-cli
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test, { after, before } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { TOOL } from './audit-bench.mjs';
+import { large } from './sample/make/large.mjs';
+import { spawnSync } from 'node:child_process';
+import { findTool, installedBrowser, runTool } from '../skills/ux-audit/scripts/lib/person/tool.mjs';
+
+const SAMPLE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sample');
+const base = mkdtempSync(path.join(tmpdir(), 'ux-page-')), session = `ux-page-${process.pid}`;
+const skip = !findTool() && 'no playwright-cli on this computer';
+let server, address;
+
+before(async () => {
+  if (skip) return;
+  const pages = {};
+  for (const language of ['he', 'en']) {
+    const home = path.join(base, language);
+    cpSync(path.join(SAMPLE, language), home, { recursive: true });
+    const run = path.join(home, 'runs', readdirSync(path.join(home, 'runs')).filter((n) => n.endsWith('full')).pop());
+    const made = spawnSync(process.execPath, [TOOL, 'report', run], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    pages[`/${language}`] = readFileSync(path.join(run, 'report.html'));
+  }
+  // a very large product: thirty-six parts, twelve roles, forty findings, from its map
+  const env = { ...process.env, UX_AUDITS: path.join(base, 'large') }, project = path.join(base, 'homes');
+  mkdirSync(project);
+  const tool = (...args) => { const r = spawnSync(process.execPath, [TOOL, ...args], { cwd: project, encoding: 'utf8', env }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  const { data, map } = large(), home = tool('home').trim().split('\n')[0];
+  tool('start', '--mode', 'full', '--language', 'he');
+  const run = path.join(home, 'runs', readdirSync(path.join(home, 'runs'))[0]);
+  writeFileSync(path.join(home, 'map.json'), JSON.stringify(map));
+  writeFileSync(path.join(run, 'audit.json'), JSON.stringify({ ...JSON.parse(readFileSync(path.join(run, 'audit.json'), 'utf8')), ...data }));
+  tool('report', run);
+  pages['/large'] = readFileSync(path.join(run, 'report.html'));
+  server = http.createServer((q, r) => (pages[q.url] ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(pages[q.url]) : r.writeHead(204).end()));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  address = `http://127.0.0.1:${server.address().port}`;
+  mkdirSync(path.join(base, 'work'));
+  const own = installedBrowser();
+  writeFileSync(path.join(base, 'work', 'config.json'), JSON.stringify({ browser: { browserName: 'chromium', isolated: true, launchOptions: { headless: true, ...(own ? { executablePath: own } : {}) } } }));
+  const opened = await runTool([`-s=${session}`, '--config=config.json', 'open', 'about:blank'], { cwd: path.join(base, 'work'), timeout: 40_000 });
+  assert.ok(!opened.failed, opened.out);
+});
+after(async () => {
+  if (!skip) await runTool([`-s=${session}`, 'close'], { cwd: path.join(base, 'work'), timeout: 20_000 });
+  server?.closeAllConnections?.();
+  server?.close();
+  rmSync(base, { recursive: true, force: true, maxRetries: 3 });
+});
+
+let count = 0;
+/** Runs a function in the browser: it gets the page and the address, and returns something that is written as JSON. */
+async function inBrowser(act, given = {}) {
+  const name = `act-${count += 1}.js`;
+  writeFileSync(path.join(base, 'work', name), `async (page) => { const given = ${JSON.stringify({ address, ...given })}; const act = ${act.toString()}; return JSON.stringify(await act(page, given)); }`);
+  const r = await runTool([`-s=${session}`, '--raw', 'run-code', `--filename=${name}`], { cwd: path.join(base, 'work'), timeout: 60_000 });
+  assert.ok(!r.failed, r.out);
+  const said = JSON.parse(r.out.trim());
+  return typeof said === 'string' ? JSON.parse(said) : said;
+}
+
+test('nothing sticks out of the page, every text is read on what is really behind it, and the browser complains of nothing', { skip }, async () => {
+  const wrong = await inBrowser(async (page, { address }) => {
+    const wrong = [];
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) wrong.push(`console: ${m.text()}`); });
+    page.on('pageerror', (e) => wrong.push(`script: ${e.message}`));
+    for (const language of ['he', 'en', 'large']) for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 820, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.goto(`${address}/${language}`);
+      const found = await page.evaluate(() => {
+        for (const d of document.querySelectorAll('details')) d.open = true;
+        const out = [], wide = document.documentElement.clientWidth;
+        if (document.documentElement.scrollWidth > wide) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
+        // what is kept for a reader of the screen alone is cut away by clip-path, and nobody sees it stick out
+        const cutAway = (e) => { for (let at = e; at; at = at.parentElement) if (getComputedStyle(at).clipPath === 'inset(50%)') return true; return false; };
+        const seen = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !e.closest('.skip') && !cutAway(e);
+        const rgb = (c) => (/rgba?\(([^)]+)\)/.exec(c)?.[1] ?? '0,0,0,0').split(/[ ,/]+/).map(Number);
+        const light = (c) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const behind = (e) => { for (let at = e; at; at = at.parentElement) { const c = rgb(getComputedStyle(at).backgroundColor); if (c[3] === undefined || c[3] === 1) return c; } return [255, 255, 255]; };
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          const e = node.parentElement;
+          if (!node.data.trim() || ['SCRIPT', 'STYLE'].includes(e.tagName) || !seen(e)) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const box = range.getBoundingClientRect(), style = getComputedStyle(e);
+          if (box.width <= 1 || box.height <= 1) continue;
+          const words = `"${node.data.trim().slice(0, 40)}" in ${e.tagName.toLowerCase()}.${e.className} of #${e.closest('[id]')?.id}`;
+          if ((box.left < -1 || box.right > wide + 1) && !e.closest('nav')) out.push(`sticks out: ${words}`);
+          const a = light(rgb(style.color)), b = light(behind(e)), contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), size = parseFloat(style.fontSize);
+          const least = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
+          if (contrast < least) out.push(`contrast ${contrast.toFixed(2)}: ${words}`);
+          if (size < 12.5) out.push(`${size}px is too small: ${words}`);
+        }
+        if (wide < 600) for (const e of document.querySelectorAll('summary, button, select, nav a, .shot, .named a')) if (seen(e) && e.getBoundingClientRect().height < 43.5) out.push(`${e.getBoundingClientRect().height} high, and a finger needs 44: ${e.tagName}.${e.className} ${e.textContent.trim().slice(0, 30)}`);
+        return [...new Set(out)].slice(0, 12);
+      });
+      wrong.push(...found.map((f) => `${language} ${colorScheme} ${width}: ${f}`));
+    }
+    return wrong;
+  });
+  assert.deepEqual(wrong, []);
+});
+
+test('the filter shows what was chosen, says how many, and opens and closes them all', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${address}/en`);
+    const shown = () => page.locator('#found details:visible').count();
+    const said = { all: await shown() };
+    await page.locator('select[name=weight]').selectOption('P1');
+    said.p1 = await shown();
+    said.words = await page.locator('.filter output').innerText();
+    await page.locator('select[name=kind]').selectOption('growth');
+    said.none = await shown();
+    said.noneWords = await page.locator('.filter output').innerText();
+    await page.locator('select[name=kind]').selectOption('');
+    await page.locator('select[name=weight]').selectOption('');
+    await page.locator('.filter button').click();
+    said.opened = await page.locator('#found details[open]').count();
+    said.button = await page.locator('.filter button').innerText();
+    await page.locator('.filter button').click();
+    said.closed = await page.locator('#found details[open]').count();
+    return said;
+  });
+  assert.deepEqual(said, { all: 12, p1: 4, words: '4 of 12 shown', none: 0, noneWords: 'No finding fits this choice.', opened: 12, button: 'Close all', closed: 0 });
+});
+
+test('in a very large report the findings of one part are one choice away', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    await page.goto(`${address}/large`);
+    const shown = () => page.locator('#found details:visible').count();
+    const said = { all: await shown() };
+    await page.locator('select[name=area]').selectOption({ label: 'חיוב חודשי' });
+    said.part = await shown();
+    said.whose = await page.locator('#found details:visible summary').first().innerText();
+    return said;
+  });
+  assert.equal(said.all, 40);
+  assert.equal(said.part, 1);
+  assert.match(said.whose, /חיוב חודשי/);
+});
+
+test('the table of thirty-six parts is short on a phone, and says the roles all the way down on a wide page', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    const said = {};
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${address}/large`);
+    Object.assign(said, await page.evaluate(() => ({
+      nobody: [...document.querySelectorAll('.parts .c-not')].filter((e) => e.checkVisibility()).length,
+      somebody: [...document.querySelectorAll('.parts .c-played')].filter((e) => e.checkVisibility()).length > 20,
+      windows: Math.ceil(document.getElementById('covered').getBoundingClientRect().height / innerHeight),
+    })));
+    for (const width of [1000, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      said[width] = await page.evaluate(() => {
+        const rows = document.querySelectorAll('.parts tbody tr');
+        rows[24].scrollIntoView({ block: 'center' });
+        const head = document.querySelector('.parts thead th:nth-child(4)'), box = head.getBoundingClientRect();
+        const bar = document.querySelector('nav').getBoundingClientRect(), under = bar.width > innerWidth / 2 ? bar.bottom : 0;
+        return box.top >= under - 1 && box.bottom < 400 && head.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      });
+    }
+    return said;
+  });
+  assert.ok(said.windows <= 8, `${said.windows} windows of a phone`);
+  delete said.windows;
+  assert.deepEqual(said, { nobody: 0, somebody: true, 1000: true, 1440: true });
+});
+
+test('a link to a finding opens its row, also when the filter hides it', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    await page.goto('about:blank');
+    await page.goto(`${address}/en#U7`);
+    const open = (id) => page.evaluate((x) => document.getElementById(x).open && document.getElementById(x).checkVisibility(), id);
+    const said = { fromOutside: await open('U7') };
+    await page.locator('select[name=weight]').selectOption('P3');
+    await page.locator('#conclusions a[href="#U8"]').click();
+    said.fromInside = await open('U8');
+    await page.evaluate(() => { document.getElementById('U8').open = false; });
+    await page.locator('#conclusions a[href="#U8"]').click();
+    said.again = await open('U8');
+    await page.locator('#hands, #runs').first().waitFor();
+    return said;
+  });
+  assert.deepEqual(said, { fromOutside: true, fromInside: true, again: true });
+});
+
+test('a picture opens large over the page, goes away with Escape, and gives the focus back', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${address}/he`);
+    const shot = page.locator('#flow .shot').first();
+    const small = await shot.boundingBox();
+    await shot.click();
+    const large = await page.locator('dialog[open] svg.large').boundingBox();
+    const said = { larger: large.width > small.width * 2, inside: large.width <= 390, words: (await page.locator('dialog[open]').innerText()).includes('לסגור') };
+    await page.keyboard.press('Escape');
+    said.gone = await page.locator('dialog[open]').count() === 0;
+    said.back = await page.evaluate(() => document.activeElement.className);
+    await shot.click();
+    await page.locator('dialog[open] button').click();
+    said.closed = await page.locator('dialog[open]').count() === 0;
+    return said;
+  });
+  assert.deepEqual(said, { larger: true, inside: true, words: true, gone: true, back: 'shot', closed: true });
+});
+
+test('from near, the ring stands on the same place of the picture as on the whole screen', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    const out = [];
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${address}/he`);
+      out.push(...await page.evaluate(() => ['U9', 'U10', 'U4'].map((id) => {
+        const row = document.getElementById(id);
+        row.open = true;
+        const svg = row.querySelector('.shot svg'), box = svg.getBoundingClientRect(), [x, y, w] = svg.getAttribute('viewBox').split(' ').map(Number), scale = box.width / w;
+        const image = svg.querySelector('use').getBoundingClientRect(), ring = svg.querySelector('.ring:not(.around)').getBoundingClientRect(), whole = document.querySelector(row.querySelector('.shot').hash).querySelector('svg');
+        const near = (a, b) => Math.abs(a - b) < 1.5;
+        return near(image.left, box.left - x * scale) && near(image.top, box.top - y * scale) && near(image.width, Number(whole.getAttribute('width')) * scale) && ring.left >= box.left && ring.right <= box.right && ring.top >= box.top && ring.bottom <= box.bottom && scale > 0.6 ? 'right' : `${id}: ${JSON.stringify({ image, box, ring, scale })}`;
+      })));
+    }
+    return out;
+  });
+  assert.deepEqual(said, Array(6).fill('right'));
+});
+
+test('on paper every row is open, in ink on white, and without a script as well', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+    await page.goto(`${address}/en`);
+    return page.evaluate(() => {
+      const row = document.getElementById('U4');
+      return { closed: !row.open, read: row.querySelector('.body').getBoundingClientRect().height > 50, paper: getComputedStyle(document.body).backgroundColor, filter: document.querySelector('.filter').checkVisibility() };
+    });
+  });
+  assert.deepEqual(said, { closed: true, read: true, paper: 'rgb(255, 255, 255)', filter: false });
+});
