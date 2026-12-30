@@ -104,6 +104,30 @@ test('a round opens its own among all that is there, finds it by its mark, close
   assert.deepEqual(readdirSync(path.join(b.root, 'person', 'members')), []);
 });
 
+test('a round is played also behind the password window of the browser, by the variable that it names', async (t) => {
+  const b = bench(t), here = product(), right = `Basic ${Buffer.from('keeper:very-hidden-31').toString('base64')}`, address = await listen(t, (q, r) => { if (q.headers.authorization === right) return here.answer(q, r); r.writeHead(401, { 'www-authenticate': 'Basic realm="x"' }); return r.end('closed'); });
+  const env = { ...b.env, UX_AUDIT_PERSON_HOME: path.join(b.root, 'person'), TRIAL_GATE: 'keeper:very-hidden-31' };
+  process.env.UX_AUDITS = b.home;
+  const home = homeOf(rootOf(b.project));
+  delete process.env.UX_AUDITS;
+  const round = { address, gate: 'TRIAL_GATE', device: 'phone', mark: 'round {n}', people: { dana: { path: '/calls', in: 'My calls' } },
+    steps: [{ name: 'open a call', by: 'dana', do: [{ press: 'New call' }, { into: 'Title', type: '{mark} a leak' }, { press: 'Open' }], see: '{mark}' }],
+    end: [{ name: 'see it', by: 'dana', do: [{ reload: true }], see: '{mark}' }] };
+  b.files({ 'rounds/gate/round.json': round }, home);
+  const good = await run(GUARD, ['round', '--language', 'en'], { cwd: b.project, env });
+  assert.equal(good.code, 0, good.said + good.beside);
+  assert.match(good.said, /Passed: 1 of 1 steps/);
+  assert.doesNotMatch(good.said + good.beside, /very-hidden/);
+  const none = await run(GUARD, ['round', '--language', 'en'], { cwd: b.project, env: { ...env, TRIAL_GATE: '' } });
+  assert.equal(none.code, 1, none.said + none.beside);
+  assert.match(none.said + none.beside, /TRIAL_GATE/);
+  b.files({ 'rounds/gate/round.json': { ...round, gate: 'keeper:very-hidden-31' } }, home);
+  const written = await run(GUARD, ['round', '--language', 'en'], { cwd: b.project, env });
+  assert.equal(written.code, 1);
+  assert.match(written.said + written.beside, /"gate" is the name of a variable/);
+  assert.doesNotMatch(written.said + written.beside, /very-hidden/);
+});
+
 const cards = (name, rows) => rows.map(([title, has]) => `<div class="rounded border p-4 ${has ? 'open' : 'done'}"><div class="flex justify-between">${title}</div><div class="flex gap-2">${has ? `<button>${name}</button>` : ''}</div></div>`).join('');
 const FULL = page(`<table>${[['round 1 x', 1], ['round 16 x', 1], ['round 17 x', 0]].map(([title, open]) => `<tr><td>${title}</td><td>${open ? '<button>Approve</button>' : 'Approved'} <button>Refuse</button></td></tr>`).join('')}</table>
 <section class="list">${cards('Send', [['round 16 y', 1], ['round 17 y', 1], ['a tap', 1]])}</section><section class="list">${cards('Ship', [['round 17 z', 0], ['a tap', 1]])}</section>

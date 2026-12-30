@@ -181,7 +181,8 @@
     "pictures": "heavy pictures go into the report smaller ({program})",
     "no_pictures": "This computer has no program that makes pictures smaller. The report works, and only weighs more. ImageMagick would do it",
     "home": "the folder of the audits can be written: {home}",
-    "no_home": "{home} cannot be written. Choose another folder: audit.mjs home --set <folder>"
+    "no_home": "{home} cannot be written. Choose another folder: audit.mjs home --set <folder>",
+    "copy": "A copy of ux-audit stands also in {folder}, beside the plugin and under the same name, and an older one may open in its place. This line moves it aside: npx --yes github:dor77777-prog/ux-audit"
   },
   "kind": {
     "fault": "Fault",

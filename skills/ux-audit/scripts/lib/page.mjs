@@ -43,7 +43,9 @@ const WORST = ['silent', 'gap', 'untested', 'ok'];
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** A short name with a dash in it (KI-3) stays on one line: parted, and read from the right, it says something else. */
-const unparted = (escaped) => escaped.replace(/(?<![\w&#-])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+(?![\w-])/g, (name) => (name.length > 20 ? name : `<span class="whole">${name}</span>`));
+const undashed = (escaped) => escaped.replace(/(?<![\w&#-])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+(?![\w-])/g, (name) => (name.length > 20 ? name : `<span class="whole">${name}</span>`));
+/** A word that is longer than any ordinary one, such as an address, may break anywhere: a table makes itself as wide as its longest word, and wider than the page. */
+const unparted = (escaped) => escaped.replace(/\S+|\s+/g, (word) => (!/\s/.test(word) && word.replace(/&[#\w]+;/g, '.').length > 30 ? `<span class="long">${undashed(word)}</span>` : undashed(word)));
 /** The pieces of code in a line of another writing, in their order: a bracket that has no other side is no part of a piece, and a comma between two of them parts them. */
 function piecesOf(run) {
   const signs = [...run], cuts = new Set(), open = [];

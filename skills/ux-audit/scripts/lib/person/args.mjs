@@ -16,7 +16,7 @@ export const TESTER = ['job', 'look', 'press', 'type', 'key', 'scroll', 'back', 
 export const ENDS = ['done', 'hard', 'gaveup'];
 
 export const HANDS = {
-  open: { words: [], flags: ['run', 'address', 'device', 'also', 'state', 'hands', 'zoom', 'lang', 'files', 'most', 'moves', 'wrong'], switches: ['dark', 'window'] },
+  open: { words: [], flags: ['run', 'address', 'device', 'also', 'state', 'hands', 'zoom', 'lang', 'files', 'most', 'moves', 'wrong', 'gate-from-env'], switches: ['dark', 'window'] },
   state: { words: [], flags: ['save'] },
   'fill-secret': { words: [], flags: ['from-env', 'made'] },
   record: { words: [], flags: [], switches: ['json'] },
@@ -46,6 +46,7 @@ export const HELP = `For whoever leads:
   open <member> --run <folder> --address <url> --device phone|tablet|computer|large
        [--also <url>]... [--state <file>] [--hands keyboard|finger] [--zoom 200] [--lang he-IL] [--dark]
        [--files <folder the person may attach from>] [--most 4]    (in a real place 2)
+       [--gate-from-env NAME]                  the whole site stands behind the password window of the browser: the variable NAME holds "name:password", and it goes to this address alone
        [--window]                              on the screen of the computer, for the person to come in by themselves (then: state, close)
        [--moves 40] [--wrong 4]                the patience of this person for one job; whoever plays cannot say more
   state <member> --save <file>                 the signed-in state, for this user alone
@@ -117,6 +118,7 @@ export function parse(argv) {
     if (!out.address) bad('open needs --address <url>');
     one('device', Object.keys(DEVICES));
     if (out.hands) one('hands', ['keyboard', 'finger']);
+    if (out['gate-from-env'] !== undefined && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(out['gate-from-env'])) bad('--gate-from-env takes the name of a variable, and never the password itself');
     out.also ??= [];
     out.zoom = out.zoom === undefined ? 100 : whole('zoom', out.zoom, 100, 400);
     if (out.most !== undefined) out.most = whole('most', out.most, 1, 16);

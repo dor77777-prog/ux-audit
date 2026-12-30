@@ -125,8 +125,19 @@ const originOf = (address) => {
   return url.origin;
 };
 
+/** The name and the password for the window that the browser itself opens in front of a whole site. Out of the environment, for one address, and written nowhere. */
+function gateOf(name, address) {
+  if (!name) return null;
+  const text = process.env[name], at = text?.indexOf(':') ?? -1;
+  if (!text) refuse(`the variable ${name} is not set, or empty`);
+  if (at < 1 || at === text.length - 1) refuse(`the variable ${name} does not hold "name:password"`);
+  return { text, given: { username: text.slice(0, at), password: text.slice(at + 1), origin: originOf(address) } };
+}
+const GATE = 'a password window of the browser';
+
 async function open(o) {
   if (!findTool()) refuse(MISSING);
+  const gate = gateOf(o['gate-from-env'], o.address);
   const run = resolve(o.run);
   const from = process.cwd();
   const file = memberFile(o.member, run);
@@ -174,11 +185,13 @@ async function open(o) {
         : `the browser did not open: ${(/Error: (.*)/.exec(opened.out)?.[1] ?? opened.out).slice(0, 300)}`);
     }
     const ready = await inBrowser(state, `async page => { await (${setup})(page, ${JSON.stringify({ origins, script: String(inEveryDocument), places: placesOf(run, origins, o.window, state.eyes), ...(real ? { book: `http://127.0.0.1:${door.port}${door.key}`, eyes: state.eyes, ...IN_REAL } : {}), ...atTheDoor(state, places, o.state) })}, { judge: ${judge}, frame: ${frame}, lastLook: ${lastLook}, insideOf: ${insideOf}, readHeads: ${readHeads}, notePressed: ${notePressed} });
-      return await page.goto(${JSON.stringify(o.address)}, { timeout: 20000 }).then(() => true, (e) => { const held = page.context().__ux.sent.findLast((s) => !s.go && s.kind !== 'counts'); return held ? 'it leads to ' + held.what + ', which may change something for real people, and that is held by this check' : e.message.split('\\n')[0]; }); }`);
+      ${gate ? `await page.context().setHTTPCredentials(${JSON.stringify(gate.given)});` : ''}
+      return await page.goto(${JSON.stringify(o.address)}, { timeout: 20000 }).then((r) => (r?.status() === 401 && /basic|digest/i.test(r.headers()['www-authenticate'] ?? '') ? ${JSON.stringify(GATE)} : true), (e) => { const held = page.context().__ux.sent.findLast((s) => !s.go && s.kind !== 'counts'); return held ? 'it leads to ' + held.what + ', which may change something for real people, and that is held by this check' : e.message.split('\\n')[0]; }); }`);
     let went = null;
     try { went = JSON.parse(ready.out); } catch { /* a window of the system, or a failure */ }
     const dialog = went === null && !ready.late ? await dialogOf(state) : null;
     if (went === null && !dialog) went = failure(ready);
+    if (went === GATE) throw new Error(gate ? `the name or the password in ${o['gate-from-env']} was not taken at ${gate.given.origin}` : `${GATE} stands in front of ${originOf(o.address)}: open again with --gate-from-env NAME, where the variable NAME holds "name:password" (in a round of the guard: "gate": "NAME"). Ask the person for it, and never write it down`);
     if (!dialog && went !== true) {
       const to = doorLog(state).map((h) => new URL(h.url).origin).find((at) => !origins.includes(at));
       throw new Error(to && /TUNNEL|ABORTED/.test(went) ? `the address leads to ${to}, which was not given. If that is the same product: --address ${to}` : `the address did not open: ${went}`);
@@ -188,9 +201,9 @@ async function open(o) {
     writeJson(file, state);
     writeJson(seenFile(o.member, run), { member: o.member, run, from, at: Date.now() });
     const record = recordOf(run, o.member);
-    record.sessions.push({ at: new Date().toISOString(), device: o.device, hands: state.hands, zoom: o.zoom, lang: o.lang, dark: !!o.dark, address: o.address, origins, signedIn: !!o.state });
+    record.sessions.push({ at: new Date().toISOString(), device: o.device, hands: state.hands, zoom: o.zoom, lang: o.lang, dark: !!o.dark, address: o.address, origins, signedIn: !!o.state, ...(gate ? { gate: o['gate-from-env'] } : {}) });
     // which version is there, for whoever reads the run: a place that others may update while somebody works in it, and no copy on this computer
-    const noted = places[origins[0]].level !== 'trial' || !isHere(origins[0]) ? noteServed(run, origins[0]) : null;
+    const noted = places[origins[0]].level !== 'trial' || !isHere(origins[0]) ? noteServed(run, origins[0], Date.now(), gate?.text) : null;
     let first = dialog ? { dialog } : await perform(state, { kind: 'wait', seconds: 0 });
     if (first.dialog) state.dialog = first.dialog;
     const kept = first.dialog ? null : keepPicture(state, first);
@@ -203,6 +216,7 @@ async function open(o) {
     return [`${o.member} is in, on the ${o.device}`, ...(o.window ? ['the window is open on the screen: the person comes in there by themselves, and you type nothing. When they say that they are in: state, and close'] : []), ...(real ? [`a real place: ${origins.filter((at) => places[at].level !== 'trial').map((at) => `${at} (${places[at].level === 'space' ? inWords(places[at].space) : places[at].level === 'own' ? `looking, and records of this check with "${places[at].mark}" in them` : 'looking only'})`).join(', ')}. ${origins.some((at) => places[at].level === 'space') ? 'What really pays, what is of another business and what is of the whole system is held.' : 'What pays, sends, erases or would be saved there is held.'} Is it a place for trying? audit.mjs place`] : []), ...[copyInWords(run, origins)].filter(Boolean), ...toldInside(first), kept ? `picture: ${kept}` : pageLine(state)];
   } catch (error) {
     await shut(state);
+    if (gate) error.message = [gate.text, gate.given.password, Buffer.from(gate.text).toString('base64')].reduce((text, secret) => text.split(secret).join('[hidden]'), error.message);
     throw error;
   }
 }

@@ -99,6 +99,13 @@ function heavyPng(width, height) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', is), part('IDAT', deflateSync(rows, { level: 1 })), part('IEND', Buffer.alloc(0))]);
 }
 
+test('a word too long for its place may break anywhere, and an ordinary one never does: a table is no wider than its page', (t) => {
+  const address = `/products/${'x'.repeat(90)}`, { html } = made(t, audit({ findings: [finding({ state: 'open', title: `The page ${address} does not open for bookkeeping` })] }), (b) => b.whole(audit()));
+  assert.ok(html.includes(`The page <span class="long">${address}</span> does not open for bookkeeping`));
+  assert.match(html, /\.long \{[^}]*overflow-wrap: anywhere/);
+  assert.doesNotMatch(html, /<span class="long">[^<]{1,30}<\/span>/, 'an ordinary word stays whole');
+});
+
 test('beside a finding stands the place on the screen, near and ringed, and pressed it opens the whole screen', (t) => {
   const b = bench(t), run = b.start(), look = { 'shots/S1-01.png': [1000, 700, 200, 40] };
   b.fill(run, audit({ findings: [finding({ look })] }));

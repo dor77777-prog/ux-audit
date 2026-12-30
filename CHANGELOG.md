@@ -1,5 +1,14 @@
 # What changed
 
+## 3.1.2, 2026-12-30
+
+A site behind a password window, and a report that stays within its page
+
+- **A site that stands whole behind the password window of the browser:** the testers can work there now, and the round after an update too. The name and the password come from a variable that you name, go to that address alone, and are written nowhere. The quick look does not go behind such a window yet. Before, the tool opened the page of the refusal and said nothing of it.
+- **The report:** a very long word, such as the address of a product, no longer makes a table wider than the page on a computer.
+- **`/ux-audit doctor`** says when an older copy of ux-audit stands beside the one that updates itself, and gives the line that moves it aside.
+- **The short file of a project:** a link, the name of a file after a Hebrew letter and a sample phone are no longer taken for passwords.
+
 ## 3.1.1, 2026-12-30
 
 A safer way to go on with a saved sign-in in a living system

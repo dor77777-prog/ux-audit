@@ -56,6 +56,27 @@ test('where nothing tells the version, or the product does not answer, nothing i
   assert.equal(await firstServed('http://127.0.0.1:9'), null);
 });
 
+test('behind the password window of the browser the version is told with the password, and the password goes nowhere else', async (t) => {
+  const p = await product(t, plain), other = await product(t, plain), open = { ...p.files }, seen = [];
+  const door = http.createServer((q, r) => { seen.push(q.headers.authorization); if (q.headers.authorization !== `Basic ${Buffer.from('keeper:one:two').toString('base64')}`) { r.writeHead(401); return r.end(); } const body = open[q.url.split('?')[0]]; r.writeHead(body ? 200 : 302, body ? { 'content-type': 'text/html' } : { location: `${other.at}/` }); return r.end(body ?? ''); });
+  await new Promise((done) => { door.listen(0, '127.0.0.1', done); });
+  t.after(() => { door.closeAllConnections(); door.close(); });
+  const at = `http://127.0.0.1:${door.address().port}`;
+  assert.equal(await firstServed(at), null);
+  const before = await firstServed(at, 'keeper:one:two');
+  assert.ok(before);
+  assert.equal(await updatedSince(at, before, 'keeper:one:two'), false);
+  open['/app.js'] = 'two()';
+  assert.equal(await updatedSince(at, before, 'keeper:one:two'), true);
+  const run = mkdtempSync(path.join(tmpdir(), 'ux-served-'));
+  t.after(() => rmSync(run, { recursive: true, force: true }));
+  await noteServed(run, at, Date.now(), 'keeper:one:two');
+  open['/app.js'] = 'three()';
+  assert.equal(await noteServed(run, at, Date.now() + 6 * 60_000, 'keeper:one:two'), true);
+  assert.equal(await firstServed(`${at}/away`, 'keeper:one:two'), null);
+  assert.equal(other.asked.length, 0);
+});
+
 test('it only looks: GET, nobody\'s cookies, nothing at another address, and not whither the page leads to another place', async (t) => {
   const other = await product(t, { '/x.js': 'x()', '/': PAGE }), p = await product(t, { ...plain, '/': `${PAGE}<script src="${other.at}/x.js"></script>` });
   assert.ok(await firstServed(p.at));

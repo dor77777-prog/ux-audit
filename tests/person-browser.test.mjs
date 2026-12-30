@@ -17,7 +17,7 @@ const test = (...args) => { count += 1; if (count % parts === part % parts) node
 const PERSON = fileURLToPath(new URL('../skills/ux-audit/scripts/person.mjs', import.meta.url));
 const base = mkdtempSync(join(tmpdir(), 'ux audit בדיקה '));
 const RUN = join(base, 'run');
-const env = { ...process.env, UX_AUDIT_PERSON_HOME: join(base, 'home'), UX_SECRET: 'Zq9-very-secret-77' };
+const env = { ...process.env, UX_AUDIT_PERSON_HOME: join(base, 'home'), UX_SECRET: 'Zq9-very-secret-77', UX_GATE: 'keeper:Gate:very-hidden-31', UX_GATE_OLD: 'keeper:Gate:very-hidden-30', UX_GATE_ODD: 'very-hidden-29' };
 
 const hits = [];
 const outsideHits = [];
@@ -295,6 +295,71 @@ test('a page that is replaced under the press neither hangs nor breaks the tool'
   const r = await ok('press', m, 'Moving target');
   assert.ok(r.ms < 20000);
   await got('replaced');
+});
+
+test('a site that stands whole behind the password window of the browser: said plainly, opened by a variable that is named, and the password goes to that address alone and stays in no file', async () => {
+  const right = `Basic ${Buffer.from('keeper:Gate:very-hidden-31').toString('base64')}`, asked = [], elsewhere = [], went = [];
+  const gated = (log) => (q, r) => {
+    log.push(q.headers.authorization);
+    if (log === elsewhere) went.push(q.url);
+    if (log === elsewhere || q.headers.authorization !== right) { r.writeHead(401, { 'www-authenticate': 'Basic realm="x"', 'access-control-allow-origin': '*' }); return r.end('closed'); }
+    r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return r.end(page(`<h1>Inside the gate</h1><p><a href="${other}/visit">Go there</a></p><button onclick="fetch('/data').then((a)=>hit2(a.status))">Ask</button><p id="n"></p><script>const hit2=(s)=>{document.getElementById('n').textContent='Answered '+s};fetch('${other}/x').catch(()=>{})</script>`));
+  };
+  const other = await listen(gated(elsewhere)), site = await listen(gated(asked)), to = (name, ...more) => person('open', name, '--run', RUN, '--address', `${site}/`, '--also', other, '--device', 'phone', ...more);
+  if (open) await ok('close', open);
+  open = null;
+  const said = [await to('gate'), await to('gate', '--gate-from-env', 'UX_GATE_OLD'), await to('gate', '--gate-from-env', 'UX_GATE_ODD'), await to('gate', '--gate-from-env', 'UX_NOT_THERE')];
+  assert.deepEqual(said.map((r) => r.code), [1, 1, 1, 1]);
+  assert.match(said[0].out, /password .*in front of .*--gate-from-env NAME/);
+  assert.match(said[1].out, /UX_GATE_OLD .*not taken/);
+  assert.match(said[2].out, /UX_GATE_ODD .*"name:password"/);
+  assert.match(said[3].out, /UX_NOT_THERE is not set/);
+  // whatever breaks in the middle is told without it: here the password is also the number of an address where nobody answers
+  const gone = http.createServer();
+  await new Promise((done) => { gone.listen(0, '127.0.0.1', done); });
+  const number = String(gone.address().port);
+  await new Promise((done) => { gone.close(done); });
+  env.UX_GATE_NUMBER = `keeper:${number}`;
+  const broke = await person('open', 'gate', '--run', RUN, '--address', `https://127.0.0.1:${number}/`, '--device', 'phone', '--gate-from-env', 'UX_GATE_NUMBER');
+  assert.equal(broke.code, 1);
+  assert.match(broke.out, /did not open: .*\[hidden\]/);
+  assert.ok(!broke.out.includes(number));
+  assert.doesNotMatch((await ok('list')).out, /gate/, 'nobody stays in before a closed gate');
+  const came = await to('gate', '--gate-from-env', 'UX_GATE');
+  assert.equal(came.code, 0, came.out);
+  open = 'gate';
+  await ok('job', 'gate', 'one');
+  const pressed = await ok('press', 'gate', 'Ask');
+  await ok('press', 'gate', 'Answered 200');
+  assert.ok(asked.includes(right));
+  const record = await ok('record', 'gate', '--json');
+  assert.equal(JSON.parse(record.out).sessions.at(-1).gate, 'UX_GATE', 'only the name of the variable is kept');
+  const everything = [...said.map((r) => r.out), came.out, pressed.out, record.out];
+  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (!p.endsWith('.png')) everything.push(readFileSync(p, 'latin1')); } };
+  walk(RUN);
+  walk(join(base, 'home'));
+  // a page of another address is asked for whole: there a browser would answer the window, if the password were not of one address
+  await ok('press', 'gate', 'Go there');
+  assert.ok(went.includes('/visit'), 'it was really there');
+  assert.ok(elsewhere.every((h) => h === undefined), 'another address asks for a password too, and gets none');
+  await ok('close', 'gate');
+  open = null;
+  // the same where real people work: every request passes the hold there, and what it writes down is looked through as well
+  const living = join(base, 'living');
+  mkdirSync(living, { recursive: true });
+  writeFileSync(join(living, 'run.json'), JSON.stringify({ places: { [site]: { is: 'real', says: 'x' }, [other]: { is: 'real', says: 'x' } } }));
+  const inside = await person('open', 'gate', '--run', living, '--address', `${site}/`, '--also', other, '--device', 'phone', '--gate-from-env', 'UX_GATE');
+  assert.equal(inside.code, 0, inside.out);
+  assert.match(inside.out, /a real place/);
+  await ok('job', 'gate', 'one', '--run', living);
+  await ok('press', 'gate', 'Ask', '--run', living);
+  everything.push(inside.out, (await ok('press', 'gate', 'Answered 200', '--run', living)).out);
+  await ok('close', 'gate', '--run', living);
+  assert.ok(elsewhere.every((h) => h === undefined));
+  walk(living);
+  walk(join(base, 'home'));
+  assert.ok(!everything.some((text) => text.includes('very-hidden') || text.includes(right.slice(6))));
 });
 
 test('a password is typed from the environment, shows in no text and in no picture, and the signed-in state is saved for this user alone', async () => {

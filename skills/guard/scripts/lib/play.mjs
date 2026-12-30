@@ -64,7 +64,7 @@ const takeNumber = (folder, round) => alone(folder, () => {
 const say = (text) => process.stderr.write(`${text}\n`);
 
 async function once({ folder, round, places, states, there }) {
-  const n = takeNumber(folder, round), served = await firstServed(round.address), at = clock().minute, from = Date.now(), files = path.join(folder, 'files'), ways = waysOf(round, { n, ...(existsSync(files) ? { files } : {}) }), walks = new Map(), run = path.join(deskOf(), 'runs', `round ${n}`);
+  const n = takeNumber(folder, round), gate = round.gate && process.env[round.gate], served = await firstServed(round.address, gate), at = clock().minute, from = Date.now(), files = path.join(folder, 'files'), ways = waysOf(round, { n, ...(existsSync(files) ? { files } : {}) }), walks = new Map(), run = path.join(deskOf(), 'runs', `round ${n}`);
   mkdirSync(run, { recursive: true });
   // the hands ask by themselves what was said of the place
   if (there) there.prepare(run); else writeJson(path.join(run, 'run.json'), { places });
@@ -98,7 +98,7 @@ async function once({ folder, round, places, states, there }) {
   // what was opened is closed also when something stopped before it. Not after one business was seen in another: then nothing is written there any more
   if (openedBy(ways, walks) && !there?.leaks().length) await go(ways.filter((w) => w.end));
   // an update that came while the round worked: nobody can say which version it met. Only a round that says yes or no asks: another one may have stopped because the product asked to wait
-  const said = answers(), result = { ...said, ...(['passed', 'failed'].includes(said.out) && await updatedSince(round.address, served) ? { updated: true } : {}) };
+  const said = answers(), result = { ...said, ...(['passed', 'failed'].includes(said.out) && await updatedSince(round.address, served, gate) ? { updated: true } : {}) };
   for (const [end, rows] of [[false, result.steps], [true, result.end]]) rows.forEach((row, k) => {
     const way = ways.find((w) => w.end === end && w.steps.some((s) => s.of === k)), walk = walks.get(way.id), name = `${end ? 'end-' : ''}${k + 1}.png`;
     if (row.is === 'unreached') return;

@@ -121,6 +121,13 @@ test('the names of files and folders that the template itself prints are not tak
   assert.doesNotMatch(b.tool('about'), /line \d/);
 });
 
+test('a name of a file after a Hebrew letter, a link of the page and a pattern of a phone are no secrets, and what stands in their place still is', (t) => {
+  const b = project(t), told = (lines) => { b.files({ 'UX-AUDIT.md': `# x\n\n## Roles\n${lines.join('\n')}\n` }); return b.raw('about', '--language', 'en').stdout.match(/line \d+/g) ?? []; };
+  b.files({ 'docs/plan-2026/long-name-2.md': '1', 'plans/2026-12-plan.md': '1' });
+  assert.deepEqual(told(['ראו ב-`docs/plan-2026/long-name-2.md`', 'ראו ב־`docs/plan-2026/long-name-2.md`', 'ראו [התכנית](plans/2026-12-plan.md) ו-[החלק השני](./plans/2026-12-plan.md#part-2)', 'טלפון 050-0000xxx', 'phone: 050-0000XXX']), []);
+  assert.deepEqual(told(['ב-`Zx9qLm27Pq`', 'ב־Zx9qLm27Pq', '[x](Zx9qLm27Pq)', '[Zx9qLm27Pq](plans/2026-12-plan.md)', 'the key 0500000xxA9b']), ['line 4', 'line 5', 'line 6', 'line 7', 'line 8']);
+});
+
 test('what was closed to the check is not opened or named by about either', (t) => {
   const b = project(t);
   assert.match(b.tool('about'), /roles\.js/);

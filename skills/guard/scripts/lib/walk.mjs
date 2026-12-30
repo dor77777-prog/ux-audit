@@ -99,7 +99,7 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
     if (step.signedIn && !state) return stop(i, 'state', way.id);
     const all = step.origins.map(nowAt), at = nowAt(step.origin);
     const came = await hands('open', '--address', `${at}${step.path}`, '--device', step.device, ...all.filter((o) => o !== at).flatMap((o) => ['--also', o]), ...(step.hands && step.hands !== 'both' ? ['--hands', step.hands] : []),
-      '--zoom', String(step.zoom ?? 100), ...(step.lang ? ['--lang', step.lang] : []), ...(step.dark ? ['--dark'] : []), ...(step.signedIn ? ['--state', state] : []), ...(step.files ? ['--files', step.files] : []), '--moves', '999', '--wrong', '999');
+      '--zoom', String(step.zoom ?? 100), ...(step.lang ? ['--lang', step.lang] : []), ...(step.dark ? ['--dark'] : []), ...(step.signedIn ? ['--state', state] : []), ...(step.files ? ['--files', step.files] : []), ...(step.gate && (process.env[step.gate] || at === step.origin) ? ['--gate-from-env', step.gate] : []), '--moves', '999', '--wrong', '999');
     if (!came.ok) return stop(i, 'open', came.out.split('\n')[0].slice(0, 300));
     const said = recordOf(run, way.id).between.slice(-1);
     await ask(member(), ears, { origins: all }, { queues, passing, inside: looks });

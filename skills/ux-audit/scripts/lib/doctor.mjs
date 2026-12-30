@@ -1,8 +1,8 @@
 // Is this computer ready? Each line says fine, or the one thing to do. Nothing is installed.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { installedBrowser } from './person/tool.mjs';
 import { lighter } from './pictures.mjs';
@@ -32,7 +32,16 @@ export async function doctor(home, { say }, { browser = true } = {}) {
     writes = true;
   } catch { /* said below */ }
   line('home', writes, say(writes ? 'doctor.home' : 'doctor.no_home', { home }));
+
+  const copy = copyBeside();
+  if (copy) line('copy', null, say('doctor.copy', { folder: copy }));
   return { ok: lines.every((l) => l.ok !== false), lines };
+}
+
+/** The folder of a plain copy, from before the plugin or beside it: both have one name, and Claude Code may open either. */
+function copyBeside() {
+  const base = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude'), folder = path.join(base, 'skills', 'ux-audit');
+  try { return existsSync(path.join(folder, 'SKILL.md')) && readFileSync(path.join(base, 'plugins', 'installed_plugins.json'), 'utf8').includes('"ux-audit@ux-audit"') ? folder : null; } catch { return null; }
 }
 
 /** A page of our own, on this computer, opened by the browser that the testers use (person/hands.mjs) and closed again. */

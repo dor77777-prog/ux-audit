@@ -103,6 +103,18 @@ test('a tool whose browser does not open says what to do, and the tool is not ca
   assert.match(b.tool('doctor', '--no-browser', '--language', 'he', at), /לא נבדק/);
 });
 
+test('an older copy that stands beside the plugin under the same name is said, with the line that moves it aside; and one of the two alone is not', { skip: windows }, (t) => {
+  const b = bench(t), at = withTool(b, GOOD), own = path.join(b.root, 'config of claude'), told = () => JSON.parse(b.tool('doctor', '--no-browser', '--json', '--language', 'en', at));
+  at.env.CLAUDE_CONFIG_DIR = own;
+  b.files({ 'skills/ux-audit/SKILL.md': '---\nname: ux-audit\n---\n' }, own);
+  assert.ok(!told().lines.some((l) => l.what === 'copy'), 'a copy alone is the package itself');
+  b.files({ 'plugins/installed_plugins.json': JSON.stringify({ version: 2, plugins: { 'ux-audit@ux-audit': [{ version: '3.1.1' }] } }) }, own);
+  const said = told(), line = said.lines.find((l) => l.what === 'copy');
+  assert.equal(line.ok, null, 'something to know, and the check may go on');
+  assert.ok(line.says.includes(path.join(own, 'skills', 'ux-audit')) && line.says.includes('npx --yes github:dor77777-prog/ux-audit'), line.says);
+  assert.equal(said.ok, true);
+});
+
 test('a home that cannot be written is said', { skip: windows || process.getuid?.() === 0 }, (t) => {
   const b = bench(t);
   mkdirSync(b.home);

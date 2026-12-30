@@ -42,6 +42,7 @@ export function problemsOf(round) {
   if (!isObject(round)) return ['the round is one object, as in the sample'];
   const { people, steps, end, mark } = round, out = [], names = new Set();
   for (const text of [round.address, ...list(round.also)]) { let fine = false; try { fine = /^https?:$/.test(new URL(text).protocol); } catch { /* said below */ } if (!fine) out.push(`"address": ${text ?? 'none'} is not an address`); }
+  if (round.gate !== undefined && !/^[A-Za-z_]\w*$/.test(round.gate)) out.push('"gate" is the name of a variable that holds "name:password" for a site behind the password window of the browser, and never the password itself');
   if (round.device !== undefined && !DEVICES[round.device]) out.push(`"device": one of ${Object.keys(DEVICES).join(', ')}`);
   if (!isText(mark) || !mark.includes('{n}') || (mark.match(/\p{L}/gu) ?? []).length < 4) out.push('"mark": a word and {n}, such as "round {n}": by it the round finds its own among everything that stands there');
   if (!isObject(people) || !Object.keys(people).length) out.push('"people": who plays, at least one');
@@ -92,7 +93,7 @@ export function waysOf(round, { n, files }) {
     if (!way || way.end !== end || way.who !== step.by) {
       const person = round.people[step.by];
       way = { id: `r${ways.length + 1}${/^[a-z0-9-]{1,20}$/.test(step.by) ? `-${step.by}` : ''}`, who: step.by, end, mark, steps: [
-        { act: 'open', path: person.path ?? '/', origin, origins, device: round.device ?? 'phone', signedIn: !!person.state, ...(files ? { files } : {}), of: -1 },
+        { act: 'open', path: person.path ?? '/', origin, origins, device: round.device ?? 'phone', signedIn: !!person.state, ...(files ? { files } : {}), ...(round.gate ? { gate: round.gate } : {}), of: -1 },
         ...(person.come ?? []).flatMap(actsOf).map((s) => ({ ...s, of: -1 })), { act: 'see', words: fill(person.in), of: -1 },
       ] };
       ways.push(way);

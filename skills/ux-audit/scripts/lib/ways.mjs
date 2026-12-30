@@ -62,7 +62,7 @@ function wayOf(record) {
   for (const { open, entry, job } of said) {
     if (open) {
       const address = new URL(open.address);
-      steps.push({ act: 'open', path: `${address.pathname}${address.search}${address.hash}`, origin: address.origin, origins: open.origins ?? [address.origin], device: open.device, hands: open.hands, zoom: open.zoom, lang: open.lang, dark: open.dark, signedIn: open.signedIn });
+      steps.push({ act: 'open', path: `${address.pathname}${address.search}${address.hash}`, origin: address.origin, origins: open.origins ?? [address.origin], device: open.device, hands: open.hands, zoom: open.zoom, lang: open.lang, dark: open.dark, signedIn: open.signedIn, ...(open.gate ? { gate: open.gate } : {}) });
     } else if (!NO_ACT.includes(entry.act) && !NOTHING.test(entry.note ?? '')) {
       const step = { act: entry.act, ...(job ? { job } : {}) };
       for (const key of KEEPS) if (entry[key] !== undefined) step[key] = entry[key];

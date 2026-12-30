@@ -74,14 +74,16 @@ function partsOf(lines) {
   return { parts, language };
 }
 
-/** A word of a line that has the look of a password or a key. An address of mail or of a page is none by its own shape, nor the name of a file or a folder of the project. */
-const secretWord = (root) => (word) => {
-  const bare = word.replace(/^[("'`[<*]+|[)"'`\]>*.,;:]+$/g, '');
+/** A word of a line that has the look of a password or a key. An address of mail or of a page is none by its own shape, nor a pattern of a phone, nor the name of a file or a folder of the project. */
+const secretWord = (folders) => (word) => {
+  const bare = word.replace(/^[\u05D0-\u05EA]{1,3}[-\u05BE](?=[^\u05D0-\u05EA])/, '').replace(/^[("'`[<*]+|[)"'`\]>*.,;:]+$/g, '');
   if (bare.includes('://')) return [...bare.matchAll(/[=#]([^&#]+)/g)].some(([, value]) => shapedAsSecret(value));
-  if (bare.includes('@') || bare.startsWith('/') || !shapedAsSecret(bare)) return false;
-  return !existsSync(path.join(root, bare.replace(/(:\d+)+$/, '')));
+  if (bare.includes('@') || bare.startsWith('/') || /^\+?[\d-]+x{2,}$/i.test(bare) || !shapedAsSecret(bare)) return false;
+  return !folders.some((folder) => existsSync(path.join(folder, bare.replace(/#[^/]*$/, '').replace(/(:\d+)+$/, ''))));
 };
-const looksSecret = (root, line) => holdsSecret(line) || line.split(/[\s|=]+/).some(secretWord(root));
+/** The words of a line; a link gives two, what is read and where it leads. */
+const wordsIn = (line) => line.split(/[\s|=]+|(?<=\])(?=\()/);
+const looksSecret = (folders, line) => holdsSecret(line) || wordsIn(line).some(secretWord(folders));
 
 /** What `about` says: {text, code}. `asked` is the language that was asked for, `usual` that of the last run. */
 export function about(root, { asked, usual, avoid = [] } = {}) {
@@ -99,6 +101,6 @@ export function about(root, { asked, usual, avoid = [] } = {}) {
     if (!is.said) return `  ${say('about.question')}: ${title}`;
     return `  ${say('about.there')}: ${title}${is.asks ? ` (${say('about.stands')})` : ''}`;
   });
-  const secret = lines.flatMap((line, i) => (looksSecret(root, line.slice(0, 4000)) ? [`  ${say('about.secret', { line: i + 1 })}`] : []));
+  const secret = lines.flatMap((line, i) => (looksSecret([root, path.dirname(full)], line.slice(0, 4000)) ? [`  ${say('about.secret', { line: i + 1 })}`] : []));
   return { text: [`${file}: ${say('about.material')}`, ...rows, ...(secret.length ? ['', say('about.take'), ...secret] : [])].join('\n'), code: secret.length ? 1 : 0 };
 }

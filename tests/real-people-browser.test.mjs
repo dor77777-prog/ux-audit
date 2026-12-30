@@ -216,7 +216,7 @@ test('without its script the page is whole and says that it keeps nothing, and o
 });
 
 test('the parts on the page of the report: people and a shop beside each other, whole on a phone and on a computer, light and dark', { skip }, async () => {
-  const { makePage } = await import('../skills/ux-audit/scripts/lib/page.mjs'), long = 'x'.repeat(70);
+  const { makePage } = await import('../skills/ux-audit/scripts/lib/page.mjs'), long = 'x'.repeat(120); // with 70 it fits by the letters of a Mac, and not by those of Linux
   for (const language of ['he', 'en']) {
     const run = path.join(SAMPLE, language, 'runs', readdirSync(path.join(SAMPLE, language, 'runs')).filter((n) => n.endsWith('full')).pop()), data = JSON.parse(readFileSync(path.join(run, 'audit.json'), 'utf8'));
     data.findings.forEach((f, i) => { f.real_people = [{ is: 'seen', saw: 1, tried: 3 }, { is: 'not_seen', saw: 0, tried: 2 }, { is: 'not_tried', saw: 0, tried: 0 }][i % 3]; });
