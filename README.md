@@ -12,7 +12,7 @@ For systems with several roles (a clinic, a caterer, an office), online shops an
 
 ## Install
 
-You need Claude Code, [Node 20 or newer](https://nodejs.org) and [Git](https://git-scm.com), on macOS, Windows or Linux. (So far it was tried on macOS only.) One line in the terminal:
+You need Claude Code, [Node 20 or newer](https://nodejs.org) and [Git](https://git-scm.com), on macOS, Windows or Linux. (The package's own tests pass on all three. Whole audits of a product were made on macOS only so far.) One line in the terminal:
 
 ```
 npx --yes github:dor77777-prog/ux-audit
@@ -39,7 +39,7 @@ Then open a new Claude Code session inside your project and write `/ux-audit doc
 | `/ux-audit read` | Reads a report, draws conclusions and proposes mends |
 | `/ux-audit status` | What is still open |
 
-Your own words work too: "check the shop like a buyer who came from Instagram".
+Your own words work too: "check the shop like a buyer who came from Instagram". With hundreds of skills installed Claude sees only their names, so begin with `/ux-audit` there: that always works.
 
 ## When
 
@@ -47,7 +47,7 @@ Your own words work too: "check the shop like a buyer who came from Instagram".
 
 ## How long
 
-`quick` is minutes, `retest` about half an hour. `full` plays some fifteen people on strong models. In the runs that were measured it took about an hour to an hour and a half, and longer on a very large system; it uses a good part of a Claude plan's allowance. It is never started unless you ask. On a very large system it first says how many people will play and how long it takes, and asks: everything now, or the important parts first.
+`quick` and `retest` take about half an hour each; the first time in a project it also gets to know it. `full` plays some fifteen people on strong models. In the runs that were measured it took about an hour to an hour and a half, and longer on a very large system; it uses a good part of a Claude plan's allowance. It is never started unless you ask. On a very large system it first says how many people will play and how long it takes, and asks: everything now, or the important parts first.
 
 ## What it remembers
 
