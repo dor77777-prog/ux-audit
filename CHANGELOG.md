@@ -1,5 +1,11 @@
 # What changed
 
+## 3.1.1, 2026-12-30
+
+A safer way to go on with a saved sign-in in a living system
+
+- **In a business of the check inside a living system:** when a browser got something that the check cannot read, it touches no record whose number it does not know. Now this care is kept with the saved sign-in too, so the next browser and the round after an update are as careful. Before, a number that a page had kept from there could be taken for the check's own.
+
 ## 3.1.0, 2026-12-30
 
 The check works in a business of its own inside the living system, tells what a mend may cost elsewhere, and has a quick look, a guard and a page for real people

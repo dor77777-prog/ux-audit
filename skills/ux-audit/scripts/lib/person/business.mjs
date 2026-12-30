@@ -1,6 +1,6 @@
 // The business of the check as the hands keep it: what one browser learnt inside it the others know, and what a person is told there. docs/OWN-BUSINESS.md
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { insideFile, insideOfRun, isOpening, keepSpace, markOf, membersOf } from '../space.mjs';
 import { withLock } from './store.mjs';
@@ -22,13 +22,18 @@ function newRows(run, read = {}, but = null) {
   return { rows, upTo };
 }
 
+/* The homes of which whoever saved this state could not read everything. A state that says nothing of it, as those before 3.1.1, is taken for one that could not */
+const unreadIn = (file, homes) => {
+  try { const { unread } = JSON.parse(readFileSync(file, 'utf8')).uxAudit; return homes.filter((home) => unread.includes(home)); } catch { return homes; }
+};
+
 /** For a browser that opens: what is known inside until now, and whether what lets it in was saved by somebody who was in. That opens the eyes and not the hands: nothing is written before the product shows our name there. */
 export function atTheDoor(who, places, stateFile) {
   const homes = homesOf(places);
   if (!homes.length) return {};
   const { rows, upTo } = newRows(who.run), mark = stateFile ? markOf(stateFile) : null, saved = mark ? insideOfRun(who.run).flatMap((m) => m.rows).filter(([, what, v]) => what === 'state' && v === mark).map(([home]) => home) : [];
   who.insideRead = upTo;
-  return { inside: rows, ...(mark ? { signed: Object.fromEntries(homes.map((home) => [home, saved.includes(home) ? 'in' : 'state'])) } : {}) };
+  return { inside: rows, ...(mark ? { signed: Object.fromEntries(homes.map((home) => [home, saved.includes(home) ? 'in' : 'state'])), unread: unreadIn(stateFile, homes) } : {}) };
 }
 
 /**
@@ -46,6 +51,7 @@ export async function insideAct(who, places, act) {
       if (known.length) appendFileSync(insideFile(who.run, who.member), `${known.map((r) => JSON.stringify(r)).join('\n')}\n`, { mode: 0o600 });
       who.insideTo = heard;
       who.isIn = result.isIn;
+      who.unread = result.unread;
       result.spaces = fresh.filter((r) => !Array.isArray(r));
       keepSpace(who.run, who.member, known, result.spaces);
       /* one that was given stands beside the businesses of real people: a browser that came in to another one does not stay there */
@@ -55,6 +61,18 @@ export async function insideAct(who, places, act) {
   };
   const opening = homes.filter((home) => isOpening(who.run, home));
   return opening.length ? withLock(`space-${createHash('sha1').update(`${who.run} ${opening[0]}`).digest('hex').slice(0, 12)}`, whole) : whole();
+}
+
+/**
+ * What this browser could not read goes along inside the state that it saves: a number that its pages kept from there is nobody's, also in the next browser, in the next run and in a round. `ask` hears what came
+ * until the state was saved; where it cannot be heard nothing is sure. What was heard, or null.
+ */
+export async function noteUnread(who, places, file, ask) {
+  const homes = homesOf(places);
+  if (!homes.length) return null;
+  const result = who.dialog ? null : await ask().catch(() => null), heard = result && !result.dialog ? result : null;
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), uxAudit: { unread: heard ? who.unread ?? homes : homes } }), { mode: 0o600 });
+  return heard;
 }
 
 /** A saved state carries that whoever saved it was in: known by the file itself, so that another one does not pass for it. */

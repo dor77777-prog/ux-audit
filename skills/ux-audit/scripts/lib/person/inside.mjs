@@ -148,7 +148,7 @@ export function insideOf(context, ux, { judge, readHeads: heads }) {
   return {
     look,
     /** Before each act: what the lead opened meanwhile, and what the others know. */
-    take(places, more = [], signed = {}, upTo = gone) {
+    take(places, more = [], signed = {}, upTo = gone, unread = []) {
       rows.splice(0, Math.max(0, upTo - gone));
       gone = Math.max(gone, upTo);
       for (const [origin, place] of Object.entries(places)) if (place.level === 'space') {
@@ -157,6 +157,8 @@ export function insideOf(context, ux, { judge, readHeads: heads }) {
         for (const n of given?.names ?? []) know(s, 'text', n.toLowerCase());
         for (const l of leaks) know(s, 'leak', l);
         if (since) know(s, 'since', since);
+        /* the state with which it opens was saved where something could not be read: what its pages kept from there may be anybody's */
+        if (unread.includes(s.home)) s.blind = true;
         if (signed[s.home] && !s.turn) { s.entered = true; if (signed[s.home] === 'in') comeIn(s, false); }
         stops(s);
       }
@@ -256,7 +258,7 @@ export function insideOf(context, ux, { judge, readHeads: heads }) {
         route.send(message);
       });
     },
-    /** What the hands write down, and what the person is told. `isIn`: the homes in whose business this browser is now. */
-    drain: () => ({ inside: { rows: rows.slice(), upTo: gone + rows.length }, isIn: [...all.values()].filter((s) => s.in && s.proved).map((s) => s.home) }),
+    /** What the hands write down, and what the person is told. `isIn`: the homes in whose business this browser is now. `unread`: those of which it could not read everything that came. */
+    drain: () => ({ inside: { rows: rows.slice(), upTo: gone + rows.length }, isIn: [...all.values()].filter((s) => s.in && s.proved).map((s) => s.home), unread: [...all.values()].filter((s) => s.blind).map((s) => s.home) }),
   };
 }

@@ -1,6 +1,6 @@
 {
   "name": "ux-audit",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Simulated people try your product, role by role, and you get a report with evidence, conclusions and proposals. For systems, shops, sites and apps. Changes no code.",
   "author": { "name": "ux-audit" },
   "homepage": "https://github.com/dor77777-prog/ux-audit",

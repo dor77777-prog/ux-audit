@@ -153,13 +153,13 @@ export async function lastLook(context, { ux, originOf, realOf, settled, goesOut
 }
 
 /** Once for a browser: what may be reached, what may go out to a real place, and everything the page says behind the scenes. */
-export async function setup(page, { origins, script, places, book, eyes, closing, shut, shutAt, inside: known = [], signed }, { judge, frame, lastLook, insideOf, readHeads, notePressed }) {
+export async function setup(page, { origins, script, places, book, eyes, closing, shut, shutAt, inside: known = [], signed, unread }, { judge, frame, lastLook, insideOf, readHeads, notePressed }) {
   const context = page.context();
   const ux = { said: [], held: [], told: [], secrets: [], pending: new Map(), seen: new Map(), places, sent: [], made: [], reading: new Set(), reads: new Map(), making: new Set(), waiting: [], known: new Map(), fresh: [], pages: new Map(), slow: new Map(), tick: 0, workers: new Map(), heldAt: 0, stamps: [], hops: [], lines: 0, madeAt: {}, acts: [], open: new Map(), refused: new Set() };
   context.__ux = ux;
   /* a business of the check inside a living system: person/inside.mjs */
   ux.space = insideOf?.(context, ux, { judge, readHeads });
-  ux.space?.take(places, known, signed);
+  ux.space?.take(places, known, signed, undefined, unread);
   /* the branch or the shop that the browser says beside what it sends, in a header or in a cookie */
   const scopeOf = (headers) => {
     const ofPlace = /^(x-)?([a-z]+[-_]?)?(branch|tenant|org|organization|workspace|store|shop|project|site|company|location|clinic|school|team)([-_]?(id|code|key))?$/i;

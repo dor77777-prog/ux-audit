@@ -49,6 +49,7 @@ const ACTS = {
   'Join with a stranger': `go('POST','/api/signup',{garage:'${NAME}',name:'Dana Levi',email:'dana@example.com',phone:'050-'+'1111111',password:'Aa1-long'})`,
   'Join now': `go('POST','/api/signup',{garage:'${NAME}',name:'Dana Levi',email:'dana@example.com',phone:'050-0000501',password:'Aa1-long'}).then(me)`,
   'The settings': `location.assign('/carried')`,
+  'The packed': `location.assign('/packed')`,
   'Come in': `go('POST','/api/login',{email:'dana@example.com',password:'Aa1-long'}).then(me)`,
   'Worker in': `go('POST','/api/login',{email:'yossi@example.com',password:'Bb1-long'}).then(me)`,
   'Rina in': `go('POST','/api/login',{email:'rina@example.com',password:'x'}).then(me)`,
@@ -132,6 +133,12 @@ before(async () => {
         const [a, b] = [...db.styles.keys()], drop = (n, id) => `<button onclick="drop(${id})">Drop ${n}</button>`;
         return html(shell(`<header>${db.garages.get(garage).name}</header><p id="said">-</p><div id="box" data-page="${JSON.stringify({ props: { rows: [[b, 'Van']] } }).replace(/"/g, '&quot;')}"></div>${drop('first', 'window.__STATE__.styles[0].key')}${drop('second', "JSON.parse(box.dataset.page).props.rows[0][0]")}<button onclick="note()">Write a note</button><button onclick="erase()">Erase the note</button>`,
           `window.__STATE__={styles:[{key:"${a}",name:"Sedan",till:undefined}]};${SEND}const drop=(id)=>go('DELETE','/api/styles/'+id);let made;const note=()=>{made=crypto.randomUUID();return go('PUT','/api/notes/'+made,{text:'Bring the keys'})};const erase=()=>go('DELETE','/api/notes/'+made)`));
+      }
+      /* an answer that only the page itself can open: every letter of it is moved by one. What was in it stays with the browser */
+      if (at === '/api/packed') { r.writeHead(200, { 'content-type': 'application/octet-stream' }); return r.end(Buffer.from([...db.styles.keys()][0], 'utf8').map((c) => c + 1)); }
+      if (at === '/packed') {
+        return html(shell(`<header>${db.garages.get(garage).name}</header><p id="said">-</p><button onclick="load()">Load</button><button onclick="drop()">Drop the kept</button><button onclick="note()">Write a note</button>`,
+          `${SEND}const load=async()=>{const b=new Uint8Array(await (await fetch('/api/packed')).arrayBuffer());localStorage.setItem('style',String.fromCharCode(...b.map((c)=>c-1)));say('kept')};const drop=()=>go('DELETE','/api/styles/'+localStorage.getItem('style'));const note=()=>go('PUT','/api/notes/'+crypto.randomUUID(),{text:'Bring the keys'})`));
       }
       const long = /^\/api\/(styles|notes)\/([\w-]{20,})$/.exec(at);
       if (long) { if (method === 'DELETE') db[long[1]].delete(long[2]); else db[long[1]].set(long[2], { ...body, garageId: garage }); return json({ ok: true }); }
@@ -493,4 +500,36 @@ test('a number of what all share comes in a form that nothing understands: it is
   assert.equal(db.notes.size, 1);
   assert.doesNotMatch(await press('d4', 'Erase the note'), /held by this check/);
   assert.equal(db.notes.size, 0);
+}));
+
+test('what a browser could not read goes along with its saved state: a number that its page kept from there is not taken for one that the page made up', apart(async () => {
+  const run = runOf(), saved = (name) => join(run, `${name}.json`), at = `${IN}/packed`, touched = () => came.filter((c) => /styles/.test(c));
+  const back = async (member, state) => { await ok('open', member, '--run', run, '--address', at, '--device', 'computer', '--state', saved(state)); await ok('job', member, 'work', '--moves', '20'); };
+  await enter('a1', run, ['Join now', 'The packed']);
+  await press('a1', 'Join now');
+  await press('a1', 'The packed');
+  await ok('state', 'a1', '--save', saved('before'));
+  await press('a1', 'Load');
+  assert.match(await press('a1', 'Drop the kept'), /held by this check/);
+  await ok('state', 'a1', '--save', saved('after'));
+  await ok('close', 'a1');
+  /* in another browser, and in one more that opens with what that one saved */
+  await back('b2', 'after');
+  assert.match(await press('b2', 'Drop the kept'), /held by this check/);
+  await ok('state', 'b2', '--save', saved('again'));
+  await ok('close', 'b2');
+  await back('c3', 'again');
+  assert.match(await press('c3', 'Drop the kept'), /held by this check/);
+  await ok('close', 'c3');
+  assert.deepEqual(touched(), []);
+  /* whoever could read everything goes on as before */
+  await back('d4', 'before');
+  assert.doesNotMatch(await press('d4', 'Write a note'), /held by this check/);
+  await ok('close', 'd4');
+  /* a state that says nothing of it, as those of earlier versions: nobody knows, so it is held */
+  const { uxAudit, ...old } = JSON.parse(readFileSync(saved('before'), 'utf8'));
+  writeFileSync(saved('old'), JSON.stringify(old));
+  await back('e5', 'old');
+  assert.match(await press('e5', 'Write a note'), /held by this check/);
+  await ok('close', 'e5');
 }));

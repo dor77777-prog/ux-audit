@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { copyInWords, countSent, isHere, keepPace, paceOf, standing } from '../real.mjs';
 import { noteServed } from '../served.mjs';
 import { DEVICES, UsageError, allowed } from './args.mjs';
-import { atTheDoor, insideAct, inWords, keepState, toldInside } from './business.mjs';
+import { atTheDoor, insideAct, inWords, keepState, noteUnread, toldInside } from './business.mjs';
 import { insideOf, notePressed, readHeads } from './inside.mjs';
 import { act, IN_REAL, inEveryDocument, lastLook, markSecrets, readFocus, readWords, setup } from './page.mjs';
 import { keep } from './keeper.mjs';
@@ -476,15 +476,16 @@ const commands = {
     return ['written into the field that has the cursor', `picture: ${shot}`];
   }),
 
-  state: (o) => withMember(o, async (who) => {
+  state: (o) => withMember(o, async (who, record) => {
     const file = resolve(o.save);
     if (who.real && !file.startsWith(join(who.run, sep))) refuse(`in a real place what lets a person in stays in the folder of the run, and goes with it: --save "${join(who.run, `${who.member}.json`)}"`);
     const saved = await tool(who, 'state-save', file);
     sweep(who);
     if (saved.failed || !existsSync(file)) throw new Error(failure(saved));
     chmodSync(file, 0o600);
+    const heard = await noteUnread(who, placesOf(who.run, who.origins, who.window, who.eyes), file, () => perform(who, { kind: 'drain' }));
     keepState(who, file);
-    return [`the signed-in state is saved: ${file}${process.platform === 'win32' ? ' (Windows has no mode 0600: keep the folder your own)' : ''}`];
+    return [...(heard ? [...toldInside(heard), ...keepSent(who, record, heard)] : []), `the signed-in state is saved: ${file}${process.platform === 'win32' ? ' (Windows has no mode 0600: keep the folder your own)' : ''}`];
   }),
 
   async record(o) {

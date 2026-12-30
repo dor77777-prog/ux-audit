@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { audit, bench } from './audit-bench.mjs';
 import { makePage } from '../skills/ux-audit/scripts/lib/page.mjs';
-import { keepState } from '../skills/ux-audit/scripts/lib/person/business.mjs';
+import { atTheDoor, keepState, noteUnread } from '../skills/ux-audit/scripts/lib/person/business.mjs';
 import { insideOfRun } from '../skills/ux-audit/scripts/lib/space.mjs';
 import { levelOf } from '../skills/ux-audit/scripts/lib/real.mjs';
 
@@ -198,6 +198,23 @@ test('a state that was kept comes back as a file of the run, for this user alone
   const said = b.tool('space', 'back', APP, '--name', NAME, '--run', later), [, file] = /(\S+owner\.json)/.exec(said) ?? [];
   assert.ok(file && file.startsWith(later) && existsSync(file), said);
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
+});
+
+test('what a browser could not read stays in the state that it saved, through a business that stays and one that comes back; where nobody could hear, or nothing is said, it is taken for unread', async (t) => {
+  const { b, run } = lived(t), file = path.join(run, 'owner.json'), places = { [APP]: { level: 'space', space: { home: APP, name: NAME } } }, at = (f, r = run) => atTheDoor({ run: r }, places, f).unread;
+  const save = async (who, ask) => { b.files({ 'owner.json': { cookies: [], origins: [] } }, run); await noteUnread(who, places, file, ask); return at(file); };
+  assert.deepEqual(await save({ unread: [] }, async () => ({ sent: [] })), []);
+  assert.deepEqual(await save({ unread: [] }, async () => { throw new Error('the browser is gone'); }), [APP]);
+  assert.deepEqual(await save({ unread: [] }, async () => ({ dialog: {} })), [APP]);
+  assert.deepEqual(await save({ unread: [], dialog: {} }, async () => ({ sent: [] })), [APP]);
+  assert.deepEqual(await save({ unread: [APP] }, async () => ({ sent: [] })), [APP]);
+  keepState({ run, member: 'a1', isIn: [APP] }, file);
+  b.files({ 'plain.json': { cookies: [], origins: [] } }, run);
+  assert.deepEqual(at(path.join(run, 'plain.json')), [APP]);
+  keep(b);
+  assert.deepEqual(keptOf(b).states['owner.json'].uxAudit, { unread: [APP] });
+  const later = b.start('quick'), [, back] = /(\S+owner\.json)/.exec(b.tool('space', 'back', APP, '--name', NAME, '--run', later)) ?? [];
+  assert.deepEqual(at(back, later), [APP]);
 });
 
 test('it does not come back over a business that is open there, nor over another password of the same name; then nothing changes', (t) => {
