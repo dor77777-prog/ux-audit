@@ -75,8 +75,8 @@ export function sizeOf(map) {
   const parts = partsOf(map).filter((p) => p.state !== 'planned').length, roles = map.roles.length;
   if (parts <= SMALL) return { parts, roles, waves: 1, scenarios: null };
   const scenarios = Math.min(40, Math.max(16, roles + Math.ceil(parts / 3) + 4));
-  // beside whoever plays: one who goes over the screens for every four parts, one who asks what is needed for every eight, and those who read and repeat
-  const agents = scenarios + Math.ceil(parts / 4) + Math.ceil(parts / 8) + 10;
+  // beside whoever plays: one who goes over the screens for every four parts, one who asks what is needed for every eight, one for the lists and one for the rules, and those who read and repeat
+  const agents = scenarios + Math.ceil(parts / 4) + Math.ceil(parts / 8) + 12;
   return { parts, roles, waves: Math.ceil(scenarios / A_WAVE), scenarios, agents: Math.round(agents / 10) * 10 };
 }
 

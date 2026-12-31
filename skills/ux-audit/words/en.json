@@ -111,6 +111,14 @@
         "one": "1 file that is no screen changed.",
         "other": "{n} files that are no screens changed. Something on the screens may behave otherwise now."
       },
+      "behind": {
+        "one": "1 file that is no screen changed, and it is felt in parts of the product.",
+        "other": "{n} files that are no screens changed, and they are felt in parts of the product."
+      },
+      "shared": {
+        "one": "1 file that the whole product stands on changed.",
+        "other": "{n} files that the whole product stands on changed."
+      },
       "large": {
         "one": "In one part, 1 file of a screen changed.",
         "other": "In one part, {n} files of screens changed."
@@ -157,6 +165,17 @@
       "one": "1 other file changed",
       "other": "{n} other files changed"
     },
+    "behind": {
+      "one": "1 file behind the screens is felt in: {parts}",
+      "other": "{n} files behind the screens are felt in: {parts}"
+    },
+    "unreached": {
+      "one": "1 changed place reached no part of the product, and has to be read:",
+      "other": "{n} changed places reached no part of the product, and have to be read:"
+    },
+    "line": "line {from}",
+    "lines": "lines {from} to {to}",
+    "and_more": "and {n} more",
     "no_git": "This folder is not in git, so what changed cannot be counted. The advice goes by days alone.",
     "no_commit": "The commit that was checked then is gone from git, so the count goes by its date.",
     "last_full": "The last full audit: {days}.",
@@ -244,7 +263,9 @@
     "again": "Opened again after saving, by the next person too",
     "undo": "A mistake, and the way back",
     "two": "Two people on one thing at once",
+    "both": "Two things together, in both orders",
     "none": "An empty list, a search that finds nothing",
+    "list": "A list, its filters and its numbers against what belongs in it",
     "many": "A hundred rows",
     "keyboard": "The keyboard alone",
     "small": "A small phone and large letters",
@@ -318,15 +339,18 @@
       "other": "We followed one piece of work that passed {n} times from person to person. It arrived with every detail: {ok} of {n}."
     },
     "part": {
-      "short": "In short",
+      "first": {"one": "One thing to mend first", "other": "{n} things to mend first"},
+      "short": "The whole picture",
       "conclusions": "Conclusions",
       "plan": "What to do",
+      "more": "What else to do",
       "flow": "From hand to hand",
       "found": "Findings",
       "group": "The group",
       "decide": "What to decide",
       "hands": "What passed, and what arrived",
       "covered": "What was covered",
+      "circles": "The circles",
       "tried": "Who tried what",
       "runs": "Run beside run",
       "keep": "What works well",
@@ -334,6 +358,7 @@
       "pictures": "The pictures, large"
     },
     "about": {
+      "first": "Each step is one mend. Press it for the findings that go away with it. The order is a judgement.",
       "conclusions": "What the findings say when they are read together.",
       "plan": "The order and the proposals are a judgement. Beside each proposal stand the findings it leans on.",
       "steps": "One step is one mend, and each says why it stands where it does. Press it for the findings that go away with it. The order and the proposals are a judgement.",
@@ -343,6 +368,7 @@
       "group": "The same job by people who are not alike, and what each of them said at the end. They are simulated: what they say is opinion, and no proof.",
       "decide": "Questions that only the owner of the product can close. The recommendations are a judgement.",
       "hands": "Everything one person leaves for another, and what each of them sees.",
+      "circles": "A circle is one matter from its beginning to its end, through everybody who handles it. Each row is one: what is different in it, how far it came, and what came of its papers.",
       "tried": "Each row is one person who came to do one thing. The bar shows how many moves it took, and how many of them were wrong turns.",
       "runs": "The same findings and the same tasks, in every run that was made here.",
       "keep": "Worth keeping as they are when other things change."
@@ -363,12 +389,12 @@
     "hollow_places": "They look as if they work, and nothing stands behind them",
     "sent_lost": "Sent there, and did not arrive",
     "undone": "What nobody did this time",
-    "only_round": "What only the fixed round went over, and no person needed in a job",
+    "only_round": "What was only looked at when every screen was gone over, and no person needed in a job",
     "area": "Part of the product",
     "found_here": "Found",
     "every_part": "Every part, and who came there",
-    "again_checker": "With a checker who did not play: {n} of {of}",
-    "again_round": "In the fixed round: {n} of {of}",
+    "again_checker": "When somebody else tried it again: {n} of {of}",
+    "again_round": "When every screen was gone over: {n} of {of}",
     "of_people": "{n} of {all} people",
     "none_open": "No open findings",
     "since": "Since the last run",
@@ -377,10 +403,17 @@
     "now": "Now",
     "to_decide": "To decide",
     "later": "Later",
-    "in_steps": {
-      "one": "What to do, in one step",
-      "other": "What to do, in {n} steps by their order"
-    },
+    "by": "Simulated people tried the product, each in a role of their own. Here is where they got stuck, and what to mend first.",
+    "ways": "We followed {jobs} pieces of work that passed {n} times from person to person in all. They arrived with every detail: {ok} of {n}.",
+    "until_decide": {"one": "Before you stop: one question waits for your decision", "other": "Before you stop: {n} questions wait for your decision"},
+    "until": "That is what to do now.",
+    "until_says": "After these steps, run a short check of what was mended, and go on from there.",
+    "waiting": {"one": "One step more waits after them.", "other": "{n} more steps wait after them."},
+    "waiting_stop": {"one": "One of them touches something that blocks people; the others slow people down and block nobody.", "other": "{n} of them touch something that blocks people; the others slow people down and block nobody."},
+    "waiting_none": {"one": "It slows people down and blocks nobody, so it can wait.", "other": "They slow people down and block nobody, so they can wait."},
+    "waiting_all": {"one": "It touches something that blocks people.", "other": "All of them touch something that blocks people."},
+    "to_waiting": "To the steps that wait",
+    "rest": "All the details",
     "step": "step {n}",
     "small": "Small things",
     "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -410,6 +443,9 @@
     "rule": "It goes against",
     "suggestion": "a suggestion",
     "asked": "A suggestion: ask before mending",
+    "broken": "Does not work as it should",
+    "absent": "Not there",
+    "absent_says": "Things that do not exist today and would have helped whoever tried to work. They are not faults: decide whether they are wanted before building them.",
     "check": "How to see that it is mended",
     "cause": "In the code, for whoever mends it",
     "where": "Where",
@@ -483,6 +519,48 @@
     "round_not": "not tried",
     "round_ok": "nothing went wrong",
     "round_screens": "What we went over",
+    "circles": {
+      "line": "Things to do and papers that were carried to their end: {n} of {all}.",
+      "beyond": {
+        "one": "One more is not built yet or is not the product's, and is not counted.",
+        "other": "{n} more are not built yet or are not the product's, and are not counted."
+      },
+      "one": "Circle {n}",
+      "circle": "What is different in this circle",
+      "far": "How far it came",
+      "came": "What came of it",
+      "papers": "Its papers",
+      "ended": {
+        "whole": "Reached its end",
+        "held": "Stopped before it left the system",
+        "stopped": "Got stuck on the way",
+        "not": "Not played"
+      },
+      "as_expected": "As expected",
+      "otherwise": "Something on the way was not as expected",
+      "after": "What was answered from outside",
+      "late": "The expectation was written after the check had begun, so it proves less",
+      "expected": "What was expected",
+      "as_typed": "Opened and checked",
+      "with_findings": "Opened, has a fault",
+      "not_opened": "Not opened",
+      "title": "The papers",
+      "paper": "Paper",
+      "made": "Where it is made",
+      "opened": "Did somebody open it",
+      "found": "What was found in it",
+      "yes": "Yes",
+      "no": "No",
+      "is": { "in": "the product takes it", "out": "the product makes it", "sign": "it is signed" },
+      "undone": "What was not carried to its end, and why",
+      "reason": {
+        "not_built": "Not built yet",
+        "no_screen": "There is no screen for it",
+        "held": "Held: it would have left the system",
+        "outside": "Done outside the product",
+        "no_time": "There was no time for it"
+      }
+    },
     "work": {
       "title": { "day": "The work of a day", "week": "The work of a week", "month": "The work of a month", "year": "The work of a year" },
       "about": "{n} jobs one after the other, and {end} more when the period ends. The number beside each is how many moves it took.",
@@ -788,5 +866,33 @@
         "can": "Go through the sign-up yourself, once, in the window that the check opens. From there it goes on alone."
       }
     }
+  },
+  "paper": {
+    "sample": "SAMPLE",
+    "authority": "Example Authority",
+    "company": "Example Company",
+    "association": "Example Association",
+    "who": "Sample Person",
+    "card": "Membership card",
+    "letter": "Letter",
+    "bill": "Invoice",
+    "form": "Request form",
+    "photo": "Photograph",
+    "name": "Name",
+    "number": "Number",
+    "phone": "Phone",
+    "mail": "Mail",
+    "date": "Date",
+    "valid": "Valid until",
+    "to": "To: {who}",
+    "body": "This letter was made to try a product with. It confirms the details that stand below. It is no paper of anybody and it is worth nothing.",
+    "item": "Item",
+    "amount": "Amount",
+    "total": "Total",
+    "goods": "Sample goods",
+    "service": "Sample service",
+    "agree": "I have read what stands above",
+    "signature": "Signature",
+    "page": "Page {n} of {all}"
   }
 }

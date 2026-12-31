@@ -16,6 +16,7 @@ For each claim, from its beginning, with the same device and role, and with the 
 2. **What it is:** `product`. `slip`: the screen says it plainly, and a real person there would have read it; a slip that a real person would make too is the product's. What followed from something that the tester had wrong on purpose (the claim says so, and what is right) is no `slip` and no `sample`, because people do come with such things: could the screen have known, or have shown what would have made them see it? Taken without a word, or refused with no reason, it is `product`. Nothing could have known, and it can be put right afterwards: `slip`. `tool`: the hands or the place (what followed from "held by this check", in a place that real people use; a bubble that the browser itself draws speaks the language of this browser, and not of the product). `sample`: only the invented data makes it so.
 3. **The exact words** on the screen, and one picture that shows it, copied to `RUN/shots/<claim>-<two digits>.png`. Look at the copy, and write in `look` where on it the thing is: x, y, width and height in pixels of the picture, close around it (you were told that it was shown to you smaller: multiply). A picture on which it cannot be pointed at is the wrong picture. What changed, or did not happen, needs two of the same place: `picture` before the press and `after` it.
 4. **What is really stored,** wherever somebody was told "saved", "sent" or "done": after a refresh, with the next person, or by reading the data of the test place.
+   **A file that the product made** (`RUN/files/`; `HANDS record <member>` says who made it, in which job and what was typed) is opened, page by page, beside what was typed: every detail in its place and whole; numbers, dates and the direction of the writing; the right form for this case; the signature on its line, under the text that was signed and not a later one; nothing of another record. Each has its line in `files`; what is wrong in one stands in `seen_on_the_way` too.
 5. **Is it known, planned or decided:** search the project's documents and issues, and write the place. Decided is not a fault.
 6. **The cause,** file and line, only if two or three searches find it. A file of settings and keys (`.env` and its like, `.env.example` beside it too) is not opened, masked neither: its names stand in the code that reads them.
 7. **The weight you would give, and why:** what is lost, and does the person know.
@@ -27,6 +28,7 @@ Write `RUN/results/<file name you were given>.json`, in the language you were to
 
 ```json
 { "claims": [ { "id": "C1", "of": ["S4:2", "sweep-1:W3"], "again": "2/2", "what": "product|slip|tool|sample", "seen": "who, on which device, wanted what, and what happened, with the exact words", "stored": "", "picture": "", "after": "", "look": [0, 0, 0, 0], "cause": "", "known": "", "weight": "P1", "why": "", "smaller_fix": "" } ],
+  "files": [ { "file": "files/flow1-b-1.pdf", "paper": "visits.summary", "looked": "ok, or what is wrong and on which page" } ],
   "seen_on_the_way": ["something else that is wrong, with a picture, that nobody asked about"] }
 ```
 

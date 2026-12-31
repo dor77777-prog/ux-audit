@@ -6,7 +6,7 @@ import { beginRound, endRound, giveAlong, isPlayed, learnBack, placeOfKept } fro
 import { keptAt, keptOf } from '../../../ux-audit/scripts/lib/kept.mjs';
 import { endOfSpace, keepPace, paceOf, placesOf } from '../../../ux-audit/scripts/lib/real.mjs';
 import { runsOf } from '../../../ux-audit/scripts/lib/runs.mjs';
-import { leaksOf } from '../../../ux-audit/scripts/lib/space.mjs';
+import { leaksOf, notSaid } from '../../../ux-audit/scripts/lib/space.mjs';
 import { SAMPLE, isMade } from './steps.mjs';
 
 const named = (names) => names.map((n) => `"${n}"`).join(', '), clock = (at) => new Date(at).toTimeString().slice(0, 5);
@@ -26,6 +26,8 @@ export function businessOf(home, { business: name, people }, origin) {
     throw new Problem(`no business "${name}" stays open at ${origin}, so the round is not played${ended}. ${others.length ? `There is: ${named(others.map((k) => k.name))}. If that is the one, its name goes into "business"` : KEEP(origin)}. In a place for trying no business is named: leave "business" out`);
   }
   if (Date.parse(kept.given?.until ?? '') < Date.now()) throw new Problem(`"${name}": the time for which it was given is over (${kept.given.until}), and nothing is written there any more. Take it into a run (audit.mjs space back ${origin} --name "${name}"), ask whoever gave it to switch it off, and then: audit.mjs space returned ${origin} "who was asked, and what they answered"`);
+  const missing = notSaid(kept);
+  if (missing.length) throw new Problem(`"${name}": an older version left it open, and nobody said yet that ${missing.map(([, what]) => what).join(', and that ')}. No round is played there till then. It is so: audit.mjs space back ${origin} --name "${name}" ${missing.map(([option]) => `${option} "…"`).join(' ')}, and then audit.mjs space keep ${origin} --says "…". Not so, or nobody knows: take it back with --closing, and close it`);
   const leaks = (kept.leaks ?? []).filter((l) => !l.looked);
   if (leaks.length) throw new Problem(`"${name}": one business was seen in another there (${leaks.map((l) => `${l.leak.split(' ')[0]} ${l.id}, ${l.what}`).join('; ')}), and no round is played until somebody looked at it: audit.mjs space looked ${origin} --says "what was seen, and the file and the line that forget to ask whose it is"`);
   if (isPlayed(kept)) throw new Problem(`"${name}": another round is being played there now, since ${kept.playing.at}`);

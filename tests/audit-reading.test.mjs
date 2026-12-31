@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { ASKS } from '../skills/ux-audit/scripts/lib/reading.mjs';
 import { audit, bench, finding, scenario } from './audit-bench.mjs';
 
 const S1 = { id: 'S1', jobs: [{ job: 'phone', end: 'gaveup', told: 'כתוב נשמר, והמספר הישן חזר', moves: 9, wrong: 2, steps: ['פתחתי קריאה'] }], stops: [{ where: 'כרטיס קריאה', got: 'המספר הישן חזר' }, { where: 'רשימה', got: 'הקריאה הוותיקה בתחתית' }], after: { ease: 2, again: 'forced', tell: 'אי אפשר לסמוך על זה', missed: [], change: '' } };
@@ -24,8 +25,8 @@ const pageOf = ({ b, at }) => { b.tool('report', at); return b.page(at).replace(
 test('how many times it came back is read out of the files of those who tried it, and not out of a sentence of the report', (t) => {
   const sweep = { round: [], claims: [{ id: 'W1', act: 'twice', where: 'כרטיס', got: 'אותו דבר', again: '3/3 (שלוש רשומות)' }] };
   const said = pageOf(run(t, told({ from: ['S1:1', 'S1:2', 'sweep-1:W1'], repeated: '7 מתוך 7 אצל כולם' }), files({ 'sweep-1': sweep, reading: { ...READ, notes: { ...READ.notes, 'sweep-1:W1': 'gone' } } })));
-  assert.match(said, /אצל בודק שלא שיחק: 2 מתוך 2/);
-  assert.match(said, /בסיבוב הקבוע: 3 מתוך 3/);
+  assert.match(said, /כשמישהו אחר ניסה שוב: 2 מתוך 2/);
+  assert.match(said, /כשעברנו על כל המסכים: 3 מתוך 3/);
   assert.doesNotMatch(said, /7 מתוך 7/);
 });
 
@@ -65,7 +66,7 @@ test('a quick check is read too, and one that somebody played alone, with no age
 
 test('a run that was opened before this was asked for is asked for nothing new', (t) => {
   const { b, at } = run(t, told(), files({ reading: null })), file = path.join(at, 'run.json'), about = JSON.parse(readFileSync(file, 'utf8'));
-  assert.equal(about.asks, 3);
+  assert.equal(about.asks, ASKS);
   delete about.asks;
   writeFileSync(file, JSON.stringify(about));
   assert.match(b.tool('check', at), /^ok/);

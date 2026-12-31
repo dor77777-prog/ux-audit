@@ -4,12 +4,13 @@ import { appendFileSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { audit, bench } from './audit-bench.mjs';
+import { judge } from '../skills/ux-audit/scripts/lib/person/real.mjs';
 import { copyInWords, levelOf } from '../skills/ux-audit/scripts/lib/real.mjs';
 
 const APP = 'https://app.example', NAME = 'מוסך בדיקה 7';
 const ran = (t) => { const b = bench(t); return { b, run: b.start() }; };
 const spaceIn = (b, run, at = APP) => b.read(path.join(run, 'run.json')).places[at].space;
-const open = (b, ...more) => b.tool('space', 'open', `${APP}/signup?x=1`, '--name', NAME, '--by', 'POST /api/signup', '--says', 'the owner said yes, in the chat', ...more);
+const open = (b, ...more) => b.tool('space', 'open', `${APP}/signup?x=1`, '--name', NAME, '--by', 'POST /api/signup', '--apart', 'orders.js 12: no business reaches another', '--says', 'the owner said yes, in the chat', ...more);
 /** What the hands write once the product showed the business. */
 const opened = (b, run, more = {}) => { const file = path.join(run, 'run.json'), about = b.read(file); Object.assign(about.places[APP].space, { opened: '2026-12-30T08:00:00.000Z', number: '71', names: ['bdika7'], ...more }); b.files({ 'run.json': about }, run); };
 const wrote = (run, row) => appendFileSync(path.join(run, 'made.jsonl'), `${JSON.stringify({ space: APP, at: '2026-12-30T09:00:00Z', ...row })}\n`);
@@ -18,29 +19,29 @@ const LEAK = { leak: 'call older', id: '900', what: 'GET /api/history', by: 'a1'
 test('a business is said once, by its name, the act that opens it and the yes of the person; and it is looked at like a real place until it is open', (t) => {
   const { b, run } = ran(t);
   assert.match(open(b), new RegExp(`${NAME}.*not open yet`));
-  assert.deepEqual(b.read(path.join(run, 'run.json')).places, { [APP]: { is: 'real', space: { name: NAME, by: 'POST /api/signup', says: 'the owner said yes, in the chat' } } });
+  assert.deepEqual(b.read(path.join(run, 'run.json')).places, { [APP]: { is: 'real', space: { name: NAME, by: 'POST /api/signup', says: 'the owner said yes, in the chat', apart: 'orders.js 12: no business reaches another' } } });
   const at = levelOf(run, APP);
   assert.deepEqual([at.level, at.space.home, at.space.name, at.space.by], ['space', APP, NAME, ['POST /api/signup']]);
   /* before it is open it may be said again; once it is open there is one at a time */
-  b.tool('space', 'open', APP, '--name', 'Garage check 8', '--by', 'POST /api/signup, POST /api/onboarding', '--says', 'yes');
+  b.tool('space', 'open', APP, '--name', 'Garage check 8', '--by', 'POST /api/signup, POST /api/onboarding', '--apart', 'orders.js 12: no business reaches another', '--says', 'yes');
   assert.deepEqual(levelOf(run, APP).space.by, ['POST /api/signup', 'POST /api/onboarding']);
   opened(b, run);
-  assert.match(b.refused('space', 'open', APP, '--name', NAME, '--by', 'signUp', '--says', 'yes'), /open already.*space gone/s);
+  assert.match(b.refused('space', 'open', APP, '--name', NAME, '--by', 'signUp', '--apart', 'orders.js 12: no business reaches another', '--says', 'yes'), /open already.*space gone/s);
 });
 
 test('what is not surely said is refused in words, and nothing is written', (t) => {
   const { b, run } = ran(t);
   const no = (why, ...args) => assert.match(b.refused('space', ...args), why, args.join(' '));
-  no(/--name/, 'open', APP, '--by', 'signUp', '--says', 'x');
+  no(/--name/, 'open', APP, '--by', 'signUp', '--apart', 'orders.js 12: no business reaches another', '--says', 'x');
   no(/--by/, 'open', APP, '--name', NAME, '--says', 'x');
   no(/--says/, 'open', APP, '--name', NAME, '--by', 'signUp');
-  no(/4 letters and a number/, 'open', APP, '--name', 'Garage check', '--by', 'signUp', '--says', 'x');
-  no(/4 letters and a number/, 'open', APP, '--name', 'abc 7', '--by', 'signUp', '--says', 'x');
+  no(/4 letters and a number/, 'open', APP, '--name', 'Garage check', '--by', 'signUp', '--apart', 'orders.js 12: no business reaches another', '--says', 'x');
+  no(/4 letters and a number/, 'open', APP, '--name', 'abc 7', '--by', 'signUp', '--apart', 'orders.js 12: no business reaches another', '--says', 'x');
   no(/DELETE|--by/, 'open', APP, '--name', NAME, '--by', 'DELETE /api/garages/3', '--says', 'x');
   no(/one address for everything/, 'open', APP, '--name', NAME, '--by', 'POST /graphql', '--says', 'x');
   no(/pays/, 'open', APP, '--name', NAME, '--by', 'POST /api/checkout', '--says', 'x');
-  no(/place for trying/, 'open', 'http://localhost:3000', '--name', NAME, '--by', 'signUp', '--says', 'x');
-  no(/http/, 'open', 'app.example', '--name', NAME, '--by', 'signUp', '--says', 'x');
+  no(/place for trying/, 'open', 'http://localhost:3000', '--name', NAME, '--by', 'signUp', '--apart', 'orders.js 12: no business reaches another', '--says', 'x');
+  no(/http/, 'open', 'app.example', '--name', NAME, '--by', 'signUp', '--apart', 'orders.js 12: no business reaches another', '--says', 'x');
   for (const [what, ...more] of [['allow', 'POST /api/invoices', '--says', 'x'], ['gone', 'seen'], ['stays', 'x'], ['failed', '--at', 'code', '--says', 'x'], ['looked', '--says', 'x']]) no(/no business of the check/, what, APP, ...more);
   assert.equal(b.read(path.join(run, 'run.json')).places, undefined);
 });
@@ -56,6 +57,26 @@ test('papers of payment and messages are opened by the lead, one by one, with th
   for (const [what, why] of [['POST /api/charge', /pays/], ['POST /api/checkout', /pays/], ['refundPayment', /pays/], ['POST /graphql', /one address for everything/], ['POST /api/admin/platform/fees', /whole system/], ['calls', /allow/]]) if (what !== 'calls') assert.match(b.refused('space', 'allow', APP, what, '--says', 'x'), why, what);
   assert.match(b.refused('space', 'allow', APP, 'POST /api/receipts'), /--says/);
   assert.equal(spaceIn(b, run).allow.length, 4);
+});
+
+test('a screen that shows no name is opened by its exact address alone, and that opens no request', (t) => {
+  const { b } = ran(t); open(b);
+  assert.match(b.tool('space', 'allow', APP, 'SCREEN /kiosk/5', '--says', 'kiosk.js:12'), /SCREEN \/kiosk\/5/);
+  for (const what of ['SCREEN /kiosk/*', 'SCREEN /kiosk?send=1', 'SCREEN /', 'SCREEN kiosk']) assert.match(b.refused('space', 'allow', APP, what, '--says', 'x'), /exact address/, what);
+  const space = { in: true, proved: true, entered: true, name: 'x', own: [['garage', '5']], shown: { 5: [''] }, allow: ['SCREEN /kiosk/5'] };
+  for (const [method, url] of [['GET', '/kiosk/5?send=1&to=0500000000'], ['GET', '/kiosk/5/cancel'], ['POST', '/kiosk/5']]) { const of = (allow) => judge({ method, url: `https://app.example${url}`, type: 'application/json', body: method === 'GET' ? '' : '{"invoice":1}' }, { level: 'space', space: { ...space, allow } }); assert.deepEqual([of(space.allow).go, of(space.allow).kind], [of([]).go, of([]).kind], url); }
+});
+
+test('the name of a page of the product is said word for word, never the name of the business of the check, and that opens no request', (t) => {
+  const { b, run } = ran(t); open(b);
+  assert.match(b.tool('space', 'allow', APP, 'PAGE My lessons, PAGE השיעורים שלי', '--says', 'menu.js:91'), /PAGE My lessons, PAGE השיעורים שלי/);
+  assert.deepEqual(levelOf(run, APP).space.allow, ['PAGE My lessons', 'PAGE השיעורים שלי']);
+  for (const what of ['PAGE', 'PAGE Leads; PAGE Hours', 'PAGE 7', `PAGE ${NAME}`, 'PAGE My *']) assert.match(b.refused('space', 'allow', APP, what, '--says', 'x'), /word for word/, what);
+  /* a comma, and the second PAGE forgotten: the bare word would be the name of an operation, and open it */
+  for (const what of ['PAGE Leads, invite', 'PAGE Leads, POST /api/plan', 'sendReminder, PAGE Leads']) assert.match(b.refused('space', 'allow', APP, what, '--says', 'x'), /each with PAGE before it/, what);
+  assert.deepEqual(levelOf(run, APP).space.allow, ['PAGE My lessons', 'PAGE השיעורים שלי']);
+  const of = (method, allow) => { const { go, kind } = judge({ method, url: 'https://app.example/api/My/lessons', type: 'application/json', body: method === 'GET' ? '' : '{"invoice":1}' }, { level: 'space', space: { in: true, proved: true, entered: true, name: 'x', own: [['garage', '5']], allow } }); return [go, kind]; };
+  for (const method of ['GET', 'POST', 'DELETE']) assert.deepEqual(of(method, ['PAGE My lessons']), of(method, []), method);
 });
 
 test('one business was seen in another: it stands first, it stops the writing until the lead looked, and a new one stops it again', (t) => {
@@ -183,13 +204,13 @@ test('space alone says of each business of the run: open or not, who of the chec
 
 const PEOPLE = 'Noa Bar, manager, 050-1111321\nYossi Cohen\ttechnician\tyossi@studio.invalid\n\n';
 const GIVEN = 'the builder of the system gave it, until 1 January; the code comes from npm run code';
-const give = (b, run, ...more) => { b.files({ 'given.txt': PEOPLE }, run); return b.tool('space', 'given', `${APP}/login`, '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', GIVEN, ...more); };
+const give = (b, run, ...more) => { b.files({ 'given.txt': PEOPLE }, run); return b.tool('space', 'given', `${APP}/login`, '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', GIVEN, '--apart', 'orders.js 12: no business reaches another', '--alone', 'whoever gave it', ...more); };
 
 test('a business that somebody else made for the check: its people are written down, it is open, and it ends only when it was given back', (t) => {
   const { b, run } = ran(t);
   assert.match(give(b, run, '--closes', 'whoever builds the system'), new RegExp(`${NAME}.*2 people`));
   const space = spaceIn(b, run);
-  assert.deepEqual([space.name, space.says, space.given], [NAME, GIVEN, { people: [{ name: 'Noa Bar', role: 'manager', phone: '050-1111321' }, { name: 'Yossi Cohen', role: 'technician', mail: 'yossi@studio.invalid' }], closes: 'whoever builds the system' }]);
+  assert.deepEqual([space.name, space.says, space.given], [NAME, GIVEN, { people: [{ name: 'Noa Bar', role: 'manager', phone: '050-1111321' }, { name: 'Yossi Cohen', role: 'technician', mail: 'yossi@studio.invalid' }], alone: 'whoever gave it', closes: 'whoever builds the system' }]);
   assert.equal(space.opened, undefined);
   const at = levelOf(run, APP);
   assert.deepEqual([at.level, at.space.given, at.space.by, at.ours], ['space', { contacts: ['050-1111321', 'yossi@studio.invalid'], names: ['Noa Bar', 'Yossi Cohen'] }, [], ['050-1111321', 'yossi@studio.invalid']]);
@@ -197,7 +218,7 @@ test('a business that somebody else made for the check: its people are written d
   assert.match(b.refused('space', 'allow', APP, 'DELETE /api/garages/7', '--says', 'x'), /given/);
   assert.match(b.refused('space', 'gone', APP, 'closed'), /space returned/);
   assert.match(b.refused('space', 'stays', APP, 'x'), /space returned/);
-  assert.match(b.refused('space', 'open', APP, '--name', NAME, '--by', 'signUp', '--says', 'yes'), /given/);
+  assert.match(b.refused('space', 'open', APP, '--name', NAME, '--by', 'signUp', '--apart', 'orders.js 12: no business reaches another', '--says', 'yes'), /given/);
   assert.match(b.refused('place', APP, '--is', 'trial', '--says', 'x'), /business of the check/);
   b.fill(run, audit(run));
   assert.match(b.refused('check'), new RegExp(`${NAME}.*nobody.*space failed`));
@@ -211,17 +232,33 @@ test('a business that somebody else made for the check: its people are written d
   assert.equal(levelOf(run, APP).level, 'look');
 });
 
+test('in a living system the check works only where no business reaches another: whoever leads says where that was read, or it only looks', (t) => {
+  const { b, run } = ran(t), given = path.join(run, 'given.txt'); b.files({ 'given.txt': PEOPLE }, run);
+  const signing = ['space', 'open', APP, '--name', NAME, '--by', 'POST /api/signup', '--says', 'yes'], taking = ['space', 'given', APP, '--name', NAME, '--people', given, '--says', 'x', '--alone', 'whoever gave it'];
+  for (const command of [signing, taking]) assert.match(b.refused(...command), /--apart.*order, book, bid or write to another.*only look.*space failed/s);
+  assert.equal(b.read(path.join(run, 'run.json')).places?.[APP]?.space, undefined);
+  /* the line that it prints for a product where one can: as it stands, in a run of its own */
+  const [, printed] = /audit\.mjs (space failed .*"$)/m.exec(b.refused(...signing).trim()) ?? [], later = b.start('quick'), words = (printed ?? '').match(/"[^"]*"|\S+/g).map((w) => w.replace(/^"|"$/g, ''));
+  b.tool(...words, '--run', later);
+  assert.match(JSON.stringify(b.read(path.join(later, 'run.json')).places), /businesses order from each other there/);
+  b.tool(...signing, '--apart', 'orders.js 12: no business reaches another', '--run', run);
+  assert.equal(spaceIn(b, run).apart, 'orders.js 12: no business reaches another');
+});
+
 test('what is not surely a list of people is refused, no word of it is printed, and one that nobody could enter says so', (t) => {
   const { b, run } = ran(t);
-  const no = (text, why) => { b.files({ 'given.txt': text }, run); const said = b.refused('space', 'given', APP, '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', 'x'); assert.match(said, why, text); assert.doesNotMatch(said, /hunter2|050-1111321/); };
+  /* somebody who belongs to a real business too can be moved there by one link: whoever gives people says that they do not */
+  b.files({ 'given.txt': PEOPLE }, run);
+  assert.match(b.refused('space', 'given', APP, '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', 'x', '--apart', 'orders.js 12: no business reaches another'), /--alone.*no other business/s);
+  const no = (text, why) => { b.files({ 'given.txt': text }, run); const said = b.refused('space', 'given', APP, '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', 'x', '--apart', 'orders.js 12: no business reaches another', '--alone', 'whoever gave it'); assert.match(said, why, text); assert.doesNotMatch(said, /hunter2|050-1111321/); };
   no('', /nobody/);
   no('Noa Bar, manager', /line 1.*phone or a mail/s);
   no('Noa Bar, manager, 050-1111321, hunter2', /line 1.*password/s);
   no('Noa Bar, manager, 050-1111321\nX, y, hunter2', /line 2.*phone or a mail/s);
   b.files({ 'given.txt': PEOPLE }, run);
-  assert.match(b.refused('space', 'given', APP, '--name', 'abc', '--people', path.join(run, 'given.txt'), '--says', 'x'), /4 letters/);
-  assert.match(b.refused('space', 'given', APP, '--name', NAME, '--people', path.join(run, 'none.txt'), '--says', 'x'), /none\.txt/);
-  assert.match(b.refused('space', 'given', 'http://localhost:3000', '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', 'x'), /place for trying/);
+  assert.match(b.refused('space', 'given', APP, '--name', 'abc', '--people', path.join(run, 'given.txt'), '--says', 'x', '--apart', 'orders.js 12: no business reaches another', '--alone', 'whoever gave it'), /4 letters/);
+  assert.match(b.refused('space', 'given', APP, '--name', NAME, '--people', path.join(run, 'none.txt'), '--says', 'x', '--apart', 'orders.js 12: no business reaches another', '--alone', 'whoever gave it'), /none\.txt/);
+  assert.match(b.refused('space', 'given', 'http://localhost:3000', '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', 'x', '--apart', 'orders.js 12: no business reaches another', '--alone', 'whoever gave it'), /place for trying/);
   assert.match(b.refused('space', 'returned', APP, 'x'), /no business of the check/);
   assert.equal(b.read(path.join(run, 'run.json')).places, undefined);
   /* nobody could get in */

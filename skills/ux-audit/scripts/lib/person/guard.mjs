@@ -60,7 +60,7 @@ export function decide(call, { runs = openRuns() } = {}) {
   const [program, script, command, ...rest] = words(input.command) ?? [];
   if (program !== 'node' || !script || !real(script) || real(script) !== real(PERSON)) return `Run one command alone, as ${SHAPE}; no ; & | $ or redirection.`;
   /* the password that was made up for a person of the check, and nothing out of the environment */
-  if (command === 'fill-secret' && rest.length === 3 && rest[1] === '--made' && !rest[0].startsWith('-')) return null;
+  if (command === 'fill-secret' && (rest.length === 3 || (rest.length === 4 && rest[3] === '--pad')) && rest[1] === '--made' && !rest[0].startsWith('-') && !rest[2].startsWith('-')) return null;
   if (!TESTER.includes(command)) return `Your commands: ${TESTER.join(', ')}.`;
   return null;
 }

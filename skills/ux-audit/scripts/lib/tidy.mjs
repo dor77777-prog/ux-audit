@@ -5,13 +5,13 @@ import { Problem } from './base.mjs';
 import { waitingToGo } from './real.mjs';
 import { auditOf } from './runs.mjs';
 import { waitsOfSpaces } from './space.mjs';
-import { keepWays } from './ways.mjs';
+import { keepWays, storedWays } from './ways.mjs';
 
 /** A run whose records still wait in a real place is left as it is: whoever removes them may need it. */
 const waits = (run) => (waitingToGo(run).length ? `records that the check made wait to be removed: audit.mjs made list ${path.basename(run)}` : waitsOfSpaces(run)[0] ?? '');
 
 /** What a later run, a later reader and the page made again need. Copies of the project, saved entries, logs and drafts are none of it. */
-const STAYS = ['audit.json', 'cards', 'cast.json', 'map.json', 'made.jsonl', 'plan.md', 'report.html', 'results', 'run.json', 'served.jsonl', 'shots', 'ways'];
+const STAYS = ['audit.json', 'cards', 'cast.json', 'circles.json', 'files', 'map.json', 'made.jsonl', 'plan.md', 'report.html', 'results', 'run.json', 'served.jsonl', 'shots', 'tables', 'ways'];
 
 const megabytes = (bytes) => Math.round(bytes / 1024 / 1024);
 
@@ -28,12 +28,21 @@ function wordsIn(value, all = new Set()) {
   return all;
 }
 
+/** Papers that somebody was given are asked for again by whoever walks their way later. */
+const givenPapers = (run) => { try { return (storedWays(run)?.ways ?? []).some(({ steps }) => steps.some(({ files }) => files && path.basename(files) === 'papers')); } catch { return false; } };
+
 /** What of a run no report needs: [the path, its size]. A run that has no report yet needs everything. */
 export function leavingsOf(run) {
   if (!existsSync(path.join(run, 'report.html')) || waits(run)) return [];
-  const shown = wordsIn(auditOf(run)), pictures = path.join(run, 'shots');
-  const rest = readdirSync(run).filter((name) => !STAYS.includes(name)).map((name) => path.join(run, name));
-  const unseen = existsSync(pictures) && lstatSync(pictures).isDirectory() ? readdirSync(pictures).filter((name) => !shown.has(`shots/${name}`)).map((name) => path.join(pictures, name)) : [];
+  const shown = wordsIn(auditOf(run));
+  const rest = readdirSync(run).filter((name) => !STAYS.includes(name) && !(name === 'papers' && givenPapers(run))).map((name) => path.join(run, name));
+  /* pictures and the files that the product made: they may hold details of people, so only what the report names stays */
+  const said = [...shown].join('\n');
+  const unseen = ['shots', 'files'].flatMap((kind) => {
+    const folder = path.join(run, kind);
+    if (!existsSync(folder) || !lstatSync(folder).isDirectory()) return [];
+    return readdirSync(folder).filter((name) => !shown.has(`${kind}/${name}`) && !(kind === 'files' && said.includes(`files/${name}`))).map((name) => path.join(folder, name));
+  });
   return [...rest, ...unseen].map((at) => [at, sizeOf(at)]);
 }
 

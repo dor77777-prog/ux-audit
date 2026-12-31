@@ -89,11 +89,11 @@ const entryOf = (what) => { const [method, at, ...names] = what.split(' '); retu
 const NOT_OUT = 'It did not go out, and what the page says of it now is not its fault';
 const opensIt = (rows, why) => `Whoever leads this check opens it: audit.mjs space allow URL "${[...new Set(rows.map((r) => entryOf(r.what)))].join(', ')}" --says "${why}"`;
 const HELD = {
-  outside: () => 'this browser is not in the business of the check yet, and until then it only looks. Sign in, or sign up, as your card says: the work goes on from the moment at which the product shows its name',
-  unproved: (_, { name }) => `this browser came in with a state that was saved before, and the product did not show the name "${name}" in it yet: nothing says whose business it is now. ${NOT_OUT}. Open the first screen, where that name stands, and try again`,
+  outside: () => 'this browser is not in the business of the check yet, and until then it only looks. Sign in, or sign up, as your card says: the work goes on from the moment at which the product shows its name. Whoever signed in or chose it already: open the page anew, since what stood there before proves nothing',
+  unproved: (_, { name }) => `this browser came in with a state that was saved before, or another business may have been chosen in it since, and the product did not show the name "${name}" after that: nothing says whose business it is now. ${NOT_OUT}. Open the page anew, or the first screen, where that name stands, and try again. Where that is not enough another one is still chosen in this browser: choose "${name}" there first`,
   again: () => `the business was opened already, and there is one at a time. Go in by signing in. ${NOT_OUT}`,
   nameless: (_, { name }) => `the business of the check is called "${name}", letter for letter: by that name whoever has the system knows it. Write that name and try again. ${NOT_OUT}`,
-  another: () => `this belongs to another business, and real people work there. ${NOT_OUT}. Leave it, and write down what you did and what you saw: that one business reaches another is a finding`,
+  another: (_, { name }) => `this belongs to another business, and real people work there. ${NOT_OUT}. Leave it, and write down what you did and what you saw: that one business reaches another is a finding. That somebody who works in both may choose between them is no finding: stay in "${name}"`,
   older: () => `this was there before the business of the check, so it belongs to somebody else. ${NOT_OUT}. Leave it, and write down where you saw it: that one business sees another is a finding`,
   whose: (rows) => `it would have written down somebody who is not one of the check's own (${[...new Set(rows.flatMap((r) => r.fields ?? []))].join(', ')}), and the product may write or call there. ${NOT_OUT}. Use the phone and the mail that your card gives. Whoever leads this check names another one with audit.mjs place URL --ours`,
   unshown: () => `nobody of the check was shown this record inside the business, so it may be somebody else's. ${NOT_OUT}. Open it once on the screen, from its list, and try again`,
@@ -112,18 +112,21 @@ const HELD = {
   write: () => `the check cannot read what this open line would have done. ${NOT_OUT}`,
 };
 const WHY = { older: 'it was there before that business', another: 'it carries the name or the number of another one', stranger: 'it is somebody whom the check did not write there' };
+/* a short menu, where the name of the only page is lit beside the name of the business */
+const PAGE_THERE = (name) => `. Is the word that is marked beside "${name}" at the top only the name of a page of this product, as "My lessons" in a short menu, and no business? Whoever leads this check reads it in the code, and says every page of that menu as it stands on the screen, with what the code adds there for a reader ("My lessons (current)"): audit.mjs space allow URL "PAGE My lessons, PAGE My hours" --says "the file and the line of the menu". Never the name of a business, and not where a row of that menu leads to another one. After that come in anew: open, and sign in`;
 const COME = {
   in: ({ name }) => `the product shows "${name}" as the business of whoever is signed in: the work inside it is open`,
   left: ({ name }) => `the product no longer knows who is signed in here: this browser only looks, until somebody of "${name}" signs in again`,
-  two: ({ name }) => `the product shows more than one business for whoever is signed in. Until "${name}" stands there alone this browser only looks`,
+  two: ({ name }) => `the product shows more than one business for whoever is signed in. Until "${name}" stands there alone this browser only looks${PAGE_THERE(name)}`,
+  fell: ({ name, page }) => `nothing says any more that this browser stands in "${name}": a page was opened that does not say whose it is, what goes with its requests changed, or another text stands where that name stood, as when another business is chosen. Until the product shows that name again it only looks. Open the page anew: where the name stands there, the work goes on at once, and where another one stands, choose "${name}" first${page ? `. Is ${page} a screen of "${name}" that shows no name (a till, a page to sign)? Whoever leads this check opens it: audit.mjs space allow URL "SCREEN ${page}" --says "the file and the line of that screen". After that open the first screen, where the name stands, once, and come back` : ''}`,
   tries: ({ name }) => `the product says that there were too many tries to sign in. Nobody of the check signs in to "${name}" any more in this run: go on with a state that was saved`,
-  other: ({ name, given }) => given ? `the product shows another business for whoever signed in, and not "${name}": this browser was closed at once, and nothing was written there. Write down who you came in as` : `the product shows another business for whoever is signed in, and not "${name}": this browser only looks. Leave that one as it is`,
+  other: ({ name, given, went = [] }) => (given ? `the product shows another business for whoever signed in, and not "${name}": this browser was closed at once. ${went.length ? `Since "${name}" was last seen here this went out, and it may stand in the other one: ${went.join(', ')}. Say so at once in your answer: whoever leads this check looks there and tells the person` : 'Nothing was written there'}. Write down who you came in as` : `the product shows another business for whoever is signed in, and not "${name}": this browser only looks. Leave that one as it is`) + PAGE_THERE(name),
 };
 
 /** Coming in and going out within one act: only where it ended is told, and nothing when it ended where it began. */
 const comeAndGone = (spaces) => {
-  const told = spaces.filter((s) => COME[s.kind]), moves = (home) => told.filter((s) => s.home === home && ['in', 'left'].includes(s.kind));
-  return told.filter((s) => { const all = moves(s.home); return !all.includes(s) || (s === all.at(-1) && !(s.kind === 'in' && all[0].kind === 'left')); });
+  const told = spaces.filter((s) => COME[s.kind]), moves = (home) => told.filter((s) => s.home === home && ['in', 'left', 'two', 'fell'].includes(s.kind));
+  return told.filter((s) => { const all = moves(s.home); return !all.includes(s) || (s === all.at(-1) && !(s.kind === 'in' && ['left', 'fell'].includes(all[0].kind))); });
 };
 
 /** What a person is told of what happened inside, or on the way there. What says that one business sees another comes first. */

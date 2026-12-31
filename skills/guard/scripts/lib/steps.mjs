@@ -17,7 +17,7 @@ export const SAMPLE = {
 };
 
 /** What a person does, and what may stand beside each. `into` is a field by the word at it, `beside` what stands in the same row. */
-const ACTS = { press: ['beside', 'twice'], type: ['into', 'beside'], choose: ['into', 'beside'], secret: ['into', 'beside'], key: ['times'], answer: ['text'], wait: [], scroll: [], reload: [], back: [] };
+const ACTS = { press: ['beside', 'twice'], sign: [], type: ['into', 'beside'], choose: ['into', 'beside'], secret: ['into', 'beside', 'pad'], key: ['times'], answer: ['text'], wait: [], scroll: [], reload: [], back: [] };
 const verbOf = (act) => Object.keys(ACTS).find((verb) => isObject(act) && act[verb] !== undefined);
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -29,8 +29,9 @@ function problemsOfAct(act, where) {
   if (!verb) return [`${where}: "${names.join('", "') || act}" is no act. There are: ${Object.keys(ACTS).join(', ')}`];
   const other = names.filter((n) => n !== verb && !ACTS[verb].includes(n)), out = [];
   if (other.length) out.push(`${where}: "${other.join('", "')}" does not go with "${verb}"${ACTS[verb].length ? ` (only ${ACTS[verb].join(', ')})` : ''}`);
-  if (['press', 'type', 'choose', 'secret', 'key'].includes(verb) && !isText(act[verb])) out.push(`${where}: "${verb}" needs words`);
-  if (['type', 'secret'].includes(verb) && !isText(act.into)) out.push(`${where}: "${verb}" needs "into", the word at the field`);
+  if (['press', 'sign', 'type', 'choose', 'secret', 'key'].includes(verb) && !isText(act[verb])) out.push(`${where}: "${verb}" needs words`);
+  if (act.pad !== undefined && (act.pad !== true || act.into !== undefined || act.beside !== undefined)) { if (verb === 'secret') out.push(`${where}: a code on a pad of buttons is {"secret": "NAME", "pad": true}, with no "into" and no "beside"`); }
+  if (['type', 'secret'].includes(verb) && !act.pad && !isText(act.into)) out.push(`${where}: "${verb}" needs "into", the word at the field`);
   if (verb === 'answer' && !['ok', 'cancel'].includes(act.answer)) out.push(`${where}: "answer" is ok or cancel`);
   if (verb === 'secret' && !/^[A-Za-z_]\w*$/.test(act.secret) && !isMade(act.secret)) out.push(`${where}: "secret" is the name of a variable, and never the word itself`);
   if (verb === 'type' && isText(act.type) && (PASSWORD.test(act.into ?? '') || plainlySecret(act.type) || holdsSecret(act.type))) out.push(`${where}: this looks like a password or a key. It is not written here: {"into": "…", "secret": "NAME_OF_A_VARIABLE"}`);
@@ -80,8 +81,9 @@ export function waysOf(round, { n, files }) {
   const actsOf = (act) => {
     const verb = verbOf(act), field = act.into ? [thing('field', act.into, act.beside)] : [];
     if (verb === 'press') return [{ ...thing('any', act.press, act.beside), ...(act.twice ? { twice: true } : {}) }];
+    if (verb === 'sign') return [{ act: 'sign', words: fill(act.sign) }];
     if (verb === 'type') return [...field, { act: 'type', text: fill(act.type), over: true }];
-    if (verb === 'secret') return [...field, { act: 'fill-secret', from: act.secret }];
+    if (verb === 'secret') return [...field, { act: 'fill-secret', from: act.secret, ...(act.pad ? { pad: true } : {}) }];
     if (verb === 'choose') return [...field, { act: 'choose', what: fill(act.choose) }];
     if (verb === 'key') return [{ act: 'key', key: act.key, ...(act.times ? { times: act.times } : {}) }];
     if (verb === 'answer') return [{ act: 'answer', way: act.answer, ...(act.text === undefined ? {} : { text: fill(act.text) }) }];
@@ -98,7 +100,7 @@ export function waysOf(round, { n, files }) {
       ] };
       ways.push(way);
     }
-    way.steps.push(...[...step.do.flatMap(actsOf), { act: 'see', words: fill(step.see ?? step.gone), ...(step.gone ? { gone: true } : {}), ...(step.beside ? { within: fill(step.beside) } : {}), ...(['press', 'key', 'choose'].includes(verbOf(step.do.at(-1))) ? { timed: true } : {}) }].map((s) => ({ ...s, of: k })));
+    way.steps.push(...[...step.do.flatMap(actsOf), { act: 'see', words: fill(step.see ?? step.gone), ...(step.gone ? { gone: true } : {}), ...(step.beside ? { within: fill(step.beside) } : {}), ...(['press', 'sign', 'key', 'choose'].includes(verbOf(step.do.at(-1))) || step.do.at(-1).pad ? { timed: true } : {}) }].map((s) => ({ ...s, of: k })));
   });
   return ways;
 }
@@ -115,6 +117,9 @@ export function cameBy(way, stood) {
 /** Was anything typed that carries the mark? Then something of this round may stand there. */
 export const openedBy = (ways, walks) => ways.some((w) => w.steps.some((s, i) => s.of >= 0 && s.act === 'type' && s.text.includes(w.mark) && walks.get(w.id)?.steps[i]));
 
+/** The step of something that was asked for at `at`: the one of the last act before it that could send. `sends` are those acts in their order: { t, of }. */
+export const stepOf = (sends, at, now) => (at === undefined ? now : sends.findLast((s) => s.t <= at)?.of ?? now);
+
 /* what stopped by the hold, or by the place that asked to slow down, is no fault of the product */
 const HELD = ['held', 'slow'];
 /** What became of each step. `walks` holds the ways that were walked, by their names; one that is not there was not begun. */
@@ -122,12 +127,16 @@ export function answersOf(round, ways, walks) {
   const stopOf = (way) => { const walk = walks.get(way.id); return walk?.stopped ? { ...walk.stopped, of: way.steps[walk.stopped.step].of } : null; };
   const rowsOf = (end) => (end ? round.end : round.steps).map((step, k) => {
     const way = ways.find((w) => w.end === end && w.steps.some((s) => s.of === k)), walk = walks.get(way.id), stop = stopOf(way);
-    if (!walk || (stop && stop.of < k)) return { name: step.name, is: 'unreached' };
+    /* what was held after its step was passed stops that step alone: those that went through after it are what they are */
+    if (!walk || (stop && stop.of < k && !(stop.late && walk.steps[way.steps.findLastIndex((s) => s.of === k)]))) return { name: step.name, is: 'unreached' };
     const did = walk.steps.filter((s, i) => s && way.steps[i].of === k), errors = [...new Set(did.flatMap((s) => s.errors ?? []))], screens = Math.max(0, ...did.map((s) => s.screens ?? 0)), ms = did.at(-1)?.ms;
-    const more = { ...(errors.length ? { errors } : {}), ...(screens ? { screens } : {}) };
+    const files = [...new Set(did.flatMap((s) => s.gave ?? []))].sort();
+    const more = { ...(files.length ? { files } : {}), ...(errors.length ? { errors } : {}), ...(screens ? { screens } : {}) };
+    const refused = walk.refused?.[k];
     if (stop?.of === k) return { name: step.name, is: stop.kind === 'leak' ? 'leak' : HELD.includes(stop.kind) ? 'held' : 'failed', stop: { kind: stop.kind, words: stop.words, ...(stop.why ? { why: stop.why } : {}), ...(stop.rows ? { rows: stop.rows } : {}) }, ...more };
     // words that stood there before the step prove nothing of it: in a full business that is the most common slip of whoever writes a round
-    if (did.at(-1)?.early) return { name: step.name, is: 'unproven', ...more };
+    // and words that came up prove nothing of a saving that the server refused
+    if (refused || did.at(-1)?.early) return { name: step.name, is: 'unproven', ...(refused ? { refused } : {}), ...more };
     return { name: step.name, is: 'passed', ...(ms === undefined ? {} : { ms }), ...more };
   });
   const steps = rowsOf(false), end = rowsOf(true), shut = ways.map((w) => ({ who: w.who, stop: stopOf(w) })).find(({ stop }) => stop?.of === -1);
@@ -146,8 +155,10 @@ export function compare(now, earlier) {
   if (!last) return null;
   const rows = (r) => [...r.steps, ...r.end], was = (name, r = last) => rows(r).find((s) => s.name === name), pairs = rows(now).map((s) => ({ ...s, was: was(s.name) })).filter((s) => s.was);
   const named = (is, before) => pairs.filter((s) => s.is === is && s.was.is === before).map((s) => s.name), passed = pairs.filter((s) => s.is === 'passed');
+  /* a file that a step gave is looked for by its kind: its bytes are another each time */
+  const nofile = passed.flatMap((s) => (s.was.is === 'passed' ? (s.was.files ?? []).filter((kind) => !(s.files ?? []).includes(kind)).map((kind) => ({ name: s.name, kind })) : []));
   return {
-    of: last.n, broke: named('failed', 'passed'), still: named('failed', 'failed'), mended: named('passed', 'failed'),
+    ...(nofile.length ? { nofile } : {}), of: last.n, broke: named('failed', 'passed'), still: named('failed', 'failed'), mended: named('passed', 'failed'),
     slower: passed.flatMap((s) => { const most = Math.max(...played.map((r) => was(s.name, r)?.ms ?? -1)); return most >= 0 && s.ms >= 2 * most && s.ms - most >= 2000 ? [{ name: s.name, was: most, now: s.ms }] : []; }),
     longer: passed.filter((s) => (s.screens ?? 0) > (s.was.screens ?? 0) && s.was.is === 'passed').map((s) => ({ name: s.name, was: s.was.screens ?? 0, now: s.screens })),
     errors: pairs.flatMap((s) => (s.errors ?? []).filter((e) => !(s.was.errors ?? []).includes(e)).map((text) => ({ name: s.name, text }))),

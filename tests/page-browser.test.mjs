@@ -7,8 +7,10 @@ import path from 'node:path';
 import test, { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { TOOL } from './audit-bench.mjs';
+import { circled } from './sample/make/circles.mjs';
 import { WORK_FILES, large } from './sample/make/large.mjs';
 import { spawnSync } from 'node:child_process';
+import { makePage } from '../skills/ux-audit/scripts/lib/page.mjs';
 import { findTool, installedBrowser, runTool } from '../skills/ux-audit/scripts/lib/person/tool.mjs';
 
 const SAMPLE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sample');
@@ -41,6 +43,31 @@ before(async () => {
   for (const [id, told] of Object.entries(WORK_FILES)) writeFileSync(path.join(run, 'results', `${id}.json`), JSON.stringify(told));
   tool('report', run);
   pages['/large'] = readFileSync(path.join(run, 'report.html'));
+  // the same product with twelve circles and forty papers, as a run that was opened since there were circles makes them
+  {
+    const env = { ...process.env, UX_AUDITS: path.join(base, 'circles') }, project = path.join(base, 'homes-circles');
+    mkdirSync(project);
+    const tool = (...args) => { const r = spawnSync(process.execPath, [TOOL, ...args], { cwd: project, encoding: 'utf8', env }); assert.equal(r.status, 0, r.stderr + r.stdout); return r.stdout; };
+    const { data, map, table, files } = circled(), home = tool('home').trim().split('\n')[0];
+    tool('start', '--mode', 'full', '--language', 'he');
+    const run = path.join(home, 'runs', readdirSync(path.join(home, 'runs'))[0]);
+    const put = (file, what) => { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, typeof what === 'string' ? what : JSON.stringify(what)); };
+    const got = (name) => JSON.parse(readFileSync(path.join(run, name), 'utf8'));
+    put(path.join(project, 'docs/PAYING.md'), 'x');
+    put(path.join(home, 'map.json'), map);
+    put(path.join(run, 'circles.json'), table);
+    tool('circles', run);
+    // long, with a file and Latin words among the Hebrew, as such a thing is written; and one that says that it came late
+    for (let i = 1; i <= 12; i++) tool('circles', run, '--expect', `C${i}`, `נוצר חוזה חתום, בן המשפחה מקבל אותו והחשבון עובר ל-closed_waiting_for_the_fund_to_answer (docs/PAYING.md, line ${i}). `.repeat(3));
+    put(path.join(run, 'circles.json'), { ...got('circles.json'), circles: got('circles.json').circles.map((c, i) => (i ? c : { ...c, late: true })) });
+    for (const [name, what] of Object.entries(files)) put(path.join(run, name), what);
+    for (const [id, told] of Object.entries(WORK_FILES)) put(path.join(run, 'results', `${id}.json`), told);
+    put(path.join(run, 'audit.json'), { ...got('audit.json'), ...data });
+    tool('report', run);
+    pages['/circles-he'] = readFileSync(path.join(run, 'report.html'));
+    // left to right: the same, with the page's own words in English (the check would refuse Hebrew text under them)
+    pages['/circles-en'] = Buffer.from(makePage({ ...got('audit.json'), language: 'en' }, { picture: () => null, map, rounds: { table: got('circles.json') } }));
+  }
   server = http.createServer((q, r) => (pages[q.url] ? r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(pages[q.url]) : r.writeHead(204).end()));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   address = `http://127.0.0.1:${server.address().port}`;
@@ -58,22 +85,58 @@ after(async () => {
 });
 
 let count = 0;
-/** Runs a function in the browser: it gets the page and the address, and returns something that is written as JSON. */
+/** Goes to a page and opens every part that stands closed under the first steps, for a test that looks inside one of them. */
+const opened = async (page, url) => { await page.goto(url); await page.evaluate(() => document.querySelectorAll('.part').forEach((d) => { d.open = true; })); };
+/** Runs a function in the browser: it gets the page, the address and `opened`, and returns something that is written as JSON.
+ * Four minutes: when the command is stopped, what it began goes on in the same page, and the next test then fails for what is not its own (a full computer, 30 December). */
 async function inBrowser(act, given = {}) {
   const name = `act-${count += 1}.js`;
-  writeFileSync(path.join(base, 'work', name), `async (page) => { const given = ${JSON.stringify({ address, ...given })}; const act = ${act.toString()}; return JSON.stringify(await act(page, given)); }`);
-  const r = await runTool([`-s=${session}`, '--raw', 'run-code', `--filename=${name}`], { cwd: path.join(base, 'work'), timeout: 60_000 });
-  assert.ok(!r.failed, r.out);
+  writeFileSync(path.join(base, 'work', name), `async (page) => { const given = ${JSON.stringify({ address, ...given })}; const act = ${act.toString()}; const opened = ${opened.toString()}; return JSON.stringify(await act(page, given, opened)); }`);
+  const r = await runTool([`-s=${session}`, '--raw', 'run-code', `--filename=${name}`], { cwd: path.join(base, 'work'), timeout: 240_000 });
+  assert.ok(!r.failed, r.out || 'the browser did not answer in four minutes');
   const said = JSON.parse(r.out.trim());
   return typeof said === 'string' ? JSON.parse(said) : said;
 }
+
+test('a report opens short: the first steps, what to decide and the whole picture; a link to anything else opens it and whatever it stands in', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }) => {
+    const said = {}, words = () => page.evaluate(() => document.body.innerText.split(/\s+/).length);
+    const seen = (s) => page.evaluate((x) => { const e = document.querySelector(x), box = e.getBoundingClientRect(); return e.checkVisibility() && box.top >= 0 && box.top < innerHeight; }, s);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('about:blank');
+      await page.goto(`${address}/large`);
+      const short = await words(), closed = await page.locator('.part:not([open])').count(), all = await page.locator('.part').count();
+      const found = page.locator('nav a[href="#found"]');
+      await found.click();
+      const at = { short: short < 900, closed: closed === all && all > 5, byTheWay: await seen('#found .rows'), one: await page.locator('.part[open]').count() };
+      // a finding inside a closed part, from a step that stands open
+      await page.evaluate(() => document.querySelectorAll('.part').forEach((d) => { d.open = false; }));
+      await page.locator('#first summary').first().click();
+      await page.locator('#first .named a').first().click();
+      at.finding = await page.evaluate(() => { const e = document.querySelector(location.hash), box = e.getBoundingClientRect(); return e.open && e.checkVisibility() && box.top >= 0 && box.top < innerHeight; });
+      // and from outside, by its address alone
+      const hash = await page.evaluate(() => location.hash);
+      await page.goto('about:blank');
+      await page.goto(`${address}/large${hash}`);
+      at.outside = await page.evaluate(() => { const e = document.querySelector(location.hash), box = e.getBoundingClientRect(); return e.open && e.checkVisibility() && box.top >= 0 && box.top < innerHeight; });
+      await page.goto('about:blank');
+      await page.goto(`${address}/large#method`);
+      at.part = await seen('#method .inside');
+      said[width] = at;
+    }
+    return said;
+  });
+  const right = { short: true, closed: true, byTheWay: true, one: 1, finding: true, outside: true, part: true };
+  assert.deepEqual(said, { 390: right, 1440: right });
+});
 
 test('nothing sticks out of the page, every text is read on what is really behind it, and the browser complains of nothing', { skip }, async () => {
   const wrong = await inBrowser(async (page, { address }) => {
     const wrong = [];
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) wrong.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => wrong.push(`script: ${e.message}`));
-    for (const language of ['he', 'en', 'large']) for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 820, 1440]) {
+    for (const language of ['he', 'en', 'large', 'circles-he', 'circles-en']) for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto(`${address}/${language}`);
@@ -112,11 +175,39 @@ test('nothing sticks out of the page, every text is read on what is really behin
   assert.deepEqual(wrong, []);
 });
 
-test('the filter shows what was chosen, says how many, and opens and closes them all', { skip }, async () => {
+test('twelve circles and forty papers: a row for each, closed until asked for, and blocks on a phone', { skip }, async () => {
   const said = await inBrowser(async (page, { address }) => {
+    const said = {};
+    for (const [language, width] of [['he', 320], ['he', 390], ['he', 1440], ['en', 390]]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('about:blank');
+      await page.goto(`${address}/circles-${language}`);
+      const at = await page.evaluate(() => ({ closed: !document.querySelector('#circles .part').open, circles: document.querySelectorAll('#circles .rounds tbody tr').length, papers: document.querySelectorAll('#circles .sheets tbody tr').length }));
+      await page.locator('a[href="#circles"]').last().click();
+      Object.assign(at, await page.evaluate(() => {
+        const row = document.querySelector('#circles .rounds tbody tr'), cells = [...row.children].map((c) => c.getBoundingClientRect()), wide = document.documentElement.clientWidth;
+        const out = [...document.querySelectorAll('#circles *')].filter((e) => { const b = e.getBoundingClientRect(); return e.checkVisibility() && b.width > 1 && !e.closest('[class*=sr]') && getComputedStyle(e).clipPath !== 'inset(50%)' && !e.closest('thead') && (b.left < -1 || b.right > wide + 1); }).length;
+        return { open: document.querySelector('#circles .part').open, blocks: cells[1].top >= cells[0].bottom - 1, out };
+      }));
+      // on a phone of 390: what came of a paper, and the numbers of its findings, stand on the line on which its name begins
+      if (width === 390) at.apart = await page.evaluate(() => [...document.querySelectorAll('#circles .rounds td p')].filter((p) => p.querySelector('.tag')).filter((p) => {
+        const tag = p.querySelector('.tag').getBoundingClientRect(), range = document.createRange(), name = [...p.childNodes].filter((n) => n.textContent.trim()).pop();
+        range.selectNodeContents(name);
+        return [range.getClientRects()[0], ...[...p.querySelectorAll('.ref')].map((a) => a.getBoundingClientRect())].some((b) => Math.abs((b.top + b.bottom) / 2 - (tag.top + tag.bottom) / 2) > tag.height / 2);
+      }).length);
+      said[`${language} ${width}`] = at;
+    }
+    return said;
+  });
+  const all = { closed: true, circles: 12, papers: 40, open: true, out: 0 };
+  assert.deepEqual(said, { 'he 320': { ...all, blocks: true }, 'he 390': { ...all, blocks: true, apart: 0 }, 'he 1440': { ...all, blocks: false }, 'en 390': { ...all, blocks: true, apart: 0 } });
+});
+
+test('the filter shows what was chosen, says how many, and opens and closes them all', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }, opened) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`${address}/en`);
-    const shown = () => page.locator('#found details:visible').count();
+    await opened(page, `${address}/en`);
+    const shown = () => page.locator('#found .rows details:visible').count();
     const said = { all: await shown() };
     await page.locator('select[name=weight]').selectOption('P1');
     said.p1 = await shown();
@@ -127,32 +218,32 @@ test('the filter shows what was chosen, says how many, and opens and closes them
     await page.locator('select[name=kind]').selectOption('');
     await page.locator('select[name=weight]').selectOption('');
     await page.locator('.filter button').click();
-    said.opened = await page.locator('#found details[open]').count();
+    said.opened = await page.locator('#found .rows details[open]').count();
     said.button = await page.locator('.filter button').innerText();
     await page.locator('.filter button').click();
-    said.closed = await page.locator('#found details[open]').count();
+    said.closed = await page.locator('#found .rows details[open]').count();
     return said;
   });
   assert.deepEqual(said, { all: 12, p1: 4, words: '4 of 12 shown', none: 0, noneWords: 'No finding fits this choice.', opened: 12, button: 'Close all', closed: 0 });
 });
 
 test('the work of a month is there to see: twenty jobs, also on a small phone', { skip }, async () => {
-  const seen = await inBrowser(async (page, { address }) => {
+  const seen = await inBrowser(async (page, { address }, opened) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto(`${address}/large`);
+    await opened(page, `${address}/large`);
     return page.locator('.work .job:visible').count();
   });
   assert.equal(seen, 20);
 });
 
 test('in a very large report the findings of one part are one choice away', { skip }, async () => {
-  const said = await inBrowser(async (page, { address }) => {
-    await page.goto(`${address}/large`);
-    const shown = () => page.locator('#found details:visible').count();
+  const said = await inBrowser(async (page, { address }, opened) => {
+    await opened(page, `${address}/large`);
+    const shown = () => page.locator('#found .rows details:visible').count();
     const said = { all: await shown() };
     await page.locator('select[name=area]').selectOption({ label: 'חיוב חודשי' });
     said.part = await shown();
-    said.whose = await page.locator('#found details:visible summary').first().innerText();
+    said.whose = await page.locator('#found .rows details:visible summary').first().innerText();
     return said;
   });
   assert.equal(said.all, 40);
@@ -161,10 +252,10 @@ test('in a very large report the findings of one part are one choice away', { sk
 });
 
 test('the table of thirty-six parts is short on a phone, and says the roles all the way down on a wide page', { skip }, async () => {
-  const said = await inBrowser(async (page, { address }) => {
+  const said = await inBrowser(async (page, { address }, opened) => {
     const said = {};
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${address}/large`);
+    await opened(page, `${address}/large`);
     // it stands closed: whoever wants it opens it
     const high = () => page.evaluate(() => Math.ceil(document.getElementById('covered').getBoundingClientRect().height / innerHeight));
     said.short = await high() <= 4;
@@ -192,11 +283,12 @@ test('the table of thirty-six parts is short on a phone, and says the roles all 
 });
 
 test('a link to a finding opens its row, also when the filter hides it', { skip }, async () => {
-  const said = await inBrowser(async (page, { address }) => {
+  const said = await inBrowser(async (page, { address }, opened) => {
     await page.goto('about:blank');
     await page.goto(`${address}/en#U7`);
     const open = (id) => page.evaluate((x) => document.getElementById(x).open && document.getElementById(x).checkVisibility(), id);
     const said = { fromOutside: await open('U7') };
+    await page.evaluate(() => { document.querySelector('#conclusions .part').open = true; });
     await page.locator('select[name=weight]').selectOption('P3');
     await page.locator('#conclusions a[href="#U8"]').click();
     said.fromInside = await open('U8');
@@ -210,9 +302,9 @@ test('a link to a finding opens its row, also when the filter hides it', { skip 
 });
 
 test('a picture opens large over the page, goes away with Escape, and gives the focus back', { skip }, async () => {
-  const said = await inBrowser(async (page, { address }) => {
+  const said = await inBrowser(async (page, { address }, opened) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${address}/he`);
+    await opened(page, `${address}/he`);
     const shot = page.locator('#flow .shot').first();
     const small = await shot.boundingBox();
     await shot.click();

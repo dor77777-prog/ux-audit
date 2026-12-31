@@ -13,7 +13,7 @@ const APP = 'https://app.example', NAME = 'מרפאת בדיקה 7', SECRET = 'k
 const ran = (t) => { const b = bench(t); return { b, run: b.start() }; };
 const runFile = (run) => path.join(run, 'run.json');
 const spaceIn = (b, run, at = APP) => b.read(runFile(run)).places[at].space;
-const open = (b, ...more) => b.tool('space', 'open', APP, '--name', NAME, '--by', 'POST /api/signup', '--says', 'the owner said yes, in the chat', ...more);
+const open = (b, ...more) => b.tool('space', 'open', APP, '--name', NAME, '--by', 'POST /api/signup', '--apart', 'orders.js 12: no business reaches another', '--says', 'the owner said yes, in the chat', ...more);
 /** What the hands write once the product showed the business. */
 const opened = (b, run, more = {}) => { const about = b.read(runFile(run)); Object.assign(about.places[APP].space, { opened: '2026-12-30T08:00:00.000Z', number: '71', names: ['bdika7'], ...more }); b.files({ 'run.json': about }, run); };
 const wrote = (run, row) => appendFileSync(path.join(run, 'made.jsonl'), `${JSON.stringify({ at: '2026-12-30T09:00:00Z', ...row })}\n`);
@@ -74,7 +74,7 @@ test('what is kept of it: the business, what was learnt there, the passwords, an
   assert.match(at, /^20/);
   assert.deepEqual(rest, {
     address: APP, name: NAME, number: '71', names: ['bdika7'], also: ['https://api.app.example'], by: 'POST /api/signup', opened: '2026-12-30T08:00:00.000Z', says: YES, run: path.basename(run),
-    allow: [{ what: 'POST /api/invoices', says: 'lib/invoices.js:12' }], reads: ['POST /visits/data'], taken: ['050-0000417'], leaks: [], passwords: { owner: SECRET }, states: {}, said: 'the owner said yes, in the chat',
+    allow: [{ what: 'POST /api/invoices', says: 'lib/invoices.js:12' }], reads: ['POST /visits/data'], taken: ['050-0000417'], leaks: [], passwords: { owner: SECRET }, states: {}, said: 'the owner said yes, in the chat', apart: 'orders.js 12: no business reaches another',
   });
   assert.deepEqual(memory, [['used', 'POST /api/signup'], ['since', '1767081600000'], ['own', '71', 'clinic'], ['text', 'dana levi'], ['shown', '88', 'visit'], ['locked', '900', 'visit', 'older'], ['other', '3', 'clinic'], ['heard', '6f1c2a52-9a1e-4f0e-8a51-0c3b7c1d2e3f']]);
 });
@@ -85,6 +85,19 @@ test('a yes for the check is no yes for rounds that nobody watches: what sends a
   const said = keep(b);
   assert.deepEqual(keptOf(b).allow.map((a) => a.what), ['POST /api/invoices']);
   assert.match(said, /left out.*POST \/api\/visits\/\*\/message.*POST \/api\/invoices\/\*\/send.*sendReminder.*POST \/api\/plan.*cancelSubscription/);
+});
+
+test('the name of a page stays with a business that stays, in any language, also where it sounds like an act, and is there again when it comes back', (t) => {
+  const { b, run } = lived(t), PAGES = ['PAGE השיעורים שלי', 'PAGE My messages', 'PAGE Send reminders', 'PAGE Billing', 'PAGE My plan'];
+  b.tool('space', 'allow', APP, PAGES.join(', '), '--says', 'menu.js:91');
+  b.tool('space', 'allow', APP, 'POST /api/plan', '--says', 'the yes of the owner');
+  assert.match(keep(b), /left out(?!.*PAGE).*POST \/api\/plan/);
+  assert.deepEqual(keptOf(b).allow.map((a) => a.what), PAGES);
+  b.fill(run, audit());
+  b.tool('report', run);
+  const later = b.start('quick');
+  b.tool('space', 'back', APP, '--name', NAME, '--run', later);
+  assert.deepEqual(b.read(path.join(later, 'run.json')).places[APP].space.allow.map((a) => a.what), PAGES);
 });
 
 test('the file is for this user alone, also where something wider stood there before, and it moves with the home', { skip: process.platform === 'win32' ? 'Windows has no such rights' : false }, (t) => {
@@ -123,14 +136,14 @@ test('it is refused where nobody got in, while a leak was not looked at, without
   assert.match(b.refused('space', 'keep', APP, '--says', YES), /stays open/);
 });
 
-const give = (b, run, until) => { b.files({ 'given.txt': 'Noa Bar, manager, 050-1111321\nYossi Cohen\tfront desk\tyossi@studio.invalid\n' }, run); return b.tool('space', 'given', APP, '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', 'whoever builds the system gave it', '--until', until); };
+const give = (b, run, until) => { b.files({ 'given.txt': 'Noa Bar, manager, 050-1111321\nYossi Cohen\tfront desk\tyossi@studio.invalid\n' }, run); return b.tool('space', 'given', APP, '--name', NAME, '--people', path.join(run, 'given.txt'), '--says', 'whoever builds the system gave it', '--apart', 'orders.js 12: no business reaches another', '--alone', 'whoever gave it', '--until', until); };
 test('one that was given stays as well, with its people and its last hour; after that hour it is not kept', (t) => {
   const { b, run } = ran(t);
   give(b, run, '2099-01-01T00:00:00Z');
   assert.match(b.refused('space', 'keep', APP, '--says', YES), /nobody of the check got into/);
   opened(b, run);
   keep(b);
-  assert.deepEqual(keptOf(b).given, { people: [{ name: 'Noa Bar', role: 'manager', phone: '050-1111321' }, { name: 'Yossi Cohen', role: 'front desk', mail: 'yossi@studio.invalid' }], until: '2099-01-01T00:00:00Z' });
+  assert.deepEqual(keptOf(b).given, { people: [{ name: 'Noa Bar', role: 'manager', phone: '050-1111321' }, { name: 'Yossi Cohen', role: 'front desk', mail: 'yossi@studio.invalid' }], alone: 'whoever gave it', until: '2099-01-01T00:00:00Z' });
   b.tool('space', 'back', APP, '--name', NAME);
   b.tool('space', 'returned', APP, 'it was switched off');
   give(b, run, '2020-01-01T00:00:00Z');
@@ -160,6 +173,23 @@ test('where nobody has a way in that is kept, it is said, for no round can be pl
   open(b);
   opened(b, run);
   assert.match(keep(b), /nobody.*come in/);
+});
+
+test('one that was kept before anybody was asked whether businesses reach each other there comes back with that word, or only to be closed', (t) => {
+  const { b } = lived(t); keep(b);
+  const file = inHome(b, 'spaces', keptFiles(b)[0]), { apart, ...older } = b.read(file); writeFileSync(file, JSON.stringify(older));
+  assert.match(apart, /no business reaches/);
+  const first = b.start('quick');
+  assert.match(b.refused('space', 'back', APP, '--name', NAME, '--run', first), /order, book, bid or write to another.*--apart.*--closing/s);
+  assert.equal(b.read(path.join(first, 'run.json')).places?.[APP], undefined);
+  assert.equal(keptFiles(b).length, 1);
+  assert.match(b.tool('space', 'back', APP, '--name', NAME, '--closing', '--run', first), /only to close it: nobody works there/);
+  /* said when it comes back it is kept with it, and nothing more is asked */
+  b.tool('space', 'keep', APP, '--says', 'x', '--run', first);
+  const second = b.start('quick'), said = b.tool('space', 'back', APP, '--name', NAME, '--apart', 'orders.js 12', '--run', second);
+  assert.doesNotMatch(said, /only to close it/);
+  b.tool('space', 'keep', APP, '--says', 'x', '--run', second);
+  assert.equal(b.read(inHome(b, 'spaces', keptFiles(b)[0])).apart, 'orders.js 12');
 });
 
 test('it comes back into a later run as it was, with its passwords and what was learnt, and is closed like any other', (t) => {
@@ -223,8 +253,8 @@ test('it does not come back over a business that is open there, nor over another
   b.fill(run, audit());
   b.tool('report', run);
   const later = b.start('quick'), was = () => [readFileSync(runFile(later), 'utf8'), readFileSync(inHome(b, 'spaces', keptFiles(b)[0]), 'utf8')], back = () => b.refused('space', 'back', APP, '--name', NAME);
-  assert.match(b.refused('space', 'open', APP, '--name', NAME, '--by', 'POST /api/signup', '--says', 'yes'), /stays open.*another name/s);
-  b.tool('space', 'open', APP, '--name', 'מרפאת בדיקה 8', '--by', 'POST /api/signup', '--says', 'yes');
+  assert.match(b.refused('space', 'open', APP, '--name', NAME, '--by', 'POST /api/signup', '--apart', 'orders.js 12: no business reaches another', '--says', 'yes'), /stays open.*another name/s);
+  b.tool('space', 'open', APP, '--name', 'מרפאת בדיקה 8', '--by', 'POST /api/signup', '--apart', 'orders.js 12: no business reaches another', '--says', 'yes');
   let before = was();
   assert.match(back(), /מרפאת בדיקה 8.*one at a time/s);
   assert.deepEqual(was(), before);

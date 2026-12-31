@@ -7,7 +7,7 @@ import { alone } from './lock.mjs';
 import { passwordsFile } from './person/passwords.mjs';
 import { alive } from './person/store.mjs';
 import { endOfSpace, madeFile, paceOf, placesOf, takenOf } from './real.mjs';
-import { heldIn, insideFile, insideOfRun, leaksOf, markOf, notForTrying, originOf, there } from './space.mjs';
+import { heldIn, insideFile, insideOfRun, leaksOf, markOf, notForTrying, notSaid, originOf, there } from './space.mjs';
 import { askToKeepInWords } from './space-words.mjs';
 
 const homeOfRun = (run) => path.dirname(path.dirname(run)), isText = (v) => typeof v === 'string' && v.trim() !== '', neat = (v) => v.trim().replace(/\s+/g, ' ');
@@ -51,7 +51,8 @@ function statesOf(run, origin) {
 
 /* What was opened for the check with whoever watched it: what sends, and what ends a plan, is not opened for a round */
 const PLAN = /plan|subscription|tier|trial|billing|renewal|membership/i;
-const isLeftOut = (entry, space) => [{}, ...(PLAN.test(entry) ? [{ plan: 'none' }] : [])].some((body) => { const { go, kind } = heldIn(entry, body, { ...space, unwatched: true }); return !go && ['tells', 'system', 'pay', 'given'].includes(kind); });
+/* `PAGE My messages` is a name that is read, and opens no act: a round needs it as the check did */
+const isLeftOut = (entry, space) => !entry.startsWith('PAGE ') && [{}, ...(PLAN.test(entry) ? [{ plan: 'none' }] : [])].some((body) => { const { go, kind } = heldIn(entry, body, { ...space, unwatched: true }); return !go && ['tells', 'system', 'pay', 'given'].includes(kind); });
 
 export function keepSpaceOpen(run, address, { says }) {
   const origin = originOf(address), home = homeOfRun(run);
@@ -59,7 +60,7 @@ export function keepSpaceOpen(run, address, { says }) {
   return alone(home, () => {
     const space = mayStay(run, origin), file = path.join(run, 'run.json'), about = readJson(file, {}), was = about.places[origin], at = new Date().toISOString();
     const [out, allow] = [true, false].map((left) => (space.allow ?? []).filter((a) => isLeftOut(a.what, space) === left)), passwords = readJson(passwordsFile(run), {}), states = statesOf(run, origin);
-    const more = Object.fromEntries(['number', 'names', 'also', 'given', 'by'].filter((k) => space[k] !== undefined).map((k) => [k, space[k]])), ours = Object.fromEntries(['ours', 'reads'].filter((k) => was[k]?.length).map((k) => [k, was[k]]));
+    const more = Object.fromEntries(['number', 'names', 'also', 'given', 'by', 'apart'].filter((k) => space[k] !== undefined).map((k) => [k, space[k]])), ours = Object.fromEntries(['ours', 'reads'].filter((k) => was[k]?.length).map((k) => [k, was[k]]));
     // the file first: a computer that falls between the two leaves a business that is said to be open twice, and never one that nobody knows of
     writeKept(home, {
       address: origin, name: space.name, ...more, opened: space.opened, said: space.says, says: neat(says), at, run: path.basename(run), allow, ...ours, taken: takenOf(run, origin),
@@ -84,8 +85,8 @@ export function giveAlong(run, kept) {
 }
 
 /** What run.json says of the address of a business that stayed. `unwatched`: for a round, beside which nobody sits (person/real.mjs). */
-export function placeOfKept({ name, by, said, also, allow, given, opened, number, names, ours, reads, leaks = [] }, { unwatched } = {}) {
-  const looked = leaks.findLast((l) => l.looked)?.looked, there1 = { name, by, says: said, also, allow, given, opened, number, names, looked, unwatched };
+export function placeOfKept({ name, by, said, also, apart, allow, given, opened, number, names, ours, reads, leaks = [] }, { unwatched } = {}) {
+  const looked = leaks.findLast((l) => l.looked)?.looked, there1 = { name, by, says: said, also, apart, allow, given, opened, number, names, looked, unwatched };
   return { is: 'real', ...(ours ? { ours } : {}), ...(reads ? { reads } : {}), space: Object.fromEntries(Object.entries(there1).filter(([, v]) => v !== undefined)) };
 }
 
@@ -94,8 +95,10 @@ export function takeBack(run, address, options) {
   const origin = originOf(address), home = homeOfRun(run);
   if (!isText(options.name)) throw new Problem('--name is missing: what the business is called');
   return alone(home, () => {
-    const kept = keptAt(home, origin, neat(options.name)), all = keptOf(home);
+    const found = keptAt(home, origin, neat(options.name)), all = keptOf(home), { apart, alone: whole } = options;
+    const kept = found && { ...found, ...(isText(apart) ? { apart: neat(apart) } : {}), ...(found.given && isText(whole) ? { given: { ...found.given, alone: neat(whole) } } : {}) }, missing = kept ? notSaid(kept) : [];
     if (!kept) throw new Problem(`${origin}: no business "${neat(options.name)}" stays open there. ${all.length ? `There ${all.length === 1 ? 'is' : 'are'}: ${all.map((k) => `"${k.name}" at ${k.address}`).join(', ')}` : 'None stays open anywhere'}`);
+    if (missing.length && !options.closing) throw new Problem(`${origin}: an older version left "${kept.name}" open, and nobody said yet that ${missing.map(([, what]) => what).join(', and that ')}. It is so: say it with ${missing.map(([option]) => `${option} "…"`).join(' ')}. Not so, or nobody knows: take it back only to close it, with --closing`);
     if (isPlayed(kept)) throw new Problem(`${origin}: a round is being played there now, in "${kept.name}". When it is over, take the business back`);
     const file = path.join(run, 'run.json'), about = readJson(file, {}), was = about.places?.[origin] ?? {}, now = was.space && !endOfSpace(was.space) ? was.space : null;
     notForTrying(was, origin);
@@ -114,6 +117,7 @@ export function takeBack(run, address, options) {
     const made = Object.keys(kept.passwords ?? {});
     return [`${origin}: "${kept.name}" is back in this run, open since ${kept.opened}. Whoever comes in looks only, until the product shows them that name`,
       ...(made.length ? [`made passwords: ${listed(made)} (fill-secret ME --made NAME)`] : []), ...names.map((n) => `a saved state: ${path.join(folder, n)}`),
+      ...(options.closing ? ['it is here only to close it: nobody works there'] : []),
       `opened in it: ${kept.allow?.map((a) => a.what).join(', ') || 'nothing'}. What sends, and what ends a plan, is opened anew: audit.mjs space allow`,
       `when it was closed: ${kept.given ? `audit.mjs space returned ${origin} "who was asked to close it, and what they answered"` : `audit.mjs space gone ${origin} "how it was seen"`}. To leave it open once more: audit.mjs space keep ${origin} --says "…"`].join('\n');
   });

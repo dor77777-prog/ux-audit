@@ -12,9 +12,9 @@ export const waysFolder = (run) => path.join(run, 'ways');
 const fileOf = (run) => path.join(waysFolder(run), 'ways.json');
 
 /* What a person looked at or thought is no step, and neither is what the hands say touched nothing. */
-const NO_ACT = ['open', 'begin', 'look', 'note'];
-const NOTHING = /^(stands in \d+ places|not in the picture|nothing to choose from|no field was open)$/;
-const KEEPS = ['words', 'point', 'text', 'over', 'key', 'times', 'way', 'seconds', 'what', 'twice', 'from'];
+const NO_ACT = ['open', 'begin', 'look', 'note', 'sift'];
+const NOTHING = /^(stands in \d+ places|not in the picture|nothing to choose from|no field was open|no box to sign|the box to sign is covered|nothing was pressed on the pad)$/;
+const KEEPS = ['words', 'point', 'text', 'over', 'key', 'times', 'way', 'seconds', 'what', 'twice', 'from', 'pad', 'gave'];
 export const PASSWORD = /pass(word|code|phrase)|\bpin\b|secret|token|api.?key|סיסמ|קוד (אישי|סודי)|מפתח/i;
 
 /** A text that may be a password or a key. A mail, an address and a sentence are none. */
@@ -62,7 +62,7 @@ function wayOf(record) {
   for (const { open, entry, job } of said) {
     if (open) {
       const address = new URL(open.address);
-      steps.push({ act: 'open', path: `${address.pathname}${address.search}${address.hash}`, origin: address.origin, origins: open.origins ?? [address.origin], device: open.device, hands: open.hands, zoom: open.zoom, lang: open.lang, dark: open.dark, signedIn: open.signedIn, ...(open.gate ? { gate: open.gate } : {}) });
+      steps.push({ act: 'open', path: `${address.pathname}${address.search}${address.hash}`, origin: address.origin, origins: open.origins ?? [address.origin], device: open.device, hands: open.hands, zoom: open.zoom, lang: open.lang, dark: open.dark, signedIn: open.signedIn, ...(open.gate ? { gate: open.gate } : {}), ...(open.files ? { files: open.files } : {}) });
     } else if (!NO_ACT.includes(entry.act) && !NOTHING.test(entry.note ?? '')) {
       const step = { act: entry.act, ...(job ? { job } : {}) };
       for (const key of KEEPS) if (entry[key] !== undefined) step[key] = entry[key];
@@ -71,8 +71,12 @@ function wayOf(record) {
       if (entry.act === 'press') { pressed = step.words ?? ''; Object.assign(step, patchAt(entry)); }
       if (entry.act === 'type' && isSecret(entry.text, pressed)) { delete step.text; step.hidden = true; }
       steps.push(step);
+    } else if (!open && entry.gave && steps.length) {
+      /* a file that came only later: it came of the last thing that was done */
+      const last = steps.at(-1);
+      last.gave = [...new Set([...last.gave ?? [], ...entry.gave])].sort();
     }
-    if (entry && !['look', 'note'].includes(entry.act)) several = /^stands in/.test(entry.note ?? '') ? entry.words : null;
+    if (entry && !['look', 'note', 'sift'].includes(entry.act)) several = /^stands in/.test(entry.note ?? '') ? entry.words : null;
     const shot = entry?.after ?? entry?.picture;
     if (shot && steps.length) pictures.push({ file: shot, step: steps.length - 1 });
   }

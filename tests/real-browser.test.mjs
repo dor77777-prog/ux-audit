@@ -70,6 +70,7 @@ const PAGES = {
   '/phones': page([button('Save with a mode', `send('POST','/api/guests',{name:'Dana TEST-7',mode:'quick'})`), button('Save with a field', `send('POST','/api/guests',{name:'Dana TEST-7',tableId:18})`), button('Save a stranger', `send('POST','/api/guests',{name:'Dana TEST-7',phone:'050-0000123'})`), button('Save without mark', `send('POST','/api/guests',{name:'Dana',phone:'050-0000652',note:'TEST-7'})`), button('Look for it', `send('GET','/api/guests?q=0500000417')`),
     button('Save the first', `send('POST','/api/guests',{name:'Dana TEST-7',phone:'050-0000417'})`), button('Save the second', `send('POST','/api/guests',{name:'Dana TEST-7',phone:'050-0000652'})`)].join(' ')),
   '/other': page('<h1>Other</h1><a href="/seen">Next page</a>'),
+  '/late': page([button('Save it', `say('Saved');setTimeout(()=>send('PUT','/api/remarks/18',{}),1500)`), button('Save and ask', `send('PUT','/api/remarks/18',{});alert('Saved')`)].join(' ')),
   '/seen': page('<h1>Seen</h1><script>fetch("/api/visits",{method:"POST",body:"{}"}).catch(()=>{})</script>'),
 };
 
@@ -205,10 +206,11 @@ test('in a real place two are in at once, and what lets a person in stays in the
   assert.match((await person('state', 'fa', '--save', join(base, 'kept.json'))).out, /folder of the run/);
   assert.equal(existsSync(join(base, 'kept.json')), false);
   /* the bare name of a site leads to its www: whoever opens it is told which address to give */
-  /* what a page sends by itself when it opens is held too, and nobody is told of a thing that they did not do */
-  assert.doesNotMatch(await ok('press', 'fb', 'Next page'), /held by this check/);
-  assert.deepEqual([recordOf(run, 'fb').sent['POST /api/visits'], came.includes('POST /api/visits')], [{ kind: 'itself', go: false, n: 1 }, false]);
+  /* what a page sends by itself when it is opened by its address is held too, and nobody is told of a thing that they did not do */
   await ok('close', 'fb');
+  assert.doesNotMatch(await enter('fe', run, '/seen'), /held by this check/);
+  assert.deepEqual([recordOf(run, 'fe').sent['POST /api/visits'], came.includes('POST /api/visits')], [{ kind: 'itself', go: false, n: 1 }, false]);
+  await ok('close', 'fe');
   assert.match((await person('open', 'fd', '--run', run, '--address', `${IN}/moved`, '--device', 'computer')).out, /leads to https:\/\/www\.shop\.example\.invalid, .*--address/);
   await ok('state', 'fa', '--save', join(run, 'fa.json'));
   assert.ok(existsSync(join(run, 'fa.json')));
@@ -364,4 +366,40 @@ test('one record of a kind is made, and a second one only after the first was se
   appendFileSync(join(run, 'made.jsonl'), `${JSON.stringify({ settles: 'M1', how: 'gone', says: 'not in the list' })}\n`);
   for (const who of ['jb', 'ja']) assert.doesNotMatch(await ok('press', who, 'Save call'), /held by this check/, who);
   assert.deepEqual(came.slice(at).filter((c) => /calls/.test(c) && !c.startsWith('GET')), ['POST /api/calls', 'DELETE /api/calls/17', 'POST /api/calls', 'POST /api/calls']);
+});
+
+test('what the next page sends by itself after a press belongs to the press: held, told, and nothing more goes out', async () => {
+  const run = runOf('led', REAL), before = came.length;
+  await enter('ld', run, '/other');
+  assert.match(await ok('press', 'ld', 'Next page'), /held by this check.*have been saved/);
+  assert.deepEqual(recordOf(run, 'ld').sent['POST /api/visits'], { kind: 'write', go: false, n: 1 });
+  assert.equal(recordOf(run, 'ld').jobs[0].entries.at(-1).acts[0].what, 'POST /api/visits');
+  assert.deepEqual(came.slice(before).filter((c) => c.startsWith('POST')), []);
+  await ok('close', 'ld');
+});
+
+test('a job that ends while a late sending is on its way tells what was held, and with a window open says that it could not be read', async () => {
+  const run = runOf('late', REAL);
+  await enter('le', run, '/late');
+  assert.doesNotMatch(await ok('press', 'le', 'Save it'), /held by this check/);
+  await new Promise((done) => { setTimeout(done, 2000); });
+  assert.match(await ok('end', 'le', 'done', 'saved'), /one ended: done[\s\S]*held by this check.*have been saved/);
+  await ok('job', 'le', 'two');
+  await ok('press', 'le', 'Save and ask');
+  const said = await ok('end', 'le', 'done', 'saved');
+  assert.match(said, /two ended: done[\s\S]*could not be read.*job le .*answer le ok\|cancel.*look le/);
+  /* what it says to do can be done as it says it */
+  await ok('job', 'le', 'three');
+  await ok('answer', 'le', 'ok');
+  assert.match(await ok('look', 'le'), /picture:/);
+  await ok('close', 'le');
+  assert.equal(came.includes('PUT /api/remarks/18'), false);
+});
+
+test('outside a real place a job ends as it did, in one line', async () => {
+  const run = runOf('trial-end', null);
+  await enter('te', run, '/late');
+  await ok('press', 'te', 'Save it');
+  assert.match(await ok('end', 'te', 'done', 'saved'), /^one ended: done\. 1 moves, 0 wrong turns\n$/);
+  await ok('close', 'te');
 });

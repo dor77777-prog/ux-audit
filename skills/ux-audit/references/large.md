@@ -13,6 +13,7 @@ A person who works in a system does not work in a screen. What they do begins at
 | `who` | The roles that work here |
 | `records`, `from`, `to` | What is kept here, which part it comes from, which part it goes on to |
 | `can` | Everything that a person can do here, each with a short name in English letters and in words of that language: `{"cancel": "Cancel an order", "send": "Send the quote"}`. Every button that changes, sends, finds or prints something, also those inside a card and behind a menu; not "open" and "close". `{}` where one only looks. The report counts how many of them somebody did, and the next run begins with those that nobody ever did |
+| `papers` | What somebody brings, signs or gets as a file here ([whole circles](circles.md)). `{}` where there is nothing of the kind, so that `T map` does not ask again |
 | `state` | `built`. `half`: opens, and a part of it is not there. `planned`: the documents speak of it and there is nothing |
 
 - A page that holds many jobs (the card of a customer, with eight tabs) is several parts: add them by hand. Two pages of one job are one: `"into"`. What is no part of the product (a page for developers, a catalogue of buttons): `"drop"`, with the reason.
@@ -26,7 +27,7 @@ Five questions. Each answer is a suspicion and goes into `plan.md` as a job for 
 2. **What is there twice?** Two parts with the same `for`, two that write the same record, one state with two names, two lists of the same people. Somebody does the job in the one, and the next person looks in the other.
 3. **What is kept and shown to nobody?** `T map` lists the records that no part names.
 4. **What hangs in the air?** A part that nothing comes to and nothing goes from; a role with no part of its own; a part that no role works in.
-5. **What was never played, and what did nobody ever do?** `T start` says both by name. That comes first.
+5. **What was never played, what did nobody ever do, and what is known by one look alone?** `T start` says the first two by name, `T known` the third: how many did a job in each part, what the round tried there and what it never did. That comes first. A part that was called fine is gone to again in another way than the last time: another role, a later day, the act that is missing.
 
 ## In waves
 

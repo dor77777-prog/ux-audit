@@ -12,7 +12,7 @@ import { findWords } from '../../../ux-audit/scripts/lib/person/words.mjs';
 import { patchOf, samePatch } from '../../../ux-audit/scripts/lib/ways.mjs';
 import { again, ears, eyeOf, inside as looks, look, passing, queues } from './eyes.mjs';
 import { errorOf, placeKey, plain } from './facts.mjs';
-import { isMade } from './steps.mjs';
+import { isMade, stepOf } from './steps.mjs';
 
 const PERSON = fileURLToPath(new URL('../../../ux-audit/scripts/person.mjs', import.meta.url));
 /** How far from where the person pressed one of several of the same name may stand, and be the one that they meant. */
@@ -20,6 +20,8 @@ const NEAR = 48;
 const TABS = 12, SCREENS = 8;
 /** How long a step of a round waits for its own to come up, and for the words that prove it. */
 const FINDS = 10_000, PROVES = 20_000;
+/** How long after their last act that could send a person of a round stays, so that what goes out late is read. */
+const LATE = 6000;
 
 /** The variable from which a hidden text comes: it is never written in a way. */
 export const variableOf = (id, step) => `GUARD_${id}_${step}`.toUpperCase().replace(/[^A-Z0-9]/g, '_');
@@ -72,7 +74,16 @@ function printOf(file) {
 export async function walkWay({ way, origins, run, states = {}, watch = new Set(), round = false, there = null }) {
   mkdirSync(path.join(run, 'shots'), { recursive: true });
   const steps = [], first = new Map(), out = { id: way.id, steps, again: null, late: [], stopped: null };
-  const hands = (command, ...args) => person(run, command, '--run', run, way.id, ...args);
+  /* the acts that could send, each with the moment at which it was begun and the step that it belongs to */
+  const sends = []; let current = 0;
+  const hands = async (command, ...args) => {
+    const sends1 = ['press', 'sign', 'key', 'choose', 'answer'].includes(command) || (command === 'fill-secret' && args.includes('--pad'));
+    const act = sends1 ? { t: Date.now(), of: way.steps[current].of } : null;
+    if (act) sends.push(act);
+    const said = await person(run, command, '--run', run, way.id, ...args);
+    if (act) act.done = Date.now();
+    return said;
+  };
   const member = () => readJson(memberFile(way.id, run));
   const nowAt = (address) => { const of = [...new Set(way.steps.filter((s) => s.act === 'open').flatMap((s) => s.origins))]; return origins[Math.max(0, of.indexOf(address))] ?? origins[0]; };
   const stop = (step, kind, words, now = [], rows) => { out.stopped = { step, kind, words: words ?? '', now: now.slice(0, 5), ...(rows ? { rows } : {}) }; return false; };
@@ -88,7 +99,8 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
     const passed = [...new Set((seen?.passed ?? []).map(plain))].filter((l) => l && !lines.includes(l) && !(steps[i] ?? steps[i - 1])?.lines.includes(l));
     if (seen && /^https?:/.test(seen.url) && origins.includes(new URL(seen.url).origin) && !first.has(at)) first.set(at, { url: seen.url, lines });
     const errors = [...new Set(entries.flatMap((e) => e.said ?? []).map(errorOf).filter(Boolean))];
-    steps[i] = { done: true, at, lines, errors, calls: [...(steps[i]?.calls ?? []), ...(seen?.calls ?? [])], ...(passed.length ? { passed } : {}), ...(waits ? { asks: `${waits.kind}: ${plain(waits.message)}` } : {}), ...(who?.shot ? { shot: who.shot } : {}), ...(seen?.focus ? { focus: seen.focus } : {}), ...more };
+    const gave = [...new Set([...steps[i]?.gave ?? [], ...entries.flatMap((e) => e.gave ?? [])])].sort();
+    steps[i] = { done: true, at, lines, errors, calls: [...(steps[i]?.calls ?? []), ...(seen?.calls ?? [])], ...(passed.length ? { passed } : {}), ...(gave.length ? { gave } : {}), ...(waits ? { asks: `${waits.kind}: ${plain(waits.message)}` } : {}), ...(who?.shot ? { shot: who.shot } : {}), ...(seen?.focus ? { focus: seen.focus } : {}), ...more };
     if (watch.has(i) && who?.shot && existsSync(who.shot)) try { steps[i].print = printOf(who.shot); } catch { /* a picture of another kind is not compared */ }
     return seen;
   }
@@ -99,7 +111,7 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
     if (step.signedIn && !state) return stop(i, 'state', way.id);
     const all = step.origins.map(nowAt), at = nowAt(step.origin);
     const came = await hands('open', '--address', `${at}${step.path}`, '--device', step.device, ...all.filter((o) => o !== at).flatMap((o) => ['--also', o]), ...(step.hands && step.hands !== 'both' ? ['--hands', step.hands] : []),
-      '--zoom', String(step.zoom ?? 100), ...(step.lang ? ['--lang', step.lang] : []), ...(step.dark ? ['--dark'] : []), ...(step.signedIn ? ['--state', state] : []), ...(step.files ? ['--files', step.files] : []), ...(step.gate && (process.env[step.gate] || at === step.origin) ? ['--gate-from-env', step.gate] : []), '--moves', '999', '--wrong', '999');
+      '--zoom', String(step.zoom ?? 100), ...(step.lang ? ['--lang', step.lang] : []), ...(step.dark ? ['--dark'] : []), ...(step.signedIn ? ['--state', state] : []), ...(step.files && existsSync(step.files) ? ['--files', step.files] : []), ...(step.gate && (process.env[step.gate] || at === step.origin) ? ['--gate-from-env', step.gate] : []), '--moves', '999', '--wrong', '999');
     if (!came.ok) return stop(i, 'open', came.out.split('\n')[0].slice(0, 300));
     const said = recordOf(run, way.id).between.slice(-1);
     await ask(member(), ears, { origins: all }, { queues, passing, inside: looks });
@@ -158,7 +170,7 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
   /** Right before the last act of a step: words that stand there already will prove nothing of it. */
   async function lookBefore(i) {
     const { of } = way.steps[i], proof = of >= 0 && way.steps.findIndex((s) => s.of === of && s.act === 'see');
-    if (!proof || i !== way.steps.findLastIndex((s, n) => n < proof && s.of === of && ['press', 'key', 'choose', 'type'].includes(s.act)) || member()?.dialog) return;
+    if (!proof || i !== way.steps.findLastIndex((s, n) => n < proof && s.of === of && ['press', 'sign', 'key', 'choose', 'type', ...(s.pad ? ['fill-secret'] : [])].includes(s.act)) || member()?.dialog) return;
     const { words, within, gone } = way.steps[proof];
     if (!gone) early.set(of, (await ask(member(), look, { words, within }, { inside: looks, eyeOf }))?.holds === true);
   }
@@ -171,7 +183,7 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
       steps[i] = { errors: looked.ok ? [...new Set((lastEntry().said ?? []).map(errorOf).filter(Boolean))] : [] };
       return stop(i, seen ? (gone ? 'stays' : 'unseen') : 'late', words);
     }
-    steps[i] = { ...steps[i - 1], errors: [], calls: [], screens: undefined, ...(step.timed && seen.ms !== undefined ? { ms: seen.ms } : {}), ...(early.get(step.of) ? { early: true } : {}) };
+    steps[i] = { ...steps[i - 1], errors: [], calls: [], screens: undefined, gave: undefined, ...(step.timed && seen.ms !== undefined ? { ms: seen.ms } : {}), ...(early.get(step.of) ? { early: true } : {}) };
     return true;
   }
 
@@ -179,8 +191,15 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
   async function after(said, i, more = {}) {
     const entry = lastEntry(), step = way.steps[i];
     if (!said.ok) return stop(i, 'late', said.out.split('\n')[0].slice(0, 200));
+    if (step.pad && /\bpad\b/.test(entry.note ?? '')) return stop(i, 'nopad', step.from);
     if (entry.note === 'no field was open') return stop(i, 'nofield', way.steps.slice(0, i).reverse().find((s) => s.act === 'press')?.words ?? '');
     if (entry.note === 'nothing to choose from') return stop(i, 'nochoice', step.what);
+    if (step.act === 'sign') {
+      if (entry.note === 'no box to sign') return stop(i, 'nobox', step.words);
+      if (entry.note === 'the box to sign is covered') return stop(i, 'covered', step.words);
+      if (entry.note === 'not in the picture') return stop(i, 'gone', step.words);
+      if (/^stands in/.test(entry.note ?? '')) return stop(i, 'many', step.words);
+    }
     const seen = await see(i, [entry], more);
     // a page that does not answer the eyes is told only by the hands: they tried it first
     if (!seen && !steps[i].asks) steps[i].unread = true;
@@ -200,13 +219,21 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
     return stop(i, 'focus', wanted.name, [steps[i].focus?.name].filter(Boolean));
   }
 
-  let heard = 0; const minded = [], halt = (step, kind, words, why) => { out.stopped = { step, kind, words: words ?? '', now: [], ...(why ? { why } : {}) }; return false; };
+  let heard = 0;
+  /** What the hands wrote down since it was asked last. A saving that the server refused is kept by the step whose act asked for it. */
+  function news(i) {
+    const record = recordOf(run, way.id), all = [...record.between, ...record.jobs.flatMap((j) => j.entries)], fresh = all.slice(heard);
+    heard = all.length;
+    for (const fell of fresh.flatMap((e) => e.fell ?? [])) { const of = stepOf(sends, fell.at, way.steps[i].of); if (of >= 0) (out.refused ??= {})[of] ??= fell.status; }
+    return fresh;
+  }
+  const minded = [], halt = (step, kind, words, why) => { out.stopped = { step, kind, words: words ?? '', now: [], ...(why ? { why } : {}) }; return false; };
   const isIn = () => !!member()?.isIn?.includes(there.home);
   /** In a living system: what the hands met with this act weighs more than what stands on the screen. The words of a step may come up although its act was held, for a page may say so by itself. */
-  function heed(i, fine) {
-    const record = recordOf(run, way.id), all = [...record.between, ...record.jobs.flatMap((j) => j.entries)], fresh = all.slice(heard), { of, act } = way.steps[i], came = fresh.flatMap((e) => e.came ?? []);
-    heard = all.length;
-    minded.push(...fresh.flatMap((e) => e.acts ?? []).map((a) => ({ ...a, of })));
+  function heed(i, fine, fresh) {
+    const { of, act } = way.steps[i], came = fresh.flatMap((e) => e.came ?? []);
+    /* what was asked for late belongs to the step of the last act before it, and not to whatever is being done when it is heard of */
+    minded.push(...fresh.flatMap((e) => e.acts ?? []).map((a) => ({ ...a, of: stepOf(sends, a.at, of) })));
     const mine = minded.filter((a) => a.of === of), stoppedBy = mine.find((a) => !a.go && a.kind !== 'tells'), [leak] = there.leaks(), message = mine.find((a) => !a.go && a.kind === 'tells');
     if (leak) return halt(i, 'leak', `${leak.leak.split(' ')[0]} ${leak.id}`);
     if (came.includes('other')) return halt(i, 'othername');
@@ -216,10 +243,24 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
       if (fine) return i + 1 < way.steps.length && way.steps[i + 1].of < 0 ? true : isIn() || halt(i, 'noname');
       return stoppedBy ? halt(i, 'held', stoppedBy.what, stoppedBy.kind) : isIn() || out.stopped.kind === 'secret' ? false : halt(i, way.steps[0].signedIn ? 'ranout' : 'signin', out.stopped.words);
     }
+    /* A step that had been passed, and of which something was held afterwards, is told before what came of this one: it is often why. Looked at where a step ends,
+       so that the step that is being done is not left in the middle for another one's sake, and at once where this one did not go through */
+    const wordless = message && !mine.some((a) => a.go && a.kind === 'space');
+    if ((act === 'see' || !fine || stoppedBy) && !heldLate(of, fine && !stoppedBy && !(act === 'see' && wordless))) return false;
     if (stoppedBy) return halt(i, 'held', stoppedBy.what, stoppedBy.kind);
     // a message that goes with a step is not sent, and the step stands. One that is the whole of a step proves nothing
-    if (message && (!fine || (act === 'see' && !mine.some((a) => a.go && a.kind === 'space')))) return halt(i, 'held', message.what, 'tells');
+    if (message && (!fine || (act === 'see' && wordless))) return halt(i, 'held', message.what, 'tells');
     return fine;
+  }
+  /** Was something held of a step that had been passed already? A message that goes with a step does not fail it, and one that is the whole of it proves nothing. `through`: this step went through. */
+  function heldLate(now, through) {
+    for (let k = 0; k < now; k += 1) {
+      const mine = minded.filter((a) => a.of === k), held = mine.find((a) => !a.go && a.kind !== 'tells') ?? (mine.some((a) => a.go && a.kind === 'space') ? undefined : mine.find((a) => !a.go));
+      if (!held) continue;
+      out.stopped = { step: way.steps.findIndex((s) => s.of === k && s.act === 'see'), kind: 'held', words: held.what, now: [], why: held.kind, ...(through ? { late: true } : {}) };
+      return false;
+    }
+    return true;
   }
   /** Whoever is in is let in by the state of now the next time: nobody signs in twice in a round. */
   const keepState = async () => { if (member() && !member().dialog && isIn()) await hands('state', '--save', there.save); };
@@ -238,11 +279,17 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
     if (step.act === 'see') return prove(step, i);
     if (round) await lookBefore(i);
     if (step.act === 'press') return press(step, i);
+    if (step.act === 'sign') {
+      /* what a round names may come up a moment after the step before */
+      if (round && step.words) await ask(member(), look, { words: step.words, wait: FINDS }, { inside: looks, eyeOf });
+      return after(await hands('sign', ...(step.words ? [step.words] : ['--at', step.point])), i);
+    }
     if (step.act === 'key') return key(step, i);
     if (step.act === 'fill-secret' || step.hidden) {
       const name = step.from ?? variableOf(way.id, i);
-      if (isMade(name)) return after(await hands('fill-secret', '--made', name.slice(5)), i);
-      return process.env[name] ? after(await hands('fill-secret', '--from-env', name), i) : stop(i, 'secret', name);
+      const pad = step.pad ? ['--pad'] : [];
+      if (isMade(name)) return after(await hands('fill-secret', '--made', name.slice(5), ...pad), i);
+      return process.env[name] ? after(await hands('fill-secret', '--from-env', name, ...pad), i) : stop(i, 'secret', name);
     }
     if (step.act === 'type') {
       const secret = steps[i - 1]?.focus?.secret;
@@ -256,14 +303,24 @@ export async function walkWay({ way, origins, run, states = {}, watch = new Set(
   inside.set(me, { run, id: way.id });
   try {
     for (let i = 0; i < (way.until ?? way.steps.length); i += 1) {
+      current = i;
       let fine = await one(way.steps[i], i);
+      // what the page sent after the last act, and the name at its head, are known only when the hands look once more
+      if (there && fine && way.steps[i].act === 'see') await hands('look');
+      const fresh = news(i);
       if (there) {
-        // what the page sent after the last act, and the name at its head, are known only when the hands look once more
-        if (fine && way.steps[i].act === 'see') await hands('look');
-        fine = heed(i, fine);
+        fine = heed(i, fine, fresh);
         if (fine && way.steps[i].of < 0 && way.steps[i + 1]?.of >= 0) { await keepState(); out.stood = (await ask(member(), look, {}, { inside: looks, eyeOf }))?.url; }
       }
       if (!fine) break;
+    }
+    /* what a page sends a few seconds after its words is read by nobody once the browser is closed: each person of a round is waited for once, and only after an act that could send */
+    const sent = sends.findLast((s) => s.done);
+    if (round && !out.stopped && sent && member() && !member().dialog) {
+      await new Promise((done) => { setTimeout(done, Math.max(0, sent.done + LATE - Date.now())); });
+      await hands('look');
+      const i = (way.until ?? way.steps.length) - 1, fresh = news(i);
+      if (there) heed(i, true, fresh);
     }
     const who = member(), alive = who && !who.dialog && !who.offline && !['late', 'open'].includes(out.stopped?.kind), screens = [...first].slice(-SCREENS);
     const read = alive && !round && screens.length ? await ask(who, again, screens.map(([, s]) => s.url), { inside: looks }) : null;

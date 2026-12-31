@@ -2,19 +2,33 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { isObject, readJson } from './base.mjs';
+import { tablesOf } from './claims.mjs';
 import { asksOf } from './reading.mjs';
 
 const text = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
 const names = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 const MOST = 14;
+/** Acts whose "ok" is worth nothing without the thing that it was held against. */
+const HELD = ['list', 'wrong', 'again'];
+/** What a table of the hands holds one against the other: for these acts it says as much as `held`. */
+const BY_TABLE = { sift: ['list'], probe: ['wrong'], trace: ['again'] };
+const bareOf = (row, tables) => {
+  if (!isObject(row) || !isObject(row.tried) || (Array.isArray(row.held) ? row.held : []).some((h) => isObject(h) && text(h.what) && text(h.against))) return [];
+  const told = new Set(names(row.tables).flatMap((name) => BY_TABLE[tables.get(name)?.command] ?? []));
+  return HELD.filter((act) => row.tried[act] === 'ok' && !told.has(act));
+};
 
-/** {left: [{id: "sweep-1:left-2", says}], took: Set}: every place that was left, and those that somebody else says they went on with. */
+/** {left: [{id: "sweep-1:left-2", says}], took: Set}: every place that was left, those that were called fine and nobody says against what, and those that somebody else says they went on with. */
 export function leftOf(run) {
-  const folder = path.join(run, 'results'), left = [], took = new Set();
+  const folder = path.join(run, 'results'), left = [], took = new Set(), { tables } = tablesOf(run);
   for (const file of existsSync(folder) ? readdirSync(folder).filter((f) => /^sweep.*\.json$/.test(f)).sort() : []) {
     const data = readJson(path.join(folder, file), null);
     if (!isObject(data)) continue;
     names(data.not_reached).forEach((says, i) => { if (text(says)) left.push({ id: `${file.slice(0, -'.json'.length)}:left-${i + 1}`, says: text(says) }); });
+    if (asksOf(run) >= 5) (Array.isArray(data.round) ? data.round : []).forEach((row, i) => {
+      const bare = bareOf(row, tables);
+      if (bare.length) left.push({ id: `${file.slice(0, -'.json'.length)}:bare-${i + 1}`, says: `${text(row.screen) || 'a screen'}: ${bare.join(' and ')} ${bare.length > 1 ? 'are' : 'is'} "ok", and "held" does not say against what` });
+    });
     for (const id of names(data.took)) took.add(id);
   }
   return { left, took };

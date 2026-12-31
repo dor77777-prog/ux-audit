@@ -6,10 +6,12 @@
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
-import { appendFileSync, existsSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { levelOf } from '../real.mjs';
 import { keep } from './keeper.mjs';
+import { alive, isGoneBy, kill, leftBehind, placeOf, readJson, withLock } from './store.mjs';
+import { runTool } from './tool.mjs';
 
 const who = JSON.parse(process.argv[2]), { file: sessionFile, log, origins } = who, key = `/${randomBytes(24).toString('hex')}`, written = new Set();
 const allowed = new Set(origins);
@@ -88,3 +90,19 @@ server.listen(0, '127.0.0.1', () => process.send?.({ port: server.address().port
 if (who.open?.length) setInterval(isOver, 300);
 /* nobody is in any more: the door goes too */
 setInterval(() => { if (!existsSync(sessionFile)) process.exit(0); }, 2000);
+
+/* whoever did not move for two hours is forgotten: their browser goes, and the door with it, so that a check that broke off leaves nothing on the computer */
+async function leave() {
+  const state = readJson(sessionFile);
+  if (!state?.session || state.opening || !leftBehind(state)) return;
+  await withLock(`member-${placeOf(state.member, state.run)}`, async () => {
+    if (!leftBehind(state)) return;
+    const work = dirname(log);
+    await runTool([`-s=${state.session}`, 'close'], { cwd: work, timeout: 10_000 });
+    if (!isGoneBy(state) && alive(state.browserPid)) kill(state.browserPid);
+    rmSync(sessionFile, { force: true });
+    try { rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* the next command takes it */ }
+    process.exit(0);
+  }, () => 0);
+}
+if (who.member) setInterval(() => leave().catch(() => undefined), 60_000);

@@ -86,6 +86,8 @@ export function inside(ask) {
     if (target.kind === 'any') return byWords(target.words);
     if (target.kind === 'field' && target.mark) { const fields = all(FIELD).filter(shown), exact = fields.filter((el) => flat(nameOf(el)) === flat(target.words)); return exact.length ? exact : fields.filter((el) => has(nameOf(el), target.words)); }
     if (target.kind === 'field') {
+      /* a field for a file that nothing names: by its look alone, and by its place among those that look so */
+      if (target.file && !target.key && !target.name) return all('input[type=file]').filter((el) => shown(el) && !nameOf(el) && !keyOf(el) && styleOf(el) === target.style);
       const fields = all(FIELD).filter(shown), byKey = target.key ? fields.filter((el) => keyOf(el) === target.key) : [];
       return byKey.length === 1 ? byKey : fields.filter((el) => target.name && clean(nameOf(el)) === clean(target.name));
     }
@@ -111,7 +113,7 @@ export function inside(ask) {
     const words = tidy(own(hit)).slice(0, 120);
     if (el) {
       // the word beside a field is pressed for the field's sake
-      const target = { kind: kindOf(el), name: nameOf(el), key: keyOf(el), row: rowOf(el), style: styleOf(el), off: offOf(el), ...(hidden(el) ? { secret: true } : {}) };
+      const target = { kind: kindOf(el), ...(el.type === 'file' ? { file: true } : {}), name: nameOf(el), key: keyOf(el), row: rowOf(el), style: styleOf(el), off: offOf(el), ...(hidden(el) ? { secret: true } : {}) };
       const list = candidates(target);
       return { ...target, nth: Math.max(0, list.indexOf(el)), of: list.length, beside: names(target.kind) };
     }

@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { audit, bench } from './audit-bench.mjs';
-import { SAMPLE, answersOf, compare, markOf, problemsOf, waysOf } from '../skills/guard/scripts/lib/steps.mjs';
+import { SAMPLE, answersOf, compare, markOf, problemsOf, stepOf, waysOf } from '../skills/guard/scripts/lib/steps.mjs';
 import { tellRound, wordsOf } from '../skills/guard/scripts/lib/tell.mjs';
 import { homeOf, rootOf } from '../skills/ux-audit/scripts/lib/places.mjs';
 
@@ -90,6 +90,32 @@ test('a step whose words stood there before it is not known, and then the round 
   assert.match(last(tellRound({ name: 'x', now, against, words: EN })), /^Not known: .*"approve".*other words/);
   // and it is not what the next round is held against
   assert.equal(compare(result(19, [ok(), ok(), ok()]), [result(17, [ok(), ok(), ok()]), now]).of, 17);
+});
+
+test('a saving that the server refused makes a step whose words came up unproven: the line says it, the last line too, in both languages', () => {
+  const ways = waysOf(ROUND, { n: 17 }), walks = new Map(ways.map((w) => [w.id, { ...walked(w), ...(w.who === 'manager' && !w.end ? { refused: { 2: 500 } } : {}) }]));
+  const said = answersOf(ROUND, ways, walks);
+  assert.deepEqual([said.out, said.steps.map((s) => s.is), said.steps[2].refused], ['unproven', ['passed', 'passed', 'unproven'], 500]);
+  const text = tellRound({ name: 'x', now: { n: 17, mark: 'round 17', at: '2026-12-31 01:00', minutes: 1, ...said }, words: EN });
+  assert.match(text, /3\. approve: not known\. its words came up, but the server refused to save: 500\./);
+  assert.match(last(text), /^Not known: .*"approve".*refused to save: 500/);
+  assert.match(tellRound({ name: 'x', now: { n: 17, mark: 'round 17', at: '2026-12-31 01:00', minutes: 1, ...said }, words: wordsOf('he') }), /השרת סירב לשמור: 500/);
+  // a step that did not go through is told as that, whatever the server answered
+  const broke = new Map(ways.map((w) => [w.id, { ...walked(w, w.who === 'manager' && !w.end ? { step: 6, kind: 'unseen', words: 'Approved' } : undefined), refused: w.who === 'manager' && !w.end ? { 2: 500 } : {} }]));
+  assert.equal(answersOf(ROUND, ways, broke).steps[2].is, 'failed');
+});
+
+test('what was asked for late belongs to the step of the last act before it that could send, and not to the last step', () => {
+  const sends = [{ t: 1000, of: -1 }, { t: 2000, of: 0 }, { t: 3000, of: 1 }];
+  assert.deepEqual([500, 1500, 2500, 9000].map((at) => stepOf(sends, at, 2)), [2, -1, 0, 1]);
+  assert.equal(stepOf(sends, undefined, 2), 2);
+});
+
+test('what was held after its step was passed stops that step, and the steps that went through after it stay as they are', () => {
+  const ways = waysOf(ROUND, { n: 17 }), dana = ways[0];
+  const late = { id: dana.id, steps: walked(dana).steps, stopped: { step: dana.steps.findIndex((s) => s.of === 0 && s.act === 'see'), kind: 'held', words: 'POST /api/calls', now: [], late: true } };
+  const said = answersOf(ROUND, ways, new Map([[dana.id, late]]));
+  assert.deepEqual([said.out, said.steps.map((s) => s.is), said.steps[0].stop.kind], ['held', ['held', 'passed', 'unreached'], 'held']);
 });
 
 test('what it did not close itself may still stand there; nothing is said of it when nothing was opened', () => {
@@ -188,4 +214,39 @@ test('a state that lets somebody in and is not there is said before anything ope
   const { said } = guard(b, 'round', 'far');
   assert.match(said, /dana.*dana\.json/s);
   assert.doesNotMatch(said, /real people/);
+});
+
+test('a round signs beside the words, and a file that a step gave is compared by its kind and that it is there', () => {
+  const round = structuredClone(ROUND);
+  round.steps[2].do = [{ sign: 'Signature' }, { press: 'Approve', beside: '{mark}' }];
+  round.steps[1].do.push({ sign: 'Signature' });
+  assert.deepEqual(problemsOf(round), []);
+  assert.match(but((r) => { r.steps[0].do = [{ sign: '' }]; }), /"sign" needs words/);
+  const ways = waysOf(round, { n: 17 });
+  assert.deepEqual(ways.flatMap((w) => w.steps).filter((s) => s.act === 'sign').map((s) => s.words), ['Signature', 'Signature']);
+  assert.equal(ways[0].steps.filter((s) => s.act === 'see' && s.of === 1)[0].timed, true, 'a step that ends with a signature is timed');
+  const walks = (gave) => new Map(ways.map((w) => [w.id, { steps: w.steps.map((s) => ({ done: true, ...(s.of === 1 && s.act === 'sign' && gave.length ? { gave } : {}) })), stopped: null }]));
+  const [then, now] = [answersOf(round, ways, walks(['pdf'])), answersOf(round, ways, walks([]))];
+  assert.deepEqual(then.steps[1].files, ['pdf']);
+  const against = compare(now, [{ n: 16, ...then }]);
+  assert.deepEqual(against.nofile, [{ name: 'write a price', kind: 'pdf' }]);
+  assert.match(tellRound({ name: 'x', now: { n: 17, mark: 'round 17', at: '2026-12-30 13:00', minutes: 2, open: false, ...now }, against, words: EN }), /- no file any more: write a price \(pdf\)/);
+});
+
+test('a signature and a file that is gone are said in words, in both languages', () => {
+  for (const words of [EN, wordsOf('he')]) {
+    for (const key of ['acts.sign', 'stops.nobox', 'faults.nofile', 'mended.nofile', 'round.nofile']) assert.match(words.say(key, { words: 'Sign here', text: 'pdf', name: 'a step', kind: 'pdf' }), /Sign here|pdf/, key);
+  }
+});
+
+test('a round writes a code on a pad of buttons as {"secret", "pad"}: with no field, and nothing else beside it', () => {
+  const round = structuredClone(SAMPLE);
+  round.steps[0].do.push({ secret: 'TILL_CODE', pad: true });
+  assert.deepEqual(problemsOf(round), []);
+  assert.deepEqual(waysOf(round, { n: 1 })[0].steps.find((s) => s.act === 'fill-secret'), { act: 'fill-secret', from: 'TILL_CODE', pad: true, of: 0 });
+  for (const bad of [{ secret: 'TILL_CODE', pad: true, into: 'Code' }, { secret: 'TILL_CODE', pad: 'yes' }, { press: '4', pad: true }]) {
+    const wrong = structuredClone(SAMPLE);
+    wrong.steps[0].do.push(bad);
+    assert.equal(problemsOf(wrong).length, 1, JSON.stringify(bad));
+  }
 });

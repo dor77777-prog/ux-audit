@@ -125,6 +125,13 @@ function compareWay(kept, walks, fresh) {
   for (const text of without(before, texts(errors(b1)), texts(errors(b2)))) out.mended.push(row(was1, text));
   for (const text of both(before, now)) out.already.push(row(now1, text));
 
+  /* a file that both walks before were given by a step, and neither walk now is given anywhere: by its kind, and not by its bytes */
+  const kinds = (walk) => walk.steps.slice(0, until).flatMap((s) => s.gave ?? []);
+  const lostKinds = without(both(kinds(a1), kinds(a2)), kinds(b1), kinds(b2)), newKinds = without(both(kinds(b1), kinds(b2)), kinds(a1), kinds(a2));
+  const stepOf = (walk, kind) => walk.steps.findIndex((s) => s.gave?.includes(kind));
+  for (const kind of lostKinds) out.faults.push(about(stepOf(a1, kind), { kind: 'nofile', text: kind }));
+  for (const kind of newKinds) out.mended.push(about(stepOf(b1, kind), { kind: 'nofile', text: kind }));
+
   for (const i of steps) {
     const [asked, quiet] = [a1.steps[i].asks && a1.steps[i].asks === a2.steps[i]?.asks, b1.steps[i].quiet && b2.steps[i].quiet];
     if (asked && quiet) out.stops.push(about(i, { kind: 'quiet', words: quiet, now: [] }));

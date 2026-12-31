@@ -17,7 +17,7 @@ You get: the lenses that are yours and the page that explains them, the folder o
 - "It would be good to have" is not a finding. What stops without it, and for whom?
 - Read the results of the testers last (with lens 10 not at all), and say where you agree, where they saw what you missed, and where you think they are mistaken.
 - What you read in the code about a screen is a suspicion until you opened that screen. A file of settings and keys (`.env` and its like, `.env.example` beside it too) is not opened, masked neither: its names stand in the code that reads them.
-- Eight findings that hold are better than twenty. In a product of more than twelve parts, twelve, and from different parts.
+- Eight findings that hold are better than twenty (with lens 11 every rule that is broken is one). In a product of more than twelve parts, twelve, and from different parts.
 
 Write `RUN/results/<file name you were given>.json`, in the language you were told, in plain sentences for somebody who does not program:
 
@@ -30,6 +30,8 @@ Write `RUN/results/<file name you were given>.json`, in the language you were to
 
 **When you get lens 10:** the list comes before everything, from the map, the documents and what you know of the trade, and you open neither a screen nor its code until it stands in your file. Beside `findings` the file holds every line, those that were found in place too:
 `"needs": [ { "role": "", "area": "the part, by its title in the map", "line": "what this person comes to do or must know, in their words", "answer": "there|elsewhere|missing|differs", "without": "stops|wrong|phone|", "where": "the screen and its words", "got": "what stood there instead", "picture": "" } ]`
+
+**When you get lens 11:** the rules come before the screens, from the documents, the settings and the server's code, and then you work in the test place, on records of your own, and not in the code. Your file holds every rule, those that hold too, as the page of the lenses shows.
 
 **When you get parts of the map and no lenses:** open each of your parts in the test place with a person of its role, and write the file you were given, one object for each part by its name there: `{"<name>": {"title": "what its people call it", "for": "one line", "who": [], "records": [], "from": [], "to": [], "state": "built|half|planned", "seen": "what stood on the screen, or why it did not open"}}`. A page that holds several jobs is several parts; what is no part of the product gets `"drop": "why"`. What you noticed on the way that is there twice, or does nothing, goes under `"suspicions"`, a sentence each. Judge nothing yet.
 

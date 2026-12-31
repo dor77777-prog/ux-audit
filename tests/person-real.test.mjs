@@ -67,7 +67,8 @@ test('coming in and going out goes; opening an account does not', () => {
 });
 
 test('what counts visitors is held without a word', () => {
-  every(look, 'held counts', [['POST /api/collect', '{}'], ['POST /.well-known/shopify/monorail/unstable/produce_batch', '{}'], ['POST /_vercel/insights/view', '{}'], ['POST /cdn-cgi/rum', '{}'], ['POST /whatever', null, { beacon: true }], ['POST /monitoring/envelope', null], ['POST /.well-known/shopify/fec/produce', null]]);
+  // `POST /whatever` by a beacon stood here once: a saving that went by one was held and nobody was told
+  every(look, 'held counts', [['POST /api/collect', '{}'], ['POST /.well-known/shopify/monorail/unstable/produce_batch', '{}'], ['POST /_vercel/insights/view', '{}'], ['POST /cdn-cgi/rum', '{}'], ['POST /collect', null, { beacon: true }], ['POST /monitoring/envelope', null], ['POST /.well-known/shopify/fec/produce', null]]);
 });
 
 test('records of the check itself: made only where it was opened and with the mark, and then only these are changed or erased', () => {

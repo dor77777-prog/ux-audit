@@ -233,7 +233,7 @@ test('the parts on the page of the report: people and a shop beside each other, 
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto(given[language].replace(/[^/]*$/, `report-${language}.html`));
       // of the report, only what stands in the two parts and beside the findings is of this test
-      const parts = await page.evaluate(() => { document.querySelectorAll('nav, .cover, .skip, main > section:not(#people, #shop)').forEach((e) => { e.hidden = true; }); return document.querySelectorAll('#people, #shop').length; });
+      const parts = await page.evaluate(() => { document.querySelectorAll('nav, .cover, .skip, .rest, main > section:not(#people, #shop)').forEach((e) => { e.hidden = true; }); document.querySelectorAll('.part').forEach((d) => { d.open = true; }); return document.querySelectorAll('#people, #shop').length; });
       if (parts !== 2) wrong.push(`${language}: ${parts} parts`);
       wrong.push(...(await page.evaluate(given.look)).map((f) => `${language} ${colorScheme} ${width}: ${f}`));
     }

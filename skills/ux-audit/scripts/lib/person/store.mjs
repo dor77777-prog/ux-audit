@@ -1,7 +1,7 @@
 // What is kept on disk: who is in (one folder for the whole computer), and the record of each member inside its run.
 import { createHash } from 'node:crypto';
-import { appendFileSync, chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir, userInfo } from 'node:os';
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir, uptime, userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 import { writeWhole } from '../base.mjs';
 import { UsageError } from './args.mjs';
@@ -90,12 +90,22 @@ export function lastOf(member, { run, from = process.cwd() } = {}) {
   return named.find((m) => m.from === from) ?? named[0] ?? null;
 }
 
-const LEFT_BEHIND = 2 * 3600_000;
+export const LEFT_BEHIND = 2 * 3600_000;
 /** A check that broke off leaves its people in. Whoever did not move for two hours is one of those. */
-export const leftBehind = (m) => { try { return Date.now() - statSync(memberFile(m.member, m.run)).mtimeMs > LEFT_BEHIND; } catch { return false; } };
+export const leftBehind = (m) => idleOf(m) > LEFT_BEHIND;
+/** For how long a member did not move: the time of their file, which every command of theirs writes. */
+export const idleOf = (m) => { try { return Date.now() - statSync(memberFile(m.member, m.run)).mtimeMs; } catch { return 0; } };
+
+/* Who sleeps (hands.mjs): what opens their browser again, and beside it the sign-in, in a file that is not taken for a member */
+export const sleeperFile = fileIn('asleep');
+export const signInFile = (member, run) => sleeperFile(member, run).replace(/json$/, 'state');
+export const sleepers = () => allIn('asleep').filter((m) => !existsSync(memberFile(m.member, m.run)));
+export const forget = (m) => { for (const file of [sleeperFile(m.member, m.run), signInFile(m.member, m.run)]) rmSync(file, { force: true }); };
 
 /** In: its door and its browser both run. One that is still opening is held by the command that opens it. */
-export const isIn = (s) => (s.opening ? alive(s.opening) : alive(s.doorPid) && alive(s.browserPid));
+/* the computer was started since: nothing of theirs runs any more, and their numbers may be those of any other program by now */
+export const isGoneBy = (s) => Date.parse(s.since ?? '') < Date.now() - uptime() * 1000 - 5000;
+export const isIn = (s) => !isGoneBy(s) && (s.opening ? alive(s.opening) : alive(s.doorPid) && alive(s.browserPid));
 
 export const peopleDir = (run, member) => folder(run, 'people', member);
 export const logFile = (run, member) => join(peopleDir(run, member), 'record.json');

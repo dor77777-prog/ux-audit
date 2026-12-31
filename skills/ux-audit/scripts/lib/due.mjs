@@ -1,38 +1,21 @@
 // What is worth checking now: what changed since the last run, what waits, and one recommendation with its reason.
 import path from 'node:path';
+import { changedSince, daysSince } from './changed.mjs';
 import { ledgerOf, inState, waitsForALook } from './ledger.mjs';
 import { settingsOf, SETTINGS } from './places.mjs';
-import { git, names } from './programs.mjs';
-import { inGit, printOf } from './repo.mjs';
+import { git } from './programs.mjs';
+import { inGit } from './repo.mjs';
 import { runsOf } from './runs.mjs';
+import { placeChanges } from './touched.mjs';
 import { areaOf, isScreen } from './screens.mjs';
 
-const DAY = 86_400_000;
-
-/** When a run was opened. A run of the version before says it only in its name. */
-function timeOf(row) {
-  const m = /^(\d{4})-(\d\d)-(\d\d)[ T-]?(\d\d)?:?(\d\d)?/.exec(row.at ?? '') ?? /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)/.exec(row.run);
-  return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0)) : new Date(0);
-}
-const daysSince = (row) => Math.max(0, Math.floor((Date.now() - timeOf(row)) / DAY));
-
-/** The files that changed since a run, by its commit; when the commit is gone, by its date. */
-function changedSince(root, row, dirty) {
-  const has = row.commit && git(root, 'cat-file', '-e', `${row.commit}^{commit}`).ok;
-  const now = [...names(git(root, 'diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', 'HEAD').out), ...names(git(root, 'ls-files', '-z', '--others', '--exclude-standard').out)];
-  let files, commits, by;
-  if (has) {
-    files = [...names(git(root, 'diff', '--name-only', '--no-renames', '--no-ext-diff', '-z', row.commit).out), ...now];
-    commits = Number(git(root, 'rev-list', '--count', `${row.commit}..HEAD`).out.trim()) || 0;
-    by = 'commit';
-  } else {
-    const since = `--since=${timeOf(row).toISOString()}`;
-    files = [...names(git(root, 'log', since, '--name-only', '--no-renames', '--no-ext-diff', '--format=', '-z').out).map((f) => f.replace(/^\n+/, '')), ...now];
-    commits = Number(git(root, 'rev-list', '--count', since, 'HEAD').out.trim()) || 0;
-    by = 'date';
-  }
-  // a file that was changed already when the run opened, and holds the same now, is what the run has seen
-  return { files: [...new Set(files)].filter((f) => f && !(dirty[f] && dirty[f] === printOf(root, f))).sort(), commits, by };
+/** How many files that are no screens are felt in parts of the product, in which, and how many the whole stands on. Null when none. */
+function behindOf({ parts, shared, model }, files) {
+  const felt = new Map([...parts].map(([name, of]) => [name, of.filter((f) => files.includes(f.file))]).filter(([, of]) => of.length));
+  const placed = new Set([...felt.values()].flat().map((f) => f.file)), whole = new Set(shared.map((f) => f.file).filter((f) => files.includes(f) && !placed.has(f)));
+  if (!felt.size && !whole.size) return null;
+  const names = [...felt].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([name]) => String(model.parts.get(name).title || name));
+  return { files: placed.size + whole.size, parts: names, shared: whole.size };
 }
 
 export function due(root, home) {
@@ -67,6 +50,11 @@ export function due(root, home) {
   };
   const screens = now.files.filter(isScreen);
   out.changed = { screens, areas: areasOf(screens), others: now.files.length - screens.length };
+  // a change behind the screens is felt on them: which parts, by the same reading as "touched"
+  const placed = now.files.length ? placeChanges(root, home, now.files, now.by === 'commit' ? last.commit : 'HEAD') : null;
+  const behind = placed && behindOf(placed, now.files.filter((f) => !isScreen(f)));
+  if (behind) out.behind = behind;
+  if (placed?.unreached.length && placed.model.parts.size) out.unreached = placed.unreached;
 
   // the whole is counted from the last time the whole was checked, whatever small runs there were since
   const wide = base === last ? now : changedSince(root, base, about(base).dirty ?? {});
@@ -83,6 +71,8 @@ export function due(root, home) {
   while (small < runs.length && runs[runs.length - 1 - small].mode === 'quick') small += 1;
   if (screens.length && small >= by.area_after_quick_runs) return say('area', { key: 'many_quick', n: small }, out.changed.areas.slice(0, 1).map((a) => a.area));
   if (screens.length && screens.length >= by.quick_after_files) return say('quick', { key: 'screens', n: screens.length }, out.changed.areas.slice(0, 3).map((a) => a.area));
+  if (behind?.parts.length) return say('quick', { key: 'behind', n: behind.files }, behind.parts.slice(0, 3));
+  if (behind?.shared) return say('quick', { key: 'shared', n: behind.shared });
   if (out.changed.others >= by.quick_after_other_files) return say('quick', { key: 'others', n: out.changed.others });
   return say('nothing', { key: now.files.length ? 'inside' : 'same', n: now.files.length });
 }
@@ -97,6 +87,12 @@ export function dueInWords(said, { say }) {
       if (said.since.by === 'date') out.push(`  ${say('due.no_commit')}`);
       out.push(`  ${sum('commits', said.since.commits)} · ${sum('screens', said.changed.screens.length)} · ${sum('others', said.changed.others)}`);
       for (const a of said.changed.areas.slice(0, 12)) out.push(`  ${a.area}: ${a.files}`);
+      if (said.unreached) {
+        out.push(`  ${sum('unreached', said.unreached.length)}`);
+        for (const p of said.unreached.slice(0, 12)) out.push(`    ${p.file}, ${p.from === p.to ? say('due.line', { from: p.from }) : say('due.lines', { from: p.from, to: p.to })}${p.name ? ` (${p.name})` : ''}`);
+        if (said.unreached.length > 12) out.push(`    ${say('due.and_more', { n: said.unreached.length - 12 })}`);
+      }
+      if (said.behind?.parts.length) out.push(`  ${say('due.behind', { n: said.behind.files - said.behind.shared, parts: said.behind.parts.slice(0, 12).join(', ') })}`);
     }
   }
   out.push(said.last_full ? say('due.last_full', { days: sum('days', said.last_full.days) }) : say('due.no_full'));

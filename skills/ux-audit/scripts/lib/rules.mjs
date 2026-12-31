@@ -4,6 +4,7 @@ import path from 'node:path';
 import { isObject, readJson } from './base.mjs';
 import { problemsOfCalendar } from './calendar.mjs';
 import { castOf } from './cast.mjs';
+import { circleWords, problemsOfCircles } from './circles-check.mjs';
 import { claimsOf, sweptOf, takenBy } from './claims.mjs';
 import { flowsOf } from './flows.mjs';
 import { SEATS, panelsOf, voicesOf } from './group.mjs';
@@ -34,7 +35,9 @@ export const COVERED = ['played', 'seen', 'read', 'not'];
 export const VALUES = [3, 2, 1];
 export const EFFORTS = ['S', 'M', 'L'];
 /** What is tried on every screen, the same list for all of them (agents/ux-sweeper.md). */
-export const ACTS = ['sight', 'way', 'empty', 'wrong', 'twice', 'left', 'offline', 'again', 'undo', 'two', 'none', 'many', 'keyboard', 'small', 'address'];
+export const ACTS = ['sight', 'way', 'empty', 'wrong', 'twice', 'left', 'offline', 'again', 'undo', 'two', 'both', 'none', 'list', 'many', 'keyboard', 'small', 'address'];
+/** Asked for since runs that ask for 5: one that was opened before is not refused for the lack of them. */
+const SINCE_5 = ['both', 'list'];
 /** What came of the thing that somebody brought and that is not so (audit.mjs cast): the screen saw it, they did, it stopped them, it went in unseen, it never came up. */
 export const CAME = ['caught', 'mended', 'stopped', 'through', 'unused'];
 /** A picture no wider than this is read whole beside a finding: a phone. */
@@ -115,7 +118,7 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
       say(data.pretended.length <= PRETENDED, `pretended: ${data.pretended.length} of them, and it stands at the head of the report: ${PRETENDED} at most, whatever a reader would else take for tried, and the rest in boundaries`);
   }
   // a run that was opened before there was one order is held to the three lists that it was asked for
-  if (asksOf(run) >= 3 || ordered(data)) out.push(...problemsOfOrder(data));
+  if (asksOf(run) >= 3 || ordered(data)) out.push(...problemsOfOrder(data, { waits: asksOf(run) >= 4 }));
   else if (say(isObject(data.next), 'next: {now, decide, later}')) for (const f of ['now', 'decide', 'later']) say(isTexts(data.next[f]), `next.${f}: a list of sentences`);
   if (say(Array.isArray(data.keep), 'keep: a list')) {
     data.keep.forEach((k, i) => {
@@ -223,9 +226,10 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
   out.push(...problemsOfLeft(run, data, whole));
   if (say(isObject(not), 'round_not: {"offline": "why nobody could try it"}')) for (const [act, why] of Object.entries(not)) say(ACTS.includes(act) && isText(why), `round_not.${act}: ${ACTS.includes(act) ? 'why nobody tried it' : oneOf(ACTS)}`);
   if (whole) {
-    const unseen = [...new Set(round.filter((row) => isObject(row.tried) && !('sight' in row.tried)).map((row) => row.screen))];
+    // one goes over a screen whole and another tries a few acts there: the screen was looked at
+    const looked = new Set(round.filter((row) => isObject(row.tried) && 'sight' in row.tried).map((row) => row.screen)), unseen = [...new Set(round.map((row) => row.screen))].filter((s) => !looked.has(s));
     if (tried.has('sight')) say(!unseen.length, `round: ${unseen.length} screens on which something was tried and nobody looked at them whole ("sight"): ${unseen.slice(0, 8).join(', ')}${unseen.length > 8 ? ' …' : ''}`);
-    const left = ACTS.filter((act) => !tried.has(act) && !(isObject(not) && act in not));
+    const left = ACTS.filter((act) => !tried.has(act) && !(isObject(not) && act in not) && (asksOf(run) >= 5 || !SINCE_5.includes(act)));
     say(!left.length, `round: nobody tried ${left.join(', ')} on any screen. An agent ux-sweeper tries them, or round_not says why it could not be done`);
     const told = new Set(round.flatMap((row) => (Array.isArray(row.did) ? row.did : [])));
     // their file stays as they wrote it: what another name of theirs is, the lead says here
@@ -366,6 +370,8 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
     });
   }
 
+  out.push(...problemsOfCircles(run, data, map, findings, (t) => otherTongue(t, data.language)));
+
   eachText(data, '', (text, at) => say(!plainlySecret(text), `${at}: looks like a password or a key. It does not go into a report`));
   return out;
 }
@@ -435,6 +441,7 @@ export function jargonOf(data, names = []) {
   rowsOf(data.calendar).forEach(({ what, not, moved }, i) => eachText({ what, not, moved }, `calendar[${i}]`, look));
   rowsOf(data.not_tried).forEach(({ what, why }, i) => eachText({ what, why }, `not_tried[${i}]`, look));
   eachText(data.keep, 'keep', look);
+  for (const [at, said] of circleWords(data)) look(said, at);
   if (isObject(data.group)) for (const side of ['agree', 'split']) rowsOf(data.group[side]).forEach((row, i) => look(row.says, `group.${side}[${i}].says`));
   return out;
 }

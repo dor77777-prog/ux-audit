@@ -128,6 +128,29 @@ test('a round is played also behind the password window of the browser, by the v
   assert.doesNotMatch(written.said + written.beside, /very-hidden/);
 });
 
+test('a round comes in with a code on a pad of buttons, and says so when the pad has not all its keys any more', async (t) => {
+  const b = bench(t), here = product(), pad = { keys: '1234567890' }, address = await listen(t, (q, r) => {
+    if (q.url !== '/pad') return here.answer(q, r);
+    r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return r.end(page(`<h1>Your code</h1><div>${[...pad.keys].map((d) => `<button style="min-width:60px;min-height:44px" onclick="window.t=(window.t??'')+'${d}';if(window.t.length===4)window.t==='7294'?location.assign('/calls'):document.body.append('Wrong code')">${d}</button>`).join('')}</div>`));
+  });
+  const env = { ...b.env, UX_AUDIT_PERSON_HOME: path.join(b.root, 'person'), DANA_CODE: '7294' };
+  process.env.UX_AUDITS = b.home;
+  const home = homeOf(rootOf(b.project));
+  delete process.env.UX_AUDITS;
+  b.files({ 'rounds/pad/round.json': { address, device: 'phone', mark: 'round {n}', people: { dana: { path: '/pad', in: 'Your code' } },
+    steps: [{ name: 'come in', by: 'dana', do: [{ secret: 'DANA_CODE', pad: true }], see: 'My calls' }, { name: 'open a call', by: 'dana', do: [{ press: 'New call' }, { into: 'Title', type: '{mark} a leak' }, { press: 'Open' }], see: '{mark}' }],
+    end: [{ name: 'see it', by: 'dana', do: [{ secret: 'DANA_CODE', pad: true }], see: '{mark}' }] } }, home);
+  const good = await run(GUARD, ['round', '--language', 'en'], { cwd: b.project, env });
+  assert.equal(good.code, 0, good.said + good.beside);
+  assert.match(good.said, /Passed: 2 of 2 steps/);
+  pad.keys = '123567890';
+  const gone = await run(GUARD, ['round', '--language', 'en'], { cwd: b.project, env });
+  assert.equal(gone.code, 3, gone.said + gone.beside);
+  assert.match(gone.said, /could not be written on the pad of buttons any more/);
+  assert.doesNotMatch(good.said + good.beside + gone.said + gone.beside, /7294/);
+});
+
 const cards = (name, rows) => rows.map(([title, has]) => `<div class="rounded border p-4 ${has ? 'open' : 'done'}"><div class="flex justify-between">${title}</div><div class="flex gap-2">${has ? `<button>${name}</button>` : ''}</div></div>`).join('');
 const FULL = page(`<table>${[['round 1 x', 1], ['round 16 x', 1], ['round 17 x', 0]].map(([title, open]) => `<tr><td>${title}</td><td>${open ? '<button>Approve</button>' : 'Approved'} <button>Refuse</button></td></tr>`).join('')}</table>
 <section class="list">${cards('Send', [['round 16 y', 1], ['round 17 y', 1], ['a tap', 1]])}</section><section class="list">${cards('Ship', [['round 17 z', 0], ['a tap', 1]])}</section>
@@ -136,14 +159,14 @@ const FULL = page(`<table>${[['round 1 x', 1], ['round 16 x', 1], ['round 17 x',
 
 test('its own is the one in whose row its mark stands; where that row has no such button, nobody else\'s is taken for it', async (t) => {
   const base = mkdtempSync(path.join(tmpdir(), 'ux guard סבב '));
-  t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
   process.env.UX_AUDIT_PERSON_HOME = path.join(base, 'home');
   const { runTool } = await import('../skills/ux-audit/scripts/lib/person/tool.mjs'), { memberFile } = await import('../skills/ux-audit/scripts/lib/person/store.mjs'), { ears, eyeOf, inside, look, passing, queues } = await import('../skills/guard/scripts/lib/eyes.mjs');
   const address = await listen(t, (q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(q.url === '/' ? FULL : ''); }), folder = path.join(base, 'run');
   mkdirSync(folder);
   const hands = async (...args) => { const r = await run(PERSON, args, { cwd: base, env: process.env }); assert.equal(r.code, 0, r.said + r.beside); };
   await hands('open', 'r1', '--run', folder, '--address', `${address}/`, '--device', 'computer');
-  t.after(() => run(PERSON, ['close', '--run', folder, 'r1'], { cwd: base, env: process.env }));
+  // on Windows a folder in which a browser is open cannot be removed, and an ending that fails keeps the next ones from being played: so the browser first, and the folder last
+  t.after(async () => { await run(PERSON, ['close', '--run', folder, 'r1'], { cwd: base, env: process.env }); rmSync(base, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); });
   const { session } = JSON.parse(readFileSync(memberFile('r1', folder), 'utf8')), cwd = path.join(base, 'home', 'work', session);
   const ask = async (fn, what, fns) => { writeFileSync(path.join(cwd, 'ask.js'), `async page => (${fn})(page, ${JSON.stringify(what)}, { ${Object.entries(fns).map(([k, f]) => `${k}: ${f}`).join(', ')} })`); return JSON.parse((await runTool([`-s=${session}`, '--raw', 'run-code', '--filename=ask.js'], { cwd, timeout: 90_000 })).out); };
   await ask(ears, { origins: [address] }, { queues, passing, inside });

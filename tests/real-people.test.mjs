@@ -463,21 +463,20 @@ test('where they were there: each finding says which of the three it is, the par
   assert.deepEqual(more, []);
   assert.deepEqual(data.findings.map((f) => real.said(f).replace(/<[^>]+>/g, '')), [' · נראה גם אצל אדם אמיתי אחד, מתוך 2 שעברו שם', ' · לא נראה אצל אנשים אמיתיים', ...Array(3).fill(' · לא נוסה עם אנשים אמיתיים')]);
   assert.equal(part.id, 'people');
-  assert.match(part.html, /<section id="people" aria-labelledby="people-title">/);
-  assert.match(part.html, /3 ממצאים לא נוסו/);
-  assert.match(part.html, /אין מי שיענה &#60;b&#62;אחרי/, 'what somebody wrote is words and not HTML');
-  assert.match(part.html, /חיפשה &#38; לא מצאה[^]*&#34;איפה זה&#34;/, 'what was said stands as said');
+  assert.match(part.body, /3 ממצאים לא נוסו/);
+  assert.match(part.body, /אין מי שיענה &#60;b&#62;אחרי/, 'what somebody wrote is words and not HTML');
+  assert.match(part.body, /חיפשה &#38; לא מצאה[^]*&#34;איפה זה&#34;/, 'what was said stands as said');
   const all = joined();
   all.findings[0].real_people = { is: 'seen', saw: 2, tried: 2 };
   assert.match(besideReal(all).said(all.findings[0]), /נראה גם אצל שני אנשים אמיתיים</);
-  assert.match(part.html, /class="blocked">[^<]*הפסיק באמצע[^]*class="pass">[^<]*הגיע לסוף/);
+  assert.match(part.body, /class="blocked">[^<]*הפסיק באמצע[^]*class="pass">[^<]*הגיע לסוף/);
   assert.equal(real.offer, '');
 });
 
 test('the numbers of a shop stand beside how far simulated people got, with on how many they stand, and few are called few', (t) => {
   const splits = [{ by: 'device', rows: [{ name: 'mobile', came: 1950, basket: 90, checkout: 40, paid: 9 }, { name: 'desktop', came: 50, basket: 20, checkout: 10, paid: 5 }], more: 0 }];
   const real = besideReal(calls({ real_people: { shop: { period: 'שבוע בדצמבר', stages: { came: 2000, basket: 110, checkout: 50, paid: 14 }, splits, no_split: ['page', 'source'], simulated: { of: 4, came: 4, basket: 3, checkout: 3, paid: 1 } } } }));
-  const [part, ...more] = real.parts(hands), words = part.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const [part, ...more] = real.parts(hands), words = `${part.lede} ${part.body}`.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.deepEqual([part.id, more], ['shop', []]);
   assert.match(words, /שבוע בדצמבר, על 2,000 ביקורים/);
   assert.match(words, /שמו בעגלה 110 3 מתוך 4/);
@@ -486,7 +485,7 @@ test('the numbers of a shop stand beside how far simulated people got, with on h
   assert.match(words, /אין חלוקה לפי: דף ראשון, מאיפה באו/);
   assert.equal(calls().findings.map(real.said).join(''), '');
   assert.match(real.offer, /אנשים אמיתיים/, 'numbers are not people: the page is still offered');
-  assert.match(besideReal(calls({ real_people: { shop: { stages: { came: 40, paid: 1 }, splits: [], no_split: [] } } })).parts(hands)[0].html, /לא מוכיח כלום/);
+  assert.match(besideReal(calls({ real_people: { shop: { stages: { came: 40, paid: 1 }, splits: [], no_split: [] } } })).parts(hands)[0].lede, /לא מוכיח כלום/);
 });
 
 test('the instructions are short, name every command and none that is not there, and lead to no file that is missing', () => {

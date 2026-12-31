@@ -62,3 +62,22 @@ test('a run from before, and a check of what changed alone, are not asked', (t) 
   run(t, audit({ mode: 'quick' }), { 'sweep-1': FIRST }).ok();
   assert.match(run(t, audit({ mode: 'quick', not_tried: 'הכול' }), {}).refused(), /not_tried: a list/);
 });
+
+/* "Fine" that says against what: half of what a check misses was looked at, and called fine */
+const LISTS = { round: [
+  { screen: 'הזמנות', role: 'מוקדנית', tried: { sight: 'ok', list: 'ok' } },
+  { screen: 'לקוחות', role: 'מוקדנית', tried: { list: 'ok', again: 'ok' }, held: [{ what: 'הלקוחות של דנה', against: 'שלושה מתוך השמונה שרשמתי', same: true }] },
+  { screen: 'חשבונות', role: 'מנהל', tried: { list: ['U1'], again: 'ok' }, held: [{ what: 'הסכום', against: '' }] },
+  { screen: 'תפריט', role: 'מנהל', tried: { sight: 'ok', empty: 'ok' } },
+], claims: [], not_reached: [] };
+
+test('a list or a saved thing that is called fine says against what it was held; the one that does not is taken up by another', (t) => {
+  const { b, at, refused } = run(t, audit(), { 'sweep-1': LISTS }, 5), said = b.tool('claims', at);
+  assert.match(said, /2 of 2 places that a sweeper left/);
+  assert.match(said, /sweep-1:bare-1 +הזמנות: list is "ok", and "held" does not say against what/);
+  assert.match(said, /sweep-1:bare-3 +חשבונות: again is "ok", and "held" does not say against what/);
+  assert.match(refused(), /2 places that a sweeper left were taken up by nobody: sweep-1:bare-1, sweep-1:bare-3/);
+  run(t, audit(), { 'sweep-1': LISTS, 'sweep-2': { round: [], claims: [], took: ['sweep-1:bare-1', 'sweep-1:bare-3'] } }, 5).ok();
+});
+
+test('a run that was opened before is not asked against what', (t) => { run(t, audit(), { 'sweep-1': LISTS }, 4).ok(); });

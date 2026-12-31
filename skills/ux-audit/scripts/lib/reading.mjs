@@ -6,8 +6,10 @@ import { claimsOf } from './claims.mjs';
 import { stepsOf } from './order.mjs';
 
 /** What a run is asked for, kept in its run.json: one that was opened before a thing was asked for is not refused for the lack of it.
- * 2: read by somebody who did not write it. 3: one order over every finding, pictures that were held, what a sweeper left, the work of a month, what was not real. */
-export const ASKS = 3;
+ * 2: read by somebody who did not write it. 3: one order over every finding, pictures that were held, what a sweeper left, the work of a month, what was not real.
+ * 4: why what stands after the first ten steps can wait.
+ * 5: a list against what belongs in it, two things together, and against what a list or a saved thing was held that is called fine; where the map has papers or the run has a circles.json: the circles, what was expected of each, the papers, and why the rest was not carried to its end. */
+export const ASKS = 5;
 export const asksOf = (run) => readJson(path.join(run, 'run.json'), {}).asks ?? 1;
 
 /** What was written by those who hold the report against something, and not by those who saw the product. */
@@ -157,6 +159,7 @@ function layOut(run, data) {
   (Array.isArray(data.keep) ? data.keep : []).forEach((k, i) => line(`keep[${i}]`, k?.says ?? k));
   rows(data.handoffs).forEach((h, i) => { whole(`handoffs[${i}]`, h, ['what', 'sees', 'back', 'why']); out.push(`  (${text(h.from)} to ${text(h.to)}${names(h.between).length ? `, ${h.between.join(' to ')}` : ''}: ${text(h.result)}${names(h.findings).length ? `, ${h.findings.join(', ')}` : ''})`); });
   stepsOf(data).forEach((s, i) => { whole(`next.order[${i}]`, s, ['title', 'why']); out.push(`  (this one mend is said to settle ${s.findings.join(', ')})`); });
+  if (text(data.next?.until)) line('next.until', data.next.until);
   for (const when of ['now', 'decide', 'later']) names(data.next?.[when]).forEach((x, i) => line(`next.${when}[${i}]`, x));
   rows(data.calendar).forEach((l, i) => { whole(`calendar[${i}]`, l, ['what', 'not', 'moved']); out.push(names(l.played).length ? `  (every ${text(l.every)}, said to be played in ${l.played.join(', ')})` : `  (every ${text(l.every)}, not played)`); });
   for (const field of ['pretended', 'boundaries', 'lessons']) names(data[field]).forEach((x, i) => line(`${field}[${i}]`, x));

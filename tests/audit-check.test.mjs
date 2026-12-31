@@ -172,10 +172,21 @@ test('a full run says what was tried on every screen from the one list, and what
   assert.match(out, /nobody tried twice, offline\b/, 'only what is missing is named');
   passes(t, audit({ round: [screen({ tried: others }), screen({ screen: 'רשימה', tried: { sight: 'ok', twice: ['U1'] } })], round_not: { offline: 'הדף נטען מחדש בלי רשת' } }));
   refused(t, audit({ round: [screen({ tried }), screen({ screen: 'רשימה', tried: { twice: 'ok' } }), screen({ screen: 'חיפוש', tried: { none: 'ok' } })] }), 'round: 2 screens on which something was tried and nobody looked at them whole ("sight"): רשימה, חיפוש');
+  passes(t, audit({ round: [screen({ tried }), screen({ screen: 'רשימה', tried: { sight: 'ok' } }), screen({ screen: 'רשימה', tried: { list: 'ok' } })] }));
   refused(t, audit({ round: [screen({ tried: { ...tried, twice: ['U9'] } })] }), 'U9');
   refused(t, audit({ round: [screen({ tried: { ...tried, twice: 'maybe', dance: 'ok' } })] }), 'round[0].tried.twice', 'round[0].tried.dance');
   refused(t, audit({ round: [screen({ screen: '', role: '' })] }), 'round[0].screen', 'round[0].role');
   refused(t, audit({ round: [screen({ tried: others })], round_not: { offline: '' } }), 'round_not.offline');
+});
+
+test('a list against what belongs in it and two things together are asked for, and a run that was opened before them is not asked', (t) => {
+  const { list, both, ...before } = Object.fromEntries(ACTS.map((a) => [a, 'ok'])), round = [{ screen: 'כרטיס קריאה', role: 'מוקדנית', tried: before }];
+  assert.deepEqual([list, both], ['ok', 'ok']);
+  assert.match(refused(t, audit({ round }), 'round: nobody tried'), /nobody tried both, list on any screen/);
+  const b = bench(t), at = b.start('full'), about = `${at}/run.json`;
+  b.files({ 'run.json': { ...b.read(about), asks: 4 } }, at);
+  b.fill(at, audit({ round }));
+  assert.match(b.tool('check', at), /^ok/);
 });
 
 test('one module is gone over by the same list, a look at what changed is not, and neither is what could not be run at all', (t) => {

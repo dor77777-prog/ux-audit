@@ -15,11 +15,23 @@ const SAID = [['title'], ['where'], ['from'], ['to'], ['got', 'happened', 'what'
 /** The same of a line that was written before the screen was opened. */
 const NEED = [['role'], ['area'], ['line'], ['answer'], ['where'], ['got']];
 
+/** What was said of one line of a table: the name of a claim in the same file, or a reason, which is more than a word. */
+const isAnswer = (says, claims) => typeof says === 'string' && (/^[A-Z]{1,2}\d+$/.test(says.trim()) ? (Array.isArray(claims) ? claims : []).some((c) => c?.id === says.trim()) : says.trim().split(/\s+/).length > 2);
+
 const words = (item, said = SAID) => (isObject(item) ? said.map((names) => names.map((n) => item[n]).find((v) => typeof v === 'string' && v.trim())).filter(Boolean).join(' · ') : String(item ?? '')).replace(/\s+/g, ' ').trim();
+
+/** The tables that the hands made by many acts of their own (sift, probe, trace, roam): {tables: Map of name and content, broken: ["tables/sift-desk-1.json"]}. */
+export function tablesOf(run) {
+  const folder = path.join(run, 'tables'), tables = new Map(), broken = [];
+  for (const file of existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith('.json')).sort() : []) {
+    try { tables.set(file.slice(0, -'.json'.length), JSON.parse(readFileSync(path.join(folder, file), 'utf8'))); } catch { broken.push(`tables/${file}`); }
+  }
+  return { tables, broken };
+}
 
 /** {claims: [{id: "S4:2", says, weight}], broken: ["results/S4.json"]}. A checker's own claims are those of others, tried again. */
 export function claimsOf(run) {
-  const folder = path.join(run, 'results'), claims = [], broken = [];
+  const folder = path.join(run, 'results'), claims = [], broken = [], answers = new Map();
   for (const file of existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith('.json')).sort() : []) {
     const name = file.slice(0, -'.json'.length);
     let data;
@@ -30,6 +42,7 @@ export function claimsOf(run) {
       continue;
     }
     if (isObject(data?.after) && Array.isArray(data.after.missed)) data.missed = data.after.missed;
+    if (isObject(data?.lines)) for (const [line, says] of Object.entries(data.lines)) if (isAnswer(says, data.claims)) answers.set(line, says);
     for (const [field, before] of Object.entries(KEPT)) {
       if (!Array.isArray(data?.[field]) || (field === 'claims' && name.startsWith('check'))) continue;
       data[field].forEach((item, i) => {
@@ -40,7 +53,10 @@ export function claimsOf(run) {
       if (open) claims.push({ id: `${name}:unanswered`, says: `${open} lines of what people come for were written and not looked at`, weight: '' });
     }
   }
-  return { claims, broken };
+  /* what does not add up in a table was noted by nobody yet: a claim of whoever looked takes it, or words say why it is no fault */
+  const made = tablesOf(run);
+  for (const [name, table] of made.tables) for (const line of Array.isArray(table?.differs) ? table.differs : []) if (isObject(line) && line.n && !answers.has(`${name}:${line.n}`)) claims.push({ id: `${name}:${line.n}`, says: words(line, [['where'], ['says']]).replace(/^/, line.where || !table.where ? '' : `${table.where} · `), weight: '' });
+  return { claims, broken: [...broken, ...made.broken] };
 }
 
 /** What the round really did, by the files of those who went over the screens: [["sweep-1", ["orders.cancel"]]]. */

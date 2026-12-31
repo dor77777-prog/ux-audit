@@ -63,7 +63,7 @@ b, strong { font-weight: 640; }
 .faint { opacity: .3; }
 [dir=rtl] :is(use[href="#m-ok"], use[href="#m-gap"], use[href="#m-silent"], use[href="#m-back"]) { transform: scaleX(-1); transform-origin: center; }
 
-/* the cover: what was checked, and how far one record came */
+/* the cover: what was checked, and what came out in one sentence */
 .cover { --cut: var(--cover); background: var(--cover); color: var(--on-cover); padding: 2.5rem 1.25rem 2.25rem; }
 .cover a { color: var(--on-cover); }
 .cover :focus-visible { outline-color: var(--on-cover); }
@@ -71,15 +71,9 @@ b, strong { font-weight: 640; }
 .kicker strong { color: var(--on-cover); }
 h1 { font-size: clamp(2.25rem, 1.5rem + 3.6vw, 4rem); font-weight: 720; line-height: 1.08; margin-block-start: .625rem; }
 [dir=ltr] h1 { letter-spacing: -.025em; }
-.way { margin-block-start: 2.25rem; }
-.way li { --size: 2.25rem; align-items: center; display: flex; gap: .875rem; font-weight: 600; min-height: 4.5rem; position: relative; }
-.way li.last { min-height: var(--size); }
-.way li > span { background: var(--cover); border: 2px solid var(--t-mark); border-radius: 50%; color: var(--t-mark); display: grid; flex: none; height: var(--size); place-items: center; width: var(--size); z-index: 1; }
-.way li:not(.last) { align-items: flex-start; line-height: var(--size); }
-.way li:not(.last)::after { content: ""; inset-block: calc(var(--size) + 4px) 4px; inset-inline-start: calc(var(--size) / 2 - 1.5px); position: absolute; width: 3px; background: var(--way); }
-.way figcaption { color: var(--on-cover-soft); margin-block-start: 1.5rem; }
-.facts { border-block-start: 1px solid var(--cover-line); display: grid; gap: 1.25rem 2.5rem; margin-block-start: 2rem; padding-block-start: 1.5rem; }
-.facts dt { color: var(--on-cover-soft); font-size: .875rem; }
+.lead { font-size: clamp(1.1875rem, 1.05rem + .7vw, 1.5rem); font-weight: 500; line-height: 1.45; margin-block-start: 1.125rem; max-width: 46rem; text-wrap: pretty; }
+.cover .by { color: var(--on-cover-soft); margin-block-start: .875rem; max-width: 46rem; }
+.facts { display: grid; gap: 1.25rem 2.5rem; margin-block-end: 2rem; }
 
 /* whole: it arrived. dashed: in part. cut: nobody was told. dotted: not checked */
 .ok { --way: var(--t-mark); --across: var(--t-mark); }
@@ -105,6 +99,9 @@ h3 { font-size: 1.1875rem; }
 .lede { color: var(--soft); margin-block-start: .5rem; max-width: 44rem; }
 .sub { margin-block: 3rem 1rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .875rem; }
 .sub .stands { font-weight: 400; }
+.sub small { color: var(--soft); font-weight: 400; }
+.sort:first-of-type > .sub { margin-block-start: 1.5rem; }
+.sort:not(:has([data-weight]:not([hidden]))) { display: none; }
 
 /* small things that come back everywhere */
 .tag { --cut: var(--t-bg); align-items: center; background: var(--t-bg); border-radius: 99rem; color: var(--t); display: inline-flex; font-size: .875rem; font-weight: 600; gap: .375rem; line-height: 1.35; padding: .25rem .75rem .25rem .625rem; }
@@ -132,8 +129,23 @@ dt { color: var(--soft); font-size: .875rem; }
 .bar .b-partial { background: repeating-linear-gradient(135deg, var(--t-mark) 0 4px, var(--t-bg) 4px 7px); }
 .bar .b-untested { background: none; border: 2px dotted var(--t-mark); }
 
-/* in short */
-.lead { font-size: clamp(1.375rem, 1.1rem + 1.3vw, 1.875rem); font-weight: 600; line-height: 1.35; max-width: 48rem; }
+/* what stands closed: one row for each part, and inside it the page goes on */
+.until { border-block-start: 3px solid var(--ink); display: grid; gap: .5rem; margin-block-start: 1.5rem; padding-block-start: 1.25rem; }
+.until .stop { font-size: 1.25rem; }
+.rest { color: var(--soft); font-weight: 600; margin-block: 3.5rem .75rem; }
+.fold { padding-block-start: 0; }
+.fold + .fold { border-block-start: 1px solid var(--line); }
+.part > summary { background: var(--card); min-height: 3.5rem; padding-block: .625rem; }
+.part > summary:hover { background: var(--tint); }
+.part > summary h2 { font-size: 1.125rem; letter-spacing: 0; }
+.part > summary > .mark { grid-column: 3; }
+.rest + .fold .part > summary { border-start-start-radius: var(--round); border-start-end-radius: var(--round); }
+.fold:not(:has(+ .fold)) .part:not([open]) > summary { border-end-start-radius: var(--round); border-end-end-radius: var(--round); }
+.part > summary small { color: var(--soft); font-variant-numeric: tabular-nums; }
+.part > .inside { padding-block: 1.25rem 3rem; }
+.part > .inside > .lede:first-child { margin-block: 0 1.5rem; }
+
+/* the whole picture */
 .more { font-size: 1.0625rem; margin-block-start: .875rem; max-width: 44rem; }
 .pretended { border-inline-start: 3px solid var(--line); color: var(--soft); margin-block-start: 1.25rem; max-width: 44rem; padding-inline-start: .875rem; }
 .pretended b { color: var(--ink); font-weight: 640; }
@@ -275,6 +287,12 @@ table[role] thead { clip-path: inset(50%); height: 1px; overflow: hidden; positi
 [role=cell]::before { color: var(--soft); content: attr(data-label); font-size: .875rem; line-height: 1.7; }
 [role=cell] > span { align-items: center; display: inline-flex; flex-wrap: wrap; gap: .25rem .625rem; justify-self: start; }
 .none { color: var(--soft); }
+[role=cell].stacked { gap: .25rem; grid-template-columns: minmax(0, 1fr); }
+.differs { display: grid; gap: .25rem; }
+.differs small { color: var(--soft); font-weight: 400; }
+.expected { margin-block-start: .5rem; }
+.expected > summary { background: var(--card); border: 1px solid var(--line); border-radius: var(--round-in); grid-template-columns: minmax(0, 1fr) auto; min-height: 2.75rem; padding: .5rem .75rem; }
+.expected > p { margin-block-start: .5rem; }
 .beside [role=cell] > span:not(.tag, .none) { align-items: flex-start; flex-direction: column; }
 .legend { display: grid; gap: .375rem 1.5rem; margin-block-end: 1.5rem; }
 .legend li { color: var(--soft); }
@@ -356,11 +374,6 @@ dialog .large { display: block; height: auto; margin-inline: auto; width: min(va
 @media print, (min-width: 56rem) {
   .seats .tag { flex-wrap: nowrap; white-space: nowrap; }
   body { font-size: 1.0625rem; }
-  .way ol { display: flex; }
-  .way li:not(.last) { flex: 1; }
-  .way li, .way li:not(.last) { align-items: flex-start; flex-direction: column; gap: .625rem; line-height: 1.35; min-height: 0; padding-inline-end: 1rem; --size: 2.75rem; }
-  .way li.last { max-width: 9rem; padding-inline-end: 0; }
-  .way li:not(.last)::after { background: var(--across); height: 3px; inset-block: calc(var(--size) / 2 - 1.5px) auto; inset-inline: calc(var(--size) + 6px) 6px; width: auto; }
   .pairs > li { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
   .next.n-2 { grid-template-columns: 3fr 2fr; }
   .next.n-3 { grid-template-columns: 3fr 2fr 2fr; }
@@ -381,6 +394,10 @@ dialog .large { display: block; height: auto; margin-inline: auto; width: min(va
   .columns { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
   .beside { table-layout: fixed; }
   .beside [role=columnheader]:first-child { width: 34%; }
+  .reach + .rounds { margin-block-start: 1.25rem; }
+  .rounds { table-layout: fixed; }
+  .rounds [role=columnheader] { width: 23%; }
+  .rounds [role=columnheader]:nth-child(3) { width: 31%; }
   table[role] { display: table; } [role=rowgroup] { display: table-row-group; } thead[role=rowgroup] { display: table-header-group; } [role=row] { display: table-row; }
   [role=rowheader], [role=cell], [role=columnheader] { display: table-cell; padding: .8125rem 1.25rem .8125rem 0; text-align: start; vertical-align: top; }
   [dir=rtl] :is([role=rowheader], [role=cell], [role=columnheader]) { padding: .8125rem 0 .8125rem 1.25rem; }
@@ -471,7 +488,7 @@ dialog .large { display: block; height: auto; margin-inline: auto; width: min(va
 </style>
 </head>
 <body data-close="{{close}}">
-<a class="skip" href="#short">{{skip}}</a>
+<a class="skip" href="#{{start}}">{{skip}}</a>
 <svg width="0" height="0" aria-hidden="true"><defs>
 <symbol id="m-pass" viewBox="0 0 16 16"><circle class="full" cx="8" cy="8" r="7"/><path class="cut" d="M4.7 8.3 7 10.6l4.3-5"/></symbol>
 <symbol id="m-friction" viewBox="0 0 16 16"><circle class="full" cx="8" cy="8" r="7"/><path class="cut" d="M3.9 8.2c1.4-2.3 2.7-2.3 4.1 0s2.7 2.3 4.1 0"/></symbol>
@@ -519,7 +536,7 @@ dialog .large { display: block; height: auto; margin-inline: auto; width: min(va
   let clear = () => {};
 
   // the filter of the findings
-  const filter = one('.filter'), rows = all('#found details');
+  const filter = one('.filter'), rows = all('#found [data-weight]');
   if (filter) {
     const picks = all('select', filter), button = one('button', filter), output = one('output', filter), words = filter.dataset;
     const seen = () => rows.filter((r) => !r.hidden), whole = () => seen().every((r) => r.open);
@@ -541,15 +558,17 @@ dialog .large { display: block; height: auto; margin-inline: auto; width: min(va
     sift();
   }
 
-  // a link to a row opens it
+  // a link to a row or to a part opens it, and everything around it
   const lead = (hash) => {
     const at = hash.length > 1 && document.getElementById(hash.slice(1));
-    if (!at) return;
+    if (!at) return null;
     if (at.hidden) clear();
-    if (at.matches('details')) at.open = true;
+    for (let d = one(':scope > .part', at) ?? at.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    return at;
   };
-  addEventListener('hashchange', () => lead(location.hash));
-  lead(location.hash);
+  const come = () => lead(location.hash)?.scrollIntoView();
+  addEventListener('hashchange', come);
+  come();
 
   // a picture opens large where it stands, so the row of large ones at the end is only for a page without a script
   const last = one('#pictures');

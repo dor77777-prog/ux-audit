@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { Problem, clock, isObject, readJson, writeJson, writeWhole } from './base.mjs';
+import { known } from './known.mjs';
 import { changeLedger, inState, ledgerOf, lineOf, nextNumber } from './ledger.mjs';
 import { mapOf, waiting } from './map.mjs';
 import { peopleOf, personLine } from './people.mjs';
@@ -56,10 +57,20 @@ export function start(root, { mode, area, language }) {
   if (here.length) out.push('test people that exist from before:', ...here.map(personLine));
   const map = mapOf(home), left = map && waiting(home, map);
   if (left?.never.length) out.push(`no run has played yet: ${left.never.join(', ')}`);
-  if (left?.old.length > 1) out.push(`played the longest ago: ${left.old.slice(0, 5).join(', ')}`);
   const audits = auditsOf(home);
+  if (audits.length) out.push(...nextInWords(root, home));
   out.push(...useInWords(map, audits), ...metInWords(audits));
   return out.join('\n');
+}
+
+/** The first five of where to go next. A run opens also when this cannot be told: then it is left out. */
+function nextInWords(root, home) {
+  try {
+    const next = known(root, home).next.slice(0, 5);
+    return next.length ? ['where to go next, and the plan answers it (audit.mjs known says all):', ...next.map((n) => `  ${n.name}${n.title !== n.name ? ` (${n.title})` : ''}: ${n.why}`)] : [];
+  } catch (error) {
+    return [`where to go next could not be told: ${String(error.message).split('\n')[0]}`];
+  }
 }
 
 /** The folder of a run, by its path, by its name, or the one that is open when none is named. */

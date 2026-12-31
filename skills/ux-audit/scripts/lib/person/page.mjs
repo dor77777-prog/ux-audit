@@ -5,16 +5,129 @@
 export function inEveryDocument() {
   const tell = (what) => { try { window.__uxTell(what); } catch { /* the page is going */ } };
   const ask = (input) => { window.__uxFile = input; tell('file'); };
-  addEventListener('click', (event) => {
+  const clicked = (event) => {
     const at = event.composedPath()[0];
     if (at instanceof HTMLInputElement && at.type === 'file') { event.preventDefault(); ask(at); return; }
     const link = event.composedPath().find((n) => n instanceof HTMLAnchorElement);
     if (link && /^(mailto|tel|sms|whatsapp):/i.test(link.getAttribute('href') ?? '')) { event.preventDefault(); tell(`program ${link.protocol}`); }
-  }, true);
+  };
+  addEventListener('click', clicked, true);
+  /* out of a closed shadow tree the window hears only of its holder: there it is listened inside */
+  const attach = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function (how, ...rest) {
+    const root = attach.call(this, how, ...rest);
+    if (how?.mode === 'closed') root.addEventListener('click', clicked, true);
+    return root;
+  };
   /* a field that is made by the page and never put in it */
   const click = HTMLInputElement.prototype.click;
   HTMLInputElement.prototype.click = function () { return this.type === 'file' && !this.isConnected ? ask(this) : click.call(this); };
-  window.print = () => tell('print');
+  /* What would come out of the printer is taken at the very moment, as it is then: a page often takes it away right after. It is drawn into a file later */
+  /* an address in a file of rules counts from that file, and here they stand in the paper: it is written out whole */
+  const whole = (text, from) => (from ? text.replace(/url\("(?!#|[a-z][\w+.-]*:)((?:[^"\\]|\\.)*)"\)/gi, (as, at) => { try { return `url("${new URL(at, from).href}")`; } catch { return as; } }) : text);
+  const rulesOf = (sheets) => sheets.map((sheet) => {
+    try { const text = whole([...sheet.cssRules].map((r) => r.cssText).join('\n'), sheet.href), media = sheet.media?.mediaText; return media ? `@media ${media} {${text}}` : text; } catch { return sheet.href ? `@import url("${sheet.href}");` : ''; }
+  });
+  /* The copy is made in a document that nobody shows: there a picture, a film or a frame is not asked for, and what the page listens to at its `body` stays the page's
+     own. It is given what the page holds and its markup does not: what was typed, what was drawn, the pictures and the frames as they stand (nothing is asked of the
+     product a second time), and the parts in shadow trees. `missing`: something of another site, which nobody here can read */
+  const inert = document.implementation.createHTMLDocument('');
+  const fill = (from, to, missing) => {
+    const originals = [...from.querySelectorAll('*')], copies = [...to.querySelectorAll('*')];
+    originals.forEach((el, i) => {
+      const twin = copies[i];
+      if (!twin) return;
+      /* what leads on, fetches ahead or runs has no place on paper */
+      if (el.matches('script, noscript, track, meta[http-equiv], link:not([rel~="stylesheet" i]), :is(video, audio) > source')) { twin.remove(); return; }
+      for (const { name } of [...twin.attributes]) if (name.startsWith('on')) twin.removeAttribute(name);
+      if (el.localName === 'canvas' || (el.localName === 'img' && el.complete && el.naturalWidth)) {
+        const picture = el.localName === 'img' ? twin : inert.createElement('img');
+        try {
+          let drawn = el;
+          if (el.localName === 'img') {
+            drawn = document.createElement('canvas');
+            drawn.width = el.naturalWidth;
+            drawn.height = el.naturalHeight;
+            drawn.getContext('2d').drawImage(el, 0, 0);
+          }
+          const data = drawn.toDataURL();
+          if (el.localName === 'canvas') {
+            for (const { name, value } of el.attributes) picture.setAttribute(name, value);
+            picture.style.width = `${el.clientWidth}px`;
+            picture.style.height = `${el.clientHeight}px`;
+            twin.replaceWith(picture);
+          } else {
+            picture.removeAttribute('srcset');
+            picture.parentElement?.localName === 'picture' && picture.parentElement.querySelectorAll('source').forEach((source) => source.remove());
+          }
+          picture.setAttribute('src', data);
+        } catch { /* a picture of another site stays as it is, and is asked for */ }
+      } else if (el.localName === 'img' && el.complete) for (const name of ['src', 'srcset']) twin.removeAttribute(name);
+      else if (el.localName === 'video' || el.localName === 'audio') twin.removeAttribute('src');
+      else if (el.localName === 'object' || el.localName === 'embed') {
+        const drawing = (el.contentDocument ?? el.getSVGDocument?.())?.documentElement;
+        if (drawing?.localName === 'svg') {
+          const picture = inert.createElement('img');
+          picture.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(drawing))}`;
+          picture.style.width = `${el.clientWidth}px`;
+          picture.style.height = `${el.clientHeight}px`;
+          twin.replaceWith(picture);
+        } else { for (const name of ['src', 'data']) twin.removeAttribute(name); missing.push('part'); }
+      } else if (el.localName === 'iframe' || el.localName === 'frame') {
+        const inner = el.contentDocument;
+        for (const name of ['src', 'srcdoc']) twin.removeAttribute(name);
+        if (inner?.documentElement && el.localName === 'iframe') twin.setAttribute('srcdoc', paperOf(inner, missing).html);
+        else missing.push('frame');
+      } else if (el.localName === 'textarea') twin.textContent = el.value;
+      else if (el.localName === 'select') [...twin.options].forEach((o, n) => o.toggleAttribute('selected', el.options[n].selected));
+      else if (el.localName === 'input') {
+        if (el.type === 'checkbox' || el.type === 'radio') twin.toggleAttribute('checked', el.checked);
+        else if (el.type !== 'password' && el.type !== 'file') twin.setAttribute('value', el.value);
+      }
+      if (el.shadowRoot) {
+        const holder = inert.createElement('template');
+        holder.setAttribute('shadowrootmode', 'open');
+        for (const node of el.shadowRoot.childNodes) holder.content.append(holder.content.ownerDocument.importNode(node, true));
+        fill(el.shadowRoot, holder.content, missing);
+        const style = inert.createElement('style');
+        style.textContent = rulesOf([...el.shadowRoot.adoptedStyleSheets ?? []]).join('\n');
+        holder.content.append(style);
+        twin.prepend(holder);
+      }
+      if (el.hasAttribute('data-ux-secret')) { twin.textContent = '[hidden]'; twin.removeAttribute('value'); }
+    });
+  };
+  const paperOf = (doc = document, missing = []) => {
+    const copy = inert.importNode(doc.documentElement, true);
+    fill(doc.documentElement, copy, missing);
+    /* the rules that a page wrote by a program stand in no element: all that can be read are written out, in their order */
+    const rules = rulesOf([...doc.styleSheets, ...(doc.adoptedStyleSheets ?? [])]);
+    for (const el of copy.querySelectorAll('style, link[rel~="stylesheet" i]')) el.remove();
+    const head = copy.querySelector('head') ?? copy.insertBefore(inert.createElement('head'), copy.firstChild);
+    const style = inert.createElement('style'), base = inert.createElement('base'), imports = rules.filter((r) => r.startsWith('@import'));
+    style.textContent = [...imports, ...rules.filter((r) => !r.startsWith('@import'))].join('\n');
+    base.href = doc.baseURI;
+    head.prepend(base);
+    head.append(style);
+    return { title: doc.title, html: `<!doctype html>${copy.outerHTML}`, ...(missing.length ? { partial: true } : {}) };
+  };
+  window.print = () => {
+    dispatchEvent(new Event('beforeprint'));
+    let paper = null;
+    try { paper = JSON.stringify(paperOf()); } catch { /* said all the same */ }
+    /* a window or a frame that was opened for the printing may be gone before it is heard: the page that opened it says it */
+    let host = window;
+    try { const above = (window.opener ?? window).top; if (above.__uxTell) host = above; } catch { /* another site */ }
+    try { host.__uxTell(`print ${paper ?? ''}`); } catch { /* the page is going */ }
+    dispatchEvent(new Event('afterprint'));
+  };
+  /* what somebody can draw in is often a box that only listens: it is noted when it begins to */
+  window.__uxDraws = new WeakSet();
+  const listen = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (type, ...rest) {
+    if (this instanceof Element && /^(pointerdown|mousedown|touchstart)$/.test(type)) window.__uxDraws.add(this);
+    return listen.call(this, type, ...rest);
+  };
   const picker = HTMLInputElement.prototype.showPicker;
   if (picker) HTMLInputElement.prototype.showPicker = function () { return this.type === 'file' ? ask(this) : picker.call(this); };
   /* the system's own windows of files cannot be played: to the page they were closed again */
@@ -67,7 +180,13 @@ export function inARealPlace(shut, shutAt) {
   watch(document);
   const plainly = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function attachShadow(how) { const root = plainly.call(this, how); watch(root); return root; };
-  navigator.sendBeacon = () => true;
+  /* A page may save by a beacon as well. It goes the way of any request that outlives its page, so that it is judged and told like one; here no answer of it was ever heard either */
+  const sends = window.fetch;
+  navigator.sendBeacon = (address, body) => {
+    if ((typeof body === 'string' ? new Blob([body]).size : body?.size ?? body?.byteLength ?? 0) > 65536) return false;
+    sends.call(window, new URL(address, document.baseURI).href, { method: 'POST', body, keepalive: true, credentials: 'include' }).catch(() => undefined);
+    return true;
+  };
   /* whether somebody did something in this page yet: the browser's own word for it goes along to the next page */
   for (const kind of ['pointerdown', 'keydown', 'input']) addEventListener(kind, () => { window.__uxPressed = true; }, true);
 }
@@ -97,7 +216,7 @@ export async function lastLook(context, { ux, originOf, realOf, settled, goesOut
       const headers = Object.fromEntries(Object.entries(e.request.headers).map(([k, v]) => [k.toLowerCase(), v])), text = bytes.toString('utf8'), tick = ux.tick += 1;
       const body = ['GET', 'HEAD', 'OPTIONS'].includes(method) ? '' : (hasPostData && !bytes.length) || (text.includes('\ufffd') && !/^multipart\//i.test(headers['content-type'] ?? '')) ? null : text;
       /* the same act at the same address, with a slash more or over https: it is still the one that was let go */
-      said = goesOn ? was.said : { ...await settled({ method, url, headers, body, beacon: e.resourceType === 'Ping', from: was?.said }), tick, asked: Date.now() };
+      said = goesOn ? was.said : { ...await settled({ method, url, headers, body, beacon: e.resourceType === 'Ping', page: !!was?.said.page && e.resourceType === 'Document', from: was?.said }), page: !!was?.said.page && e.resourceType === 'Document', tick, asked: Date.now() };
       if (!goesOn) goesOut(url, said, tick, method);
       if (e.redirectedRequestId && said.go) { ux.hops.push({ key: `${method} ${url}`, said }); if (said.kind === 'read' && place.level !== 'space') ux.open.set(said, { url, from: Date.now() }); }
       if (ux.hops.length > 500) ux.hops.shift();
@@ -153,9 +272,9 @@ export async function lastLook(context, { ux, originOf, realOf, settled, goesOut
 }
 
 /** Once for a browser: what may be reached, what may go out to a real place, and everything the page says behind the scenes. */
-export async function setup(page, { origins, script, places, book, eyes, closing, shut, shutAt, inside: known = [], signed, unread }, { judge, frame, lastLook, insideOf, readHeads, notePressed }) {
+export async function setup(page, { origins, script, places, book, eyes, closing, shut, shutAt, stash, inside: known = [], signed, unread }, { judge, frame, lastLook, insideOf, readHeads, notePressed }) {
   const context = page.context();
-  const ux = { said: [], held: [], told: [], secrets: [], pending: new Map(), seen: new Map(), places, sent: [], made: [], reading: new Set(), reads: new Map(), making: new Set(), waiting: [], known: new Map(), fresh: [], pages: new Map(), slow: new Map(), tick: 0, workers: new Map(), heldAt: 0, stamps: [], hops: [], lines: 0, madeAt: {}, acts: [], open: new Map(), refused: new Set() };
+  const ux = { said: [], held: [], told: [], secrets: [], pending: new Map(), seen: new Map(), places, sent: [], made: [], reading: new Set(), reads: new Map(), making: new Set(), waiting: [], known: new Map(), fresh: [], pages: new Map(), slow: new Map(), tick: 0, workers: new Map(), heldAt: 0, stamps: [], hops: [], lines: 0, madeAt: {}, acts: [], open: new Map(), refused: new Set(), fell: [] };
   context.__ux = ux;
   /* a business of the check inside a living system: person/inside.mjs */
   ux.space = insideOf?.(context, ux, { judge, readHeads });
@@ -173,7 +292,25 @@ export async function setup(page, { origins, script, places, book, eyes, closing
   const say = (text) => { if (ux.said.length < 200) ux.said.push(`${Date.now() - ux.heldAt < 3000 ? 'after something was held by the check: ' : ''}${text}`.slice(0, 400)); };
   const key = (request) => `${request.method()} ${request.url().split('?')[0]}`;
 
-  await context.exposeBinding('__uxTell', (_, what) => (what.startsWith('worker ') ? ux.workers.set(what.split(' ').slice(2).join(' '), what.split(' ')[1]) : ux.told.push(what)));
+  /* What the product makes as a file is saved aside as it comes: a download of the page or of a tab, a file that a viewer shows, and what was sent to the printer */
+  ux.files = []; ux.saving = new Map(); ux.late = new WeakSet(); ux.papers = [];
+  let saved = 0;
+  ux.keep = (name, how, save, partial) => {
+    const item = { name, how, at: `${stash}/${how}-${Date.now()}-${saved += 1}`, ...(partial ? { partial } : {}) };
+    const work = save(item.at).then(() => ux.files.push(item), () => ux.files.push({ name, how, failed: true })).finally(() => ux.saving.delete(work));
+    ux.saving.set(work, name);
+    return work;
+  };
+  const downloads = (tab) => tab.on('download', (d) => ux.keep(d.suggestedFilename(), 'download', (path) => d.saveAs(path)));
+  await context.exposeBinding('__uxTell', (_, what) => {
+    if (what.startsWith('worker ')) ux.workers.set(what.split(' ').slice(2).join(' '), what.split(' ')[1]);
+    else if (what.startsWith('print ')) {
+      let paper = null;
+      try { paper = JSON.parse(what.slice(6)); } catch { /* it could not be taken */ }
+      ux.papers.push(paper ?? { title: '' });
+    /* what the hands say of themselves goes the same way, and no page can say it */
+    } else if (!/^(signed|padded|coming) /.test(what)) ux.told.push(what);
+  });
   await context.addInitScript(`(${script})()`);
   await context.route((url) => !inside(url.href), (route) => {
     const request = route.request();
@@ -200,13 +337,13 @@ export async function setup(page, { origins, script, places, book, eyes, closing
     return text.includes('\ufffd') && !/^multipart\//i.test(type) ? null : text;
   };
   const verdicts = new Map();
-  const whatOf = ({ method, url, headers, body, beacon }) => ({ method, url, type: headers['content-type'], body, override: headers['x-http-method-override'] ?? headers['x-http-method'] ?? headers['x-method-override'], action: !!headers['next-action'], beacon, scope: scopeOf(headers) });
+  const whatOf = ({ method, url, headers, body, beacon, page }) => ({ method, url, type: headers['content-type'], body, override: headers['x-http-method-override'] ?? headers['x-http-method'] ?? headers['x-method-override'], action: !!headers['next-action'], beacon, page, scope: scopeOf(headers) });
   const verdictOf = (ask, place) => judge(whatOf(ask), place);
   /* what is told of a request that was judged. What was held is told also after a page that asks on and on */
   const goesOut = (url, said, tick, method) => {
     if (said.go && said.kind === 'read' && method === 'GET') return;
     const place = realOf(url);
-    if (ux.sent.length < (said.go ? 500 : 2500)) ux.sent.push({ kind: said.kind, go: said.go, what: said.what, ...(said.fields ? { fields: said.fields } : {}), ...(place.level === 'space' ? { space: place.space.name } : {}) });
+    if (ux.sent.length < (said.go ? 500 : 2500)) ux.sent.push({ kind: said.kind, go: said.go, what: said.what, ...(said.fields ? { fields: said.fields } : {}), ...(place.level === 'space' ? { space: place.space.name } : {}), at: said.asked });
     if (said.go && said.went) ux.acts = [...ux.acts.slice(-200), tick];
     if (said.go && said.kind === 'made') ux.madeAt[originOf(url)] ??= tick;
   };
@@ -274,6 +411,8 @@ export async function setup(page, { origins, script, places, book, eyes, closing
   /* what the route let go, as the last look will meet it again */
   ux.keyOf = (method, url, bytes) => `${method} ${url.replace(/#.*$/, '')} ${bytes?.length ? bytes.toString('base64') : ''}`;
   const stamp = (request, said) => { ux.stamps = ux.stamps.filter((s) => Date.now() - s.at < 20000); ux.stamps.push({ key: ux.keyOf(request.method(), request.url(), request.postDataBuffer()), said, at: Date.now() }); };
+  /* the page of a tab itself, and not a frame in it: a tab that was only just opened has no frame to ask yet, and it is one too */
+  const isPage = (request) => { if (!request.isNavigationRequest()) return false; try { return !request.frame().parentFrame(); } catch { return true; } };
   await context.route((url) => inside(url.href) && !!realOf(url.href), async (route) => {
     const request = route.request(), tick = ux.tick += 1;
     let said = { go: false, kind: 'unread', what: `${request.method()} (unknown)` };
@@ -282,14 +421,14 @@ export async function setup(page, { origins, script, places, book, eyes, closing
       const reads = ['GET', 'HEAD', 'OPTIONS'].includes(request.method());
       /* what came back until now is read first: it says what is ours */
       if (!reads && ux.reading.size) await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
-      said = await settled({ request, method: request.method(), url: request.url(), headers, body: reads ? '' : await bodyOf(request).catch(() => null), beacon: request.resourceType() === 'ping' });
+      said = await settled({ request, method: request.method(), url: request.url(), headers, body: reads ? '' : await bodyOf(request).catch(() => null), beacon: request.resourceType() === 'ping', page: isPage(request) });
     } catch { /* what cannot be judged does not go */ }
-    said = { ...said, tick, asked: Date.now() };
+    said = { ...said, page: isPage(request), tick, asked: Date.now() };
     /* what comes back is read where the run has records of the check, at whichever of its addresses. Of a business of the check inside.mjs reads it */
     if (said.go && ofTheCheck() && realOf(request.url()).level !== 'space') { verdicts.set(request, said); if (said.kind === 'read') ux.open.set(said, { url: request.url(), from: Date.now() }); }
     if (said.go && said.kind === 'read' && request.method() === 'GET') { stamp(request, said); return route.continue(); }
-    /* a page that sends by itself when it opens: nobody pressed anything in it yet */
-    if (!said.go && said.kind !== 'counts' && !request.isNavigationRequest()) {
+    /* a page that sends by itself when it opens by its address: nobody pressed anything in it yet, and no press led to it */
+    if (!said.go && said.kind !== 'counts' && !request.isNavigationRequest() && !ux.byPress) {
       const pressed = await Promise.race([Promise.resolve().then(() => request.frame().evaluate(() => window.__uxPressed === true)).catch(() => true), new Promise((done) => { setTimeout(() => done(true), 1500); })]);
       if (!pressed) said = { ...said, kind: 'itself' };
     }
@@ -305,7 +444,7 @@ export async function setup(page, { origins, script, places, book, eyes, closing
     line.onMessage((message) => {
       if (frame(message)) return server.send(message);
       ux.heldAt = Date.now();
-      if (ux.sent.length < 2500) ux.sent.push({ kind: 'write', go: false, what: `LINE ${new URL(line.url()).pathname}`, ...(realOf(line.url())?.level === 'space' ? { space: realOf(line.url()).space.name } : {}) });
+      if (ux.sent.length < 2500) ux.sent.push({ kind: 'write', go: false, what: `LINE ${new URL(line.url()).pathname}`, at: Date.now(), ...(realOf(line.url())?.level === 'space' ? { space: realOf(line.url()).space.name } : {}) });
       return undefined;
     });
   });
@@ -425,11 +564,17 @@ export async function setup(page, { origins, script, places, book, eyes, closing
     ux.seen.set(key(request), times);
     ux.pending.set(request, now);
   });
+  /* An address that did not give what was asked of it, or was held: the paper does not ask there again. And what goes wrong on a sheet of paper, which has no address of its
+     own and so gets no letters from most places, is no word of the page */
+  ux.failed = new Set(); ux.sheets = new WeakSet();
+  const onPaper = (request) => { try { return ux.sheets.has(request.frame().page()); } catch { return false; } };
+  const gave = (url, well) => { if (well) ux.failed.delete(url); else if (ux.failed.size < 5000) ux.failed.add(url); };
   const ended = (request, failed) => {
+    if (failed) gave(request.url(), false);
     const from = ux.pending.get(request), said = verdicts.get(request);
     ux.pending.delete(request);
     if (failed) { ux.open.delete(said); if (said?.erases && said.went && !said.answered) hearNothing(said, request.url()); }
-    if (!inside(request.url())) return;
+    if (!inside(request.url()) || onPaper(request)) return;
     if (failed && verdicts.has(request) && !verdicts.get(request).go) return;
     if (failed && !/ERR_ABORTED/.test(request.failure()?.errorText ?? '')) say(`failed: ${key(request)} ${request.failure()?.errorText ?? ''}`);
     if (from && Date.now() - from > 2000) say(`slow ${((Date.now() - from) / 1000).toFixed(1)}s: ${key(request)}`);
@@ -443,11 +588,32 @@ export async function setup(page, { origins, script, places, book, eyes, closing
     if (request.isNavigationRequest() && !request.redirectedFrom()) ux.pages.set(origin, (ux.pages.get(origin) ?? 0) + 1);
     if (response.status() === 429 || headers['cf-mitigated'] === 'challenge') ux.slow.set(origin, Number(headers['retry-after']) || 0);
   });
-  context.on('response', (response) => { if (response.status() >= 400 && inside(response.url())) say(`${response.status()} ${key(response.request())}`); });
-  context.on('console', (message) => { if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) say(`console: ${message.text()}`); });
+  context.on('response', (response) => gave(response.url(), response.status() < 400));
+  context.on('response', (response) => { if (response.status() >= 400 && inside(response.url()) && !onPaper(response.request())) say(`${response.status()} ${key(response.request())}`); });
+  /* A saving that the server refused (500 and above), with the moment at which it was asked for: a program that walks counts it to its step. Counting of visitors is no saving */
+  context.on('response', (response) => {
+    const request = response.request();
+    if (response.status() < 500 || ['GET', 'HEAD', 'OPTIONS'].includes(request.method()) || request.resourceType() === 'ping' || !inside(response.url()) || onPaper(request) || ux.fell.length >= 200) return;
+    if (/\/(analytics|telemetry|metrics|beacons?|tracking|track|sentry|otlp|rum|monorail|pixel|csp-reports?|_log|[gj]\/collect)(\/|$)/i.test(new URL(response.url()).pathname)) return;
+    ux.fell.push({ at: ux.pending.get(request) ?? Date.now(), status: response.status() });
+  });
+  context.on('console', (message) => { if (message.type() === 'error' && !message.text().startsWith('Failed to load resource') && !ux.sheets.has(message.page())) say(`console: ${message.text()}`); });
   context.on('weberror', (error) => say(`page error: ${error.error().message}`));
-  context.on('page', (tab) => tab.on('download', (d) => ux.told.push(`download ${d.suggestedFilename()}`)));
-  page.on('download', (d) => ux.told.push(`download ${d.suggestedFilename()}`));
+  /* who gives no place to keep them in (the quick look) takes its downloads by itself */
+  if (stash) {
+    context.on('page', downloads);
+    downloads(page);
+  }
+  /* with a window a file that is only shown is no download: the browser's own viewer fetches it, and what it was given is kept */
+  let shown = 'file.pdf';
+  if (stash) context.on('response', async (response) => {
+    if (!/^application\/pdf/i.test(response.headers()['content-type'] ?? '')) return;
+    const url = response.url();
+    if (!url.startsWith('chrome-extension:')) { shown = `${url.split(/[?#]/)[0].split('/').pop() || 'file'}`.replace(/(\.pdf)?$/i, '.pdf'); return; }
+    const bytes = await response.body().catch(() => null);
+    if (!bytes?.subarray(0, 5).toString().startsWith('%PDF-')) return;
+    ux.files.push({ name: shown, how: 'tab', data: bytes.toString('base64') });
+  });
   return true;
 }
 
@@ -567,8 +733,135 @@ export function readFocus() {
   return { editable, date: /^(date|time|datetime-local|month|week)$/.test(at.type) };
 }
 
-/** Marks whatever shows a secret, so that the picture covers it. */
-export function markSecrets({ secrets, focused }) {
+/**
+ * What in this document somebody could draw a signature in: a canvas, a drawing that listens to a finger or a mouse, or an empty box that does. What is slid, moved or pressed
+ * listens too, and is none. With `pen`, { pad, box, points }: at which of these points of the window a pen that is put down meets that pad, and nothing that lies over it.
+ */
+export function padsHere(pen) {
+  const CONTROL = 'a[href], button, input, select, textarea, label, summary, [role=button], [role=link], [role=slider], [role=textbox], [contenteditable=""], [contenteditable=true], [draggable=true]';
+  const up = (el) => el.parentElement ?? el.getRootNode().host ?? null;
+  const holds = (a, b) => { for (let at = b; at; at = at.parentNode ?? at.host) if (at === a) return true; return false; };
+  /* a listener that a page or a library put there: as a property, or under a name of the library's own */
+  const hears = (el, ...kinds) => {
+    const props = Object.entries(el).find(([key]) => key.startsWith('__reactProps'))?.[1] ?? {};
+    return kinds.some((kind) => el[`on${kind}`] || el[`$$${kind}`] || el[`__${kind}`] || Object.keys(props).some((name) => name.toLowerCase() === `on${kind}` && props[name]));
+  };
+  const listens = (el) => !!window.__uxDraws?.has(el) || hears(el, 'pointerdown', 'mousedown', 'touchstart');
+  /* two that lie one on the other are one thing to the eye: the layers of a drawing, and what holds them */
+  const same = (a, b) => { const [r, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()]; return ['left', 'top', 'right', 'bottom'].every((side) => Math.abs(r[side] - q[side]) <= 12); };
+  const edge = (el) => !el || el.matches('html, body');
+
+  if (pen) {
+    const { pad, box, points } = pen, r = pad.getBoundingClientRect();
+    if (!pad.isConnected || !pad.checkVisibility({ visibilityProperty: true })) return points.map(() => false);
+    let whole = pad;
+    while (!edge(up(whole)) && same(up(whole), pad)) whole = up(whole);
+    const hand = (el) => getComputedStyle(el).cursor === 'pointer', pressed = (el) => el.matches(CONTROL) || hears(el, 'click') || (hand(el) && !hand(whole)) || (listens(el) && !same(el, pad));
+    return points.map((point) => {
+      const x = point.x - box.x + r.left, y = point.y - box.y + r.top;
+      let hit = document.elementFromPoint(x, y);
+      while (hit?.shadowRoot) {
+        const inner = hit.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === hit) break;
+        hit = inner;
+      }
+      if (!hit || x < r.left - 1 || x > r.right + 1 || y < r.top - 1 || y > r.bottom + 1) return false;
+      /* the pad lets the pen through to what it stands in */
+      if (holds(hit, pad)) return true;
+      const layer = hit.closest('canvas, svg');
+      if (layer && same(layer, pad) && !layer.closest(CONTROL)) return true;
+      if (!holds(whole, hit)) return false;
+      for (let at = hit; at !== whole && at !== pad; at = up(at)) if (pressed(at)) return false;
+      return true;
+    });
+  }
+
+  const roots = [document];
+  for (let i = 0; i < roots.length; i += 1) for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  const areaOf = (el) => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+  /* a drawing that nobody listens to is a picture */
+  const isHeard = (svg) => { for (let at = svg; !edge(at) && areaOf(at) <= 2 * areaOf(svg); at = up(at)) if (listens(at)) return true; return false; };
+  const isBox = (el, r) => listens(el) && r.height >= 80 && !el.matches('html, body') && !el.querySelector(`${CONTROL}, img, video, iframe`) && !/[\p{L}\p{N}]/u.test(el.innerText ?? '') && !/grab|pointer|move|resize/.test(getComputedStyle(el).cursor);
+  return roots.flatMap((root) => [...root.querySelectorAll('*')]).filter((el) => {
+    const r = el.getBoundingClientRect(), svg = el.localName === 'svg' && !el.ownerSVGElement;
+    /* a drawing of the size of an icon is none */
+    if (r.width < 100 || r.height < 40 || el.closest(CONTROL) || !el.checkVisibility({ visibilityProperty: true })) return false;
+    return el.localName === 'canvas' || (svg ? isHeard(el) : isBox(el, r));
+  });
+}
+
+/**
+ * The text without the secret. A value of under four signs stands in half the numbers of a page, so it is hidden only where it stands as a word of its own. One sign is not
+ * hidden at all: the place where it was hidden would say which it is.
+ */
+export function hideSecret(text, secret) {
+  if ([...secret].length < 2) return text;
+  const forms = [secret, encodeURIComponent(secret)];
+  if ([...secret].length >= 4) return forms.reduce((out, form) => out.split(form).join('[hidden]'), text);
+  return forms.reduce((out, form) => out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), '[hidden]'), text);
+}
+
+/**
+ * The keys of a pad in this document that bear this sign: none, one, or several that cannot be told apart. A key is something that is pressed, is seen now, and whose own words,
+ * or name for a machine, are exactly the sign. It is of a pad where keys of at least five other digits stand in the document: a lone "5" of a later page is no key. Of several,
+ * the one is taken whose smallest box with those digits lies inside the box of every other. With no sign: every sign that the keys here bear.
+ */
+export function padKeys(sign) {
+  const CONTROL = 'a[href], button, input[type=button], input[type=submit], input[type=reset], summary, label, [role=button], [role=menuitem], [role=option], [role=gridcell]';
+  const up = (el) => el.parentElement ?? el.getRootNode().host ?? null;
+  const holds = (a, b) => { for (let at = b; at; at = at.parentNode ?? at.host) if (at === a) return true; return false; };
+  const bare = (text) => {
+    const all = String(text ?? '').replace(/[\s\u00ad\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ''), [, digit, under] = /^(\d)(\+|\p{L}{2,5})$/u.exec(all) ?? [];
+    if (!digit) return all;
+    /* "2 ABC", the key of a telephone: the letters under a digit follow one another in the ABC, and those of "2 days" do not */
+    const codes = [...under.toUpperCase()].map((c) => c.codePointAt(0));
+    return new Set(codes).size === codes.length && Math.max(...codes) - Math.min(...codes) <= codes.length ? digit : all;
+  };
+  const hand = (el) => !!el && getComputedStyle(el).cursor === 'pointer';
+  const pressed = (el) => {
+    const props = Object.entries(el).find(([key]) => key.startsWith('__reactProps'))?.[1] ?? {};
+    return el.matches(CONTROL) || ['click', 'pointerdown', 'mousedown', 'touchstart'].some((kind) => el[`on${kind}`] || el[`$$${kind}`] || el[`__${kind}`])
+      || Object.keys(props).some((name) => /^on(click|pointerdown|mousedown|touchstart)$/i.test(name) && props[name]) || !!window.__uxDraws?.has(el) || (hand(el) && !hand(up(el)));
+  };
+  const hitAt = (x, y) => {
+    let hit = document.elementFromPoint(x, y);
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    return hit;
+  };
+  const roots = [document];
+  for (let i = 0; i < roots.length; i += 1) for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  const keys = [];
+  for (const el of roots.flatMap((root) => [...root.querySelectorAll('*')])) {
+    const names = [el.getAttribute('aria-label'), el.matches('input') ? el.value : el.innerText].map(bare).filter((name) => [...name].length === 1);
+    if (names.length && pressed(el) && el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) keys.push({ el, names });
+  }
+  /* a key and what stands inside it are one */
+  const outer = keys.filter((key) => !keys.some((other) => other !== key && holds(other.el, key.el) && key.names.every((name) => other.names.includes(name))));
+  if (sign === null) return outer.flatMap((key) => key.names);
+  const digits = [...new Set(outer.flatMap((key) => key.names))].filter((name) => /^\d$/.test(name) && name !== sign);
+  if (digits.length < 5) return [];
+  const seen = outer.filter(({ el, names }) => {
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (!names.includes(sign) || r.width < 2 || r.height < 2 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || el.matches(':disabled, [aria-disabled=true]')) return false;
+    const hit = hitAt(x, y);
+    return !!hit && holds(el, hit);
+  });
+  if (seen.length < 2) return seen.map((key) => key.el);
+  const boxOf = (el) => { let at = up(el); while (up(at) && !digits.every((d) => outer.some((key) => key.names.includes(d) && holds(at, key.el)))) at = up(at); return at; };
+  const boxes = seen.map(({ el }) => ({ el, box: boxOf(el) }));
+  const inner = boxes.find((one) => boxes.every((other) => other === one || (other.box !== one.box && holds(other.box, one.box))));
+  return inner ? [inner.el] : boxes.map((one) => one.el);
+}
+
+/**
+ * Marks whatever shows a secret, so that the picture covers it. A secret of one sign is not looked for, and one of under four only as a word of its own: a cover on every "4"
+ * blacks out the page, and on the keys of a pad it says which. With `echo`, a pad was pressed just now: what shows the beginning of the code is covered too, also sign by sign.
+ */
+export function markSecrets({ secrets, focused, echo }) {
   const roots = [document];
   for (let i = 0; i < roots.length; i += 1) for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
   if (focused) {
@@ -577,11 +870,20 @@ export function markSecrets({ secrets, focused }) {
     at?.setAttribute('data-ux-secret', '');
   }
   if (!secrets.length) return;
-  const has = (text) => secrets.some((s) => String(text).includes(s));
+  const has = (text) => secrets.some((s) => {
+    if ([...s].length >= 4) return String(text).includes(s);
+    return [...s].length > 1 && new RegExp(`(?<![\\p{L}\\p{N}])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(String(text));
+  });
+  /* one box to a sign: none of them holds the code, and what stands around them does */
+  const boxed = (el) => {
+    if (!el.children.length || el.matches('html, body') || el.querySelector('button, a[href], input, select, textarea, [role=button]')) return false;
+    const shown = String(el.textContent).replace(/[\s•●*_·-]/g, '');
+    return secrets.some((s) => [...s].length >= 4 && shown === s) || (!!echo && [...shown].length > 1 && echo.startsWith(shown));
+  };
   for (const root of roots) {
     for (const el of root.querySelectorAll('*')) {
       const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('');
-      if (has(own) || (typeof el.value === 'string' && has(el.value))) el.setAttribute('data-ux-secret', '');
+      if (has(own) || (typeof el.value === 'string' && has(el.value)) || boxed(el) || (!!echo && [...own.trim()].length > 1 && echo.startsWith(own.trim()))) el.setAttribute('data-ux-secret', '');
     }
   }
 }
@@ -593,20 +895,43 @@ export function markSecrets({ secrets, focused }) {
 export async function act(page, order, fns) {
   const context = page.context();
   const ux = context.__ux;
+  /* A window of the system that opens in the middle leaves the answer of an act empty, and the act goes on when the window was answered. Nobody hears it any more then, nor
+     one after which another began: it does nothing more on the page and empties nothing, and what it heard of waits for the next one */
+  const mine = ux.turn = (ux.turn ?? 0) + 1;
+  ux.asking ??= new WeakSet();
+  if (!ux.asking.has(page)) { ux.asking.add(page); page.on('dialog', () => { if (ux.at === page) ux.asked = ux.turn; }); }
+  ux.at = page;
+  /* what a page that a press led to sends as it loads belongs to that press. One that is opened by its address (coming in, anew, back) sends by itself */
+  if (['tap', 'click', 'key', 'sign', 'pad', 'choose'].includes(order.kind)) ux.byPress = true;
+  else if (['reload', 'back', 'record'].includes(order.kind)) ux.byPress = false;
+  const unheard = () => ux.asked === mine || ux.turn !== mine;
   /* what is allowed is read anew for each act: what others of this check made meanwhile, and what the lead opened or closed */
   if (order.places) { ux.places = order.places; ux.space?.take(order.places, order.inside, {}, order.insideTo); }
   await ux.write().catch(() => undefined);
+  const hidden = (text) => ux.secrets.reduce((out, s) => fns.hideSecret(out, s), String(text));
+  /* What a pad sends at each press holds one sign. In what was heard until the next telling, every sign that the pad offers is starred where it stands alone: were the signs
+     of the code starred and no others, the stars would say which they are */
+  const clean = (text) => (ux.padSigns ?? []).reduce((out, sign) => [sign, encodeURIComponent(sign)].reduce((t, form) => t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), '*'), out), hidden(text));
+  const sentOut = () => ux.sent.splice(0).map((s) => ({ ...s, what: clean(s.what), ...(s.fields ? { fields: s.fields.map(clean) } : {}) }));
   /* the lines of the book are taken along only where they could not be written beside the door */
-  const drained = async () => {
+  const drained = async (more = () => ({})) => {
+    /* a file that is still coming is waited for once and told once: one that never ends would hold up whatever comes after it */
+    const coming = [...ux.saving.keys()].filter((work) => !ux.late.has(work));
+    if (coming.length) await Promise.race([Promise.all(coming), new Promise((done) => { setTimeout(done, 8000); })]);
     const lost = await ux.write().then(() => false, () => true);
-    return { sent: ux.sent.splice(0), made: lost ? ux.made.splice(0) : [], read: lost ? ux.fresh.splice(0, 5000) : [], pages: [...ux.pages].splice(0), slow: [...ux.slow].splice(0), ...ux.space?.drain(), ...(ux.pages.clear(), ux.slow.clear(), {}) };
+    for (const work of coming) if (ux.saving.has(work) && !ux.late.has(work)) { ux.late.add(work); ux.told.push(`coming ${ux.saving.get(work)}`); }
+    if (unheard()) return {};
+    return { ...more(), files: order.kind === 'drain' ? [] : ux.files.splice(0), sent: sentOut(), made: lost ? ux.made.splice(0) : [], read: lost ? ux.fresh.splice(0, 5000) : [], pages: [...ux.pages].splice(0), slow: [...ux.slow].splice(0), ...ux.space?.drain(), ...(ux.pages.clear(), ux.slow.clear(), {}) };
   };
   if (order.kind === 'drain') {
+    /* before an end: what is on its way is waited for a little, so that what was held of it is told */
+    for (const until = Date.now() + (order.rest ?? 0); Date.now() < until && [...ux.pending.keys()].some((request) => request.method() !== 'GET');) await context.pages().at(-1).waitForTimeout(100);
     await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
     return await drained();
   }
   let tab = context.pages().at(-1);
-  const tabsBefore = context.pages().length;
+  /* as many as the last act that was heard told of: one that opened after a window of the system was answered is new to the person all the same */
+  const tabsBefore = ux.tabs ?? context.pages().length;
   const result = {};
   const quiet = (promise, other) => promise.catch(() => other);
   const each = async (fn, arg) => Promise.all(tab.frames().map((frame) => quiet(frame.evaluate(fn, arg), undefined).then((value) => ({ frame, value }))));
@@ -634,7 +959,214 @@ export async function act(page, order, fns) {
       for (const g of found) groups.push({ text: g.text, boxes: g.boxes.map((b) => (b && b[0] + at.x < size.width && b[1] + at.y < size.height ? [b[0] + at.x, b[1] + at.y, b[2], b[3]] : null)) });
     };
     for (const frame of tab.frames().slice(0, 30)) await read(frame, { x: 0, y: 0 });
+    await fileFields(groups, size);
     return { groups };
+  }
+
+  /* The words that the browser itself writes on a field for a file (its button, and "no file" or the name) are in no node that the page can read, and
+     differ with the language of the browser: they are asked of the browser, with where each is drawn. A field that is not seen gives none. */
+  async function fileFields(groups, size) {
+    /* a frame of another site is drawn by a process of its own, and is asked by itself */
+    const asked = [{ target: tab, at: { x: 0, y: 0 } }];
+    for (const frame of tab.frames().slice(1, 30)) asked.push({ target: frame, at: null });
+    for (const { target, at: given } of asked) {
+      const session = await quiet(context.newCDPSession(target), null);
+      if (!session) continue;
+      let at = given;
+      if (!at) {
+        const element = await quiet(target.frameElement(), null), box = element && await quiet(element.boundingBox(), null);
+        if (box) {
+          const inset = await element.evaluate((el) => ({ x: el.clientLeft, y: el.clientTop }));
+          at = { x: box.x + inset.x, y: box.y + inset.y };
+        }
+      }
+      const tree = at && await quiet(session.send('DOM.getDocument', { depth: -1, pierce: true }), null);
+      const fields = [], nodes = tree ? [tree.root] : [];
+      while (nodes.length) {
+        const node = nodes.pop();
+        const type = node.nodeName === 'INPUT' && node.attributes?.findIndex((a, i) => i % 2 === 0 && a === 'type');
+        if (node.nodeName === 'INPUT' && type >= 0 && node.attributes[type + 1].toLowerCase() === 'file') fields.push(node);
+        else nodes.push(...[...node.children ?? [], ...node.shadowRoots ?? [], ...(node.contentDocument ? [node.contentDocument] : [])].reverse());
+      }
+      for (const field of fields.slice(0, 30)) {
+        const quad = async (nodeId) => (await quiet(session.send('DOM.getContentQuads', { nodeId }), null))?.quads[0];
+        const outer = (await quiet(session.send('DOM.getBoxModel', { nodeId: field.nodeId }), null))?.model.border;
+        if (!outer) continue;
+        const parts = [];
+        for (const part of field.shadowRoots?.[0]?.children ?? []) {
+          const value = part.attributes?.indexOf('value') ?? -1;
+          const text = value >= 0 ? part.attributes[value + 1] : (part.children ?? []).map((c) => c.nodeValue).join('');
+          const q = text.trim() && await quad(part.nodeId);
+          if (!q) continue;
+          const xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]];
+          const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+          parts.push({ text, box: [x, y, w, h], middle: [x + w / 2 - outer[0], y + h / 2 - outer[1]] });
+        }
+        const object = parts.length && (await quiet(session.send('DOM.resolveNode', { nodeId: field.nodeId }), null))?.object;
+        if (!object) continue;
+        const said = (await quiet(session.send('Runtime.callFunctionOn', { objectId: object.objectId, returnByValue: true, arguments: [{ value: parts.map((p) => p.middle) }], functionDeclaration: String(fileFieldSeen) }), null))?.result.value;
+        if (!said) continue;
+        parts.forEach(({ text, box: [x, y, w, h] }, i) => {
+          const left = x + at.x, top = y + at.y;
+          if (!said.seen[i] || left < 0 || top < 0 || left >= size.width || top >= size.height) return;
+          groups.push({ text, boxes: Array.from({ length: text.length }, () => [left, top, w, h]), beside: said.beside });
+        });
+      }
+      await quiet(session.detach());
+    }
+  }
+
+  /* in the page, on the field: which of those places shows it (nothing lies over it, and it is not cut away), and the words that stand beside it */
+  function fileFieldSeen(middles) {
+    if (!this.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || this.closest('[data-ux-secret]')) return null;
+    const own = this.getBoundingClientRect();
+    const seen = middles.map(([dx, dy]) => {
+      let el = this, x = own.left + dx, y = own.top + dy;
+      for (;;) {
+        if (el.getRootNode().elementFromPoint(x, y) !== el) return false;
+        /* out of a shadow tree, and out of a frame whose page may be read */
+        const root = el.getRootNode(), frame = root.host ? null : el.ownerDocument.defaultView.frameElement;
+        if (root.host) el = root.host;
+        else if (frame) {
+          const r = frame.getBoundingClientRect();
+          x += r.left + frame.clientLeft;
+          y += r.top + frame.clientTop;
+          el = frame;
+        } else return true;
+      }
+    });
+    const tidy = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
+    const holds = (node) => node === this || node.contains(this);
+    const by = this.getAttribute('aria-labelledby');
+    let beside = tidy([...this.labels ?? []].map((l) => [...l.childNodes].filter((n) => !holds(n)).map((n) => n.textContent).join(' ')).join(' ')) || tidy(this.getAttribute('aria-label'))
+      || tidy(by?.split(/\s+/).map((id) => this.getRootNode().getElementById?.(id)?.textContent ?? '').join(' '));
+    for (let node = this.previousSibling, n = 0; !beside && node && n < 4; node = node.previousSibling, n += 1) {
+      if (node.nodeType === 1 && node.matches('input, select, textarea, button')) break;
+      beside = tidy(node.textContent);
+    }
+    return { seen, beside: (beside || tidy(this.title)).slice(-80) };
+  }
+
+  /* The signature: the box by the words or at the point, brought into the window, and the line drawn in it as a finger or a mouse would */
+  async function sign() {
+    const view = tab.viewportSize(), found = [];
+    for (const frame of tab.frames().slice(0, 30)) {
+      const list = await quiet(frame.evaluateHandle(fns.padsHere, null), null);
+      if (!list) continue;
+      for (const item of (await quiet(list.getProperties(), new Map())).values()) {
+        const el = item.asElement(), box = el && await quiet(el.boundingBox(), null);
+        if (box && box.x < view.width && box.x + box.width > 0) found.push({ el, box, frame, drawing: await quiet(el.evaluate((node) => /^(canvas|svg)$/.test(node.localName)), false) });
+      }
+    }
+    const away = ({ x, y }, box) => Math.hypot(Math.max(box.x - x, 0, x - box.x - box.width), Math.max(box.y - y, 0, y - box.y - box.height));
+    /* A canvas or a drawing first, and a box that only listens where there is none. One that is as large as the window is a background more often than a box to sign in: it is
+       taken when there is nothing else */
+    const rank = (point, { box, drawing }) => (box.width >= view.width * 0.95 && box.height >= view.height * 0.9 ? 10_000 : 0) + (drawing ? 0 : 1000) + away(point, box);
+    const chosen = new Set();
+    for (const point of order.near) {
+      const near = found.filter((pad) => away(point, pad.box) <= (order.exact ? 0 : 320)).sort((a, b) => rank(point, a) - rank(point, b) || a.box.width * a.box.height - b.box.width * b.box.height);
+      if (near.length) chosen.add(near[0]);
+    }
+    if (chosen.size === 0) { result.pad = false; return; }
+    if (chosen.size > 1) { result.pads = [...chosen].map(({ box }) => ({ x: box.x + box.width / 2, y: box.y + Math.min(box.height, view.height) / 2 })); return; }
+    let [{ el, box, frame: home }] = [...chosen];
+    if (box.y < 0 || box.y + box.height > view.height || box.x < 0 || box.x + box.width > view.width) {
+      await quiet(el.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'nearest' })));
+      await tab.waitForTimeout(300);
+      box = await quiet(el.boundingBox(), box);
+    }
+    const left = Math.max(box.x, 0), top = Math.max(box.y, 0), width = Math.min(box.x + box.width, view.width) - left, height = Math.min(box.y + box.height, view.height) - top;
+    const edge = { x: Math.max(4, width * 0.06), y: Math.max(4, height * 0.08) };
+    const strokes = order.strokes.map((stroke) => stroke.map(([x, y]) => ({ x: left + edge.x + x * (width - 2 * edge.x), y: top + edge.y + y * (height - 2 * edge.y) })));
+    /* at which of these points the pen would meet the pad now, in its own document and through every frame around it */
+    const meets = async (points) => {
+      const now = await quiet(el.boundingBox(), null);
+      let on = now ? await quiet(home.evaluate(fns.padsHere, { pad: el, box: now, points }), []) : [];
+      for (let frame = home; frame.parentFrame(); frame = frame.parentFrame()) {
+        const holder = await quiet(frame.frameElement(), null), around = holder && await quiet(holder.boundingBox(), null);
+        const free = around ? await quiet(holder.evaluate((node, { box: at, points: list }) => { const r = node.getBoundingClientRect(); return list.map((p) => node.getRootNode().elementFromPoint(p.x - at.x + r.left, p.y - at.y + r.top) === node); }, { box: around, points }), []) : [];
+        on = on.map((is, i) => is && !!free[i]);
+      }
+      return on;
+    };
+    const finger = order.touch ? await context.newCDPSession(tab) : null;
+    const touch = (type, point) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+    let drawn = 0, why = null;
+    for (const stroke of strokes) {
+      if (unheard()) { why = 'window'; break; }
+      /* what stands under the pen is looked at anew each time: the page may have gone on with the stroke before. The pen begins on the pad and is lifted on it */
+      const on = await meets(stroke), [first, ...rest] = stroke.slice(0, on.lastIndexOf(true) + 1);
+      if (!on[0]) { why = 'over'; break; }
+      drawn += 1;
+      if (finger) await touch('touchStart', first);
+      else { await tab.mouse.move(first.x, first.y); await tab.mouse.down(); }
+      /* a pad takes its points at its own pace: they are not given all at once */
+      for (const point of rest) {
+        if (unheard()) break;
+        await (finger ? touch('touchMove', point) : tab.mouse.move(point.x, point.y));
+        await tab.waitForTimeout(12);
+      }
+      await (finger ? touch('touchEnd') : tab.mouse.up());
+      await tab.waitForTimeout(80);
+    }
+    if (finger) await quiet(finger.detach());
+    /* it is told like a word of the page, so that it is not lost where a window of the system took the answer of this act */
+    if (drawn) ux.told.push(`signed ${JSON.stringify({ x: left + width / 2, y: top + height / 2, width: box.width, height: box.height, drawn, of: strokes.length, why })}`);
+    result.pad = drawn ? true : 'covered';
+  }
+
+  /* Where in the window a press would meet the key with this sign, through every frame around it: a point for each that there is */
+  async function keysAt(sign) {
+    const view = tab.viewportSize(), points = [];
+    for (const home of tab.frames().slice(0, 30)) {
+      const list = await quiet(home.evaluateHandle(fns.padKeys, sign), null);
+      if (!list) continue;
+      for (const item of (await quiet(list.getProperties(), new Map())).values()) {
+        const el = item.asElement(), box = el && await quiet(el.boundingBox(), null);
+        if (!box) continue;
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        let free = point.x >= 0 && point.y >= 0 && point.x < view.width && point.y < view.height;
+        for (let frame = home; free && frame.parentFrame(); frame = frame.parentFrame()) {
+          const holder = await quiet(frame.frameElement(), null), around = holder && await quiet(holder.boundingBox(), null);
+          free = !!around && await quiet(holder.evaluate((node, { at, p }) => { const r = node.getBoundingClientRect(); return node.getRootNode().elementFromPoint(p.x - at.x + r.left, p.y - at.y + r.top) === node; }, { at: around, p: point }), false);
+        }
+        if (free) points.push(point);
+      }
+    }
+    return points;
+  }
+
+  /* The code on a pad of buttons, one press after the other. The page is looked at anew before each: it may be drawn again, and in another order. Nothing that is told says which sign */
+  async function pressPad() {
+    const { signs } = order;
+    ux.secrets.push(signs.join(''));
+    const offered = await Promise.all(tab.frames().slice(0, 30).map((frame) => quiet(frame.evaluate(fns.padKeys, null), [])));
+    ux.padSigns = [...new Set([...'0123456789', ...offered.flat()])];
+    let pressed = 0, why = '';
+    for (const sign of new Set(signs)) if ((await keysAt(sign)).length > 1) why = 'twice';
+    for (const sign of why ? [] : signs) {
+      if (unheard()) { why = 'window'; break; }
+      const points = await keysAt(sign);
+      if (points.length !== 1) { why = points.length ? 'twice' : 'missing'; break; }
+      started = Date.now();
+      await quiet(order.touch ? tab.touchscreen.tap(points[0].x, points[0].y) : tab.mouse.click(points[0].x, points[0].y));
+      pressed += 1;
+      /* as long as a person takes to find the next key, and as long as the page is busy with this one */
+      for (let shape = '', since = Date.now(); !unheard() && Date.now() - started < 3000;) {
+        await tab.waitForTimeout(100).catch(() => undefined);
+        tab = context.pages().at(-1);
+        const now = await quiet(tab.evaluate(() => `${document.readyState} ${document.body?.innerText.length} ${document.body?.getElementsByTagName('*').length}`), String(Date.now()));
+        if (now !== shape) { shape = now; since = Date.now(); }
+        if (![...ux.pending].some(([request, from]) => from >= started && own(request)) && Date.now() - since >= 250 && !now.startsWith('loading')) break;
+      }
+    }
+    /* the key that was pressed last stays lit under the pointer and the cursor, and the picture would show which it was */
+    if (pressed && !unheard()) {
+      await quiet(tab.mouse.move(0, 0));
+      await each(() => { let at = document.activeElement; while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement; if ([...(at?.innerText ?? at?.value ?? '').trim()].length === 1 || at?.getAttribute('aria-label')?.length === 1) at.blur(); });
+    }
+    /* told like a word of the page, so that it is not lost where a window of the system took the answer of this act */
+    ux.told.push(`padded ${JSON.stringify({ pressed, of: signs.length, why })}`);
   }
 
   const sized = async () => {
@@ -642,7 +1174,18 @@ export async function act(page, order, fns) {
     if (width !== order.viewport.width || height !== order.viewport.height) await tab.setViewportSize(order.viewport);
   };
   await sized();
-  const started = Date.now();
+  const heard = (...more) => ({ said: [...ux.said.splice(0).map(clean), ...more], held: ux.held.splice(0).map((h) => ({ ...h, url: clean(h.url) })), told: ux.told.splice(0), fell: ux.fell.splice(0) });
+  /* many acts in one: a step of `probe`, or a page of `trace`. They rest, look and take their pictures by themselves */
+  if (['form', 'record'].includes(order.kind)) {
+    const seen = await fns[order.kind](tab, order, { ux, quiet, clean, unheard, ...fns });
+    if (unheard()) return {};
+    if (ux.reading.size) await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
+    tab = context.pages().at(-1);
+    await ux.space?.look(tab.mainFrame());
+    return { [order.kind]: seen, ...await drained(() => { ux.tabs = context.pages().length; return heard(); }) };
+  }
+  const own = (request) => (ux.seen.get(`${request.method()} ${request.url().split('?')[0]}`)?.length ?? 0) < 3;
+  let started = Date.now();
   let slow = null;
   if (order.kind === 'tap' || order.kind === 'click') {
     const once = () => (order.kind === 'tap' ? tab.touchscreen.tap(order.x, order.y) : tab.mouse.click(order.x, order.y));
@@ -652,10 +1195,12 @@ export async function act(page, order, fns) {
       if (slow) await quiet(slow.send('Network.emulateNetworkConditions', { offline: false, latency: 500, downloadThroughput: -1, uploadThroughput: -1 }));
     }
     await once();
-    if (order.twice) { await tab.waitForTimeout(150); await quiet(once()); }
+    if (order.twice && !unheard()) { await tab.waitForTimeout(150); await quiet(once()); }
   }
+  else if (order.kind === 'sign') await sign();
+  else if (order.kind === 'pad') await pressPad();
   else if (order.kind === 'key') {
-    for (let i = 0; i < (order.times ?? 1); i += 1) await tab.keyboard.press(order.key);
+    for (let i = 0; i < (order.times ?? 1) && !unheard(); i += 1) await tab.keyboard.press(order.key);
   }
   else if (order.kind === 'type' || order.kind === 'secret') {
     const open = (await each(fns.readFocus)).some((f) => f.value?.editable || f.value?.date);
@@ -706,13 +1251,14 @@ export async function act(page, order, fns) {
   }
 
   /* the wait until the page rests */
-  const own = (request) => (ux.seen.get(`${request.method()} ${request.url().split('?')[0]}`)?.length ?? 0) < 3;
-  const asking = () => [...ux.pending].some(([request, from]) => from >= started && own(request));
+  /* what the answer to a window of the system set loose belongs to that answer: `order.from` is when it was given */
+  const asking = () => [...ux.pending].some(([request, from]) => from >= (order.from ?? started) && own(request));
   if (order.kind !== 'look') {
     let shape = '';
     let since = Date.now();
     for (;;) {
       await tab.waitForTimeout(150).catch(() => undefined);
+      if (unheard()) break;
       tab = context.pages().at(-1);
       const now = await quiet(tab.evaluate(() => `${document.readyState} ${document.body?.innerText.length} ${document.body?.getElementsByTagName('*').length} ${!!document.querySelector('[aria-busy="true"]')} ${document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)}`), String(Date.now()));
       if (now !== shape) { shape = now; since = Date.now(); }
@@ -722,6 +1268,7 @@ export async function act(page, order, fns) {
   }
 
   if (slow) await quiet(slow.detach());
+  if (unheard()) return {};
 
   /* a tab that was opened to the outside holds nothing: it goes */
   for (const extra of context.pages().slice(1)) if (['', 'about:blank'].includes(extra.url()) || extra.url().startsWith('chrome-error:')) await quiet(extra.close());
@@ -739,16 +1286,33 @@ export async function act(page, order, fns) {
   const focus = (await each(fns.readFocus)).map((f) => f.value).find((v) => v?.choices);
   if (focus && ['tap', 'click', 'key'].includes(order.kind)) result.choices = focus.choices;
 
-  await each(fns.markSecrets, { secrets: ux.secrets });
+  await each(fns.markSecrets, { secrets: ux.secrets, ...(order.kind === 'pad' ? { echo: order.signs.join('') } : {}) });
   /* a page that sticks out sideways, right to left, is drawn white by a browser with no window: the picture is cut at the window, as the eye is */
   const png = await tab.screenshot({ scale: 'device', type: 'png', timeout: 8000, style: 'html,body{overflow-x:clip!important}', mask: tab.frames().map((f) => f.locator('[data-ux-secret]')) });
   result.png = png.toString('base64');
-  const clean = (text) => ux.secrets.reduce((out, s) => out.split(s).join('[hidden]').split(encodeURIComponent(s)).join('[hidden]'), text);
-  result.said = ux.said.splice(0).map(clean);
-  if (Date.now() - started > 2000 && order.kind !== 'wait' && !order.twice) result.said.push(`the page took ${((Date.now() - started) / 1000).toFixed(1)}s to rest`);
-  result.held = ux.held.splice(0).map((h) => ({ ...h, url: clean(h.url) }));
-  result.told = ux.told.splice(0);
+  /* What was sent to the printer is drawn into a PDF on a sheet of its own, which is closed again: the person never sees it. The sheet asks the product for nothing but the
+     pictures, the rules and the letters that stand in no copy, and never where nothing was given before. Whether such a one may go is judged where it always is */
+  const drawnWith = (route) => {
+    const request = route.request(), draws = request.method() === 'GET' && ['image', 'stylesheet', 'font'].includes(request.resourceType());
+    return draws && !ux.failed.has(request.url()) ? route.fallback() : route.abort('aborted');
+  };
+  while (ux.papers.length && !unheard()) {
+    const paper = ux.papers.shift();
+    const name = `${hidden(paper.title ?? '').trim() || 'print'}.pdf`;
+    if (!paper.html) { ux.files.push({ name, how: 'print', failed: true }); continue; }
+    const sheet = await quiet(context.newPage(), null);
+    if (!sheet || !await quiet(sheet.route(() => true, drawnWith).then(() => true), false)) { ux.files.push({ name, how: 'print', failed: true }); await quiet(sheet?.close() ?? Promise.resolve()); continue; }
+    ux.sheets.add(sheet);
+    await quiet(sheet.setContent(hidden(paper.html), { waitUntil: 'load', timeout: 6000 }));
+    await ux.keep(name, 'print', (path) => sheet.pdf({ path, format: 'A4' }), paper.partial);
+    await quiet(sheet.close());
+    await quiet(tab.bringToFront());
+  }
+  const rested = Date.now() - started;
   if (ux.reading.size) await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
   await ux.space?.look(tab.mainFrame());
-  return Object.assign(result, await drained());
+  const told = await drained(() => (ux.tabs = result.tabs, heard(...(rested > 2000 && order.kind !== 'wait' && !order.twice ? [`the page took ${(rested / 1000).toFixed(1)}s to rest`] : []))));
+  /* all of it was told: a later "4" of the page is a number like any other */
+  if (told.told) delete ux.padSigns;
+  return Object.assign(result, told);
 }

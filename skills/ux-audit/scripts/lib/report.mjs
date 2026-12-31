@@ -2,6 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Problem, readJson, writeJson, writeWhole } from './base.mjs';
+import { circlesOf } from './circles.mjs';
+import { ASKS_CIRCLES } from './circles-check.mjs';
 import { compare } from './compare.mjs';
 import { worksOf } from './work.mjs';
 import { toldOf, voicesOf } from './group.mjs';
@@ -72,7 +74,7 @@ export function report(folder) {
   if (newer) data.updated = updated;
   const marked = asksOf(folder) >= 3 && markSuggestions(data);
   if (counted.length || moved || newer || marked) writeJson(path.join(folder, 'audit.json'), data);
-  const page = makePage(data, { picture: (file) => forReport(path.join(folder, file)), runs: compare(home, { upTo: name }), voices: voicesOf(folder), works: worksOf(toldOf(folder)), models: seatModels(folder), retried, read: readOf(folder, data), map });
+  const page = makePage(data, { picture: (file) => forReport(path.join(folder, file)), runs: compare(home, { upTo: name }), voices: voicesOf(folder), works: worksOf(toldOf(folder)), models: seatModels(folder), retried, read: readOf(folder, data), map, rounds: asksOf(folder) >= ASKS_CIRCLES ? { table: circlesOf(folder) } : null });
   if (map && !existsSync(path.join(folder, 'map.json'))) writeJson(path.join(folder, 'map.json'), map);
   const file = path.join(folder, 'report.html');
   writeWhole(file, page);

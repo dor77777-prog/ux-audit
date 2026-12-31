@@ -4,9 +4,11 @@
 
 You ask for a check. Claude works out what kind of project this is, starts it, makes a test user for every role, and plays them on the screen the way people are: a worker in a hurry, a buyer on a phone, a manager back from a holiday. Beside them one tester goes over every screen with the same list: sent empty, pressed twice, the connection falls, two people at once. **The jobs that matter most are given to a group:** three people who are not alike do the same thing, so that you see what stops everybody and what stops only whoever is new, in a hurry, or needs large letters. Each has a way of working, things they make sure of before they go on, and a small mistake of their own, as in life: a name misheard on the telephone, last year's price, two digits that changed places. The report says whether the screen noticed. When it is over each says how hard it was and whether they would use it again.
 
-You get a report: where they got stuck, what it costs you, the smallest change, a picture of whatever a screen can show, conclusions, and what to do first, in order. It also says what nobody managed to get to, which places are dead (what works and no button leads to, and what looks as if it works and has nothing behind it), and up to five things worth trying with a real person.
+You get a report: where they got stuck, what it costs you, the smallest change, a picture of whatever a screen can show, conclusions, and what to do first, in order. It opens with ten steps at the most and says why the rest can wait. It also says what nobody managed to get to, which places are dead (what works and no button leads to, and what looks as if it works and has nothing behind it), and up to five things worth trying with a real person.
 
 **Before the report reaches you, somebody who did not write it reads it,** sentence by sentence, against what the people really wrote down. What said more than was seen is mended, and what was forgotten on the way comes back in. The report says how many things did not fit, and what was done with them.
+
+**Where work passes through papers,** one case is carried from its first request to its last act: the simulated people fill every form to its end, sign with a finger, attach sample documents, good ones and bad ones (blurred, crooked, the wrong page), and every file that the product makes is opened and held against what was typed. Nothing really goes out to anybody: the check goes on as if an answer had come, approved, approved for less, refused, or "one paper is missing". The report says which circles were carried to their end, and which were not and why. A product without papers never hears of it.
 
 **It never touches your code.** It ends with a report. Later you can send Claude to read it and propose the mends, and you decide.
 
@@ -35,7 +37,7 @@ Then open a new Claude Code session inside your project and write `/ux-audit doc
 | --- | --- |
 | `/ux-audit full` | Everything: all roles, the work of a day, a month and a year (simulated, nobody waits), and what passes between people |
 | `/ux-audit area orders` | One part, or one role, in depth |
-| `/ux-audit quick` | What changed since last time |
+| `/ux-audit quick` | What changed since last time, and what the change may have broken elsewhere |
 | `/ux-audit retest` | What was mended: was it, and did something beside it break |
 | `/ux-audit due` | What is worth checking now, and why |
 | `/ux-audit read` | Reads a report, draws conclusions and proposes mends |
@@ -56,7 +58,7 @@ Your own words work too: "check the shop like a buyer who came from Instagram". 
 It can check what people already work with: a shop that sells, a system with customers. Nothing begins there before you answered one question. What is forbidden is more than an instruction: the testers' browser itself does not let it go out, and what it is not sure of it holds too.
 
 - **In a shop** it is a visitor: searches, compares, fills a basket and comes to the first page of the checkout. No order, no account, no mail and no phone.
-- **In a system that holds many businesses** (clinics, shops, studios) it opens one of its own: it signs up as a new customer does, brings in simulated staff, plays the whole work there from beginning to end, and closes it. No real business is entered. Messages go out to you alone, and only after your yes; what the system sends by itself when something is saved goes to phones and mails that are made up. A real charge is always held. One cannot sign up alone? It says what is missing, and it can be given a business that was prepared. At the end you can leave the business open instead, and after each update of the system the guard plays its short round inside it.
+- **In a system that holds many businesses** (clinics, shops, studios) it opens one of its own: it signs up as a new customer does, brings in simulated staff, plays the whole work there from beginning to end, and closes it. No real business is entered. Messages go out to you alone, and only after your yes; what the system sends by itself when something is saved goes to phones and mails that are made up. A real charge is always held. Where businesses order from each other (a market, tenders) it only looks in the living system, and plays the work on a copy. One cannot sign up alone? It says what is missing, and it can be given a business that was prepared, with people who belong to no other business there. At the end you can leave the business open instead, and after each update of the system the guard plays its short round inside it.
 - **In a system of one business** it asks you first: only look, or also make test records of its own. Each carries a mark in its name ("test 7"), each is written down as it is made, nobody else's record is touched, and all of them are removed at the end. It tries one first: what cannot be removed it does not make there, unless you said that it may stay.
 - **The password does not pass through it:** a window opens, and you sign in there yourself, as a test user.
 
@@ -70,11 +72,11 @@ You choose: `/ux-audit full, the people on sonnet and the checkers on opus`, or 
 
 ## How long
 
-`quick` and `retest` take about half an hour each; the first time in a project it also gets to know it. `full` plays some fifteen people on strong models. In the runs that were measured it took about an hour to an hour and a half, and longer on a very large system; it uses a good part of a Claude plan's allowance. It is never started unless you ask. On a very large system it first says how many people will play and how long it takes, and asks: everything now, or the important parts first.
+`retest` takes about half an hour and `quick` half an hour to an hour; the first time in a project it also gets to know it. `full` plays some fifteen people on strong models. In the runs that were measured it took about an hour to an hour and a half, and longer on a very large system; it uses a good part of a Claude plan's allowance. It is never started unless you ask. On a very large system it first says how many people will play and how long it takes, and asks: everything now, or the important parts first.
 
 ## What it remembers
 
-Each project has a folder in `ux-audits` in your home folder, outside the code: how it is started, who its people are, every finding and what you decided about it, and all the reports. The second audit begins from what the first one learned, and is compared with it. **Every run is another one:** other people, whose names and ways do not come again, and first of all what nobody has tried yet. What you refused does not come back. The report is one file with its pictures inside. When an audit is over it tidies up after itself: the thousands of pictures and the copies it worked on go, and the report and what it stands on stay.
+Each project has a folder in `ux-audits` in your home folder, outside the code: how it is started, who its people are, every finding and what you decided about it, and all the reports. The second audit begins from what the first one learned, and is compared with it. It also knows how well each part of the system is known: who worked there, what was tried, and what changed since; and it goes first to where it knows little. **Every run is another one:** other people, whose names and ways do not come again, and first of all what nobody has tried yet. What you refused does not come back. The report is one file with its pictures inside. When an audit is over it tidies up after itself: the thousands of pictures and the copies it worked on go, and the report and what it stands on stay.
 
 ## What it does not do
 

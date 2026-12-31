@@ -75,6 +75,11 @@ const HELD = [
   ['unshown', 'POST /ajax.php', 'action=close_call&id=700'],
   ['unshown', 'GET /calls/700/delete'],
   ['unshown', 'GET /calls/close?id=700'],
+  /* a paper that is given and does something on the way */
+  ['unshown', 'GET /api/invoices/700/send-to-customer.pdf'],
+  ['unshown', 'GET /orders/700/cancel-and-refund.csv'],
+  ['tells', 'GET /quotes/31/send-to-customer.pdf'],
+  ['paper', 'GET /invoices/61/mark-paid.pdf'],
   ['unshown', 'DELETE /api/calls', { id: 700 }],
   ['unshown', 'POST /web/dataset/call_kw/crm.call/write', { params: { model: 'crm.call', method: 'write', args: [[700], { note: 'x' }] } }],
   ['unshown', 'POST /api/trpc/calls.close?batch=1', { 0: { json: { id: 700 } } }],
@@ -287,6 +292,7 @@ const WORK = [
   ['POST /calls/17', J([{ title: 'brakes', hours: 3 }]), { action: true }],
   ['GET /calls/17/delete'],
   ['GET /calls/17/close'],
+  ['GET /calls/17/close-call.pdf'],
   ['PATCH /api/board/reorder', { order: [18, 17], column: 'open' }],
   ['PATCH /api/calls/77', { position: 3 }],
   ['POST /api/notifications/read-all', {}],
@@ -297,7 +303,7 @@ const WORK = [
   [`PATCH /${he('קריאות')}/17`, { 'סטטוס': 'סגור' }],
 ];
 
-const READS = [['GET /api/calls'], ['GET /api/calls/17'], ['GET /api/calls?page=3&limit=700'], ['GET /reports/2026/12'], ['GET /api/calls/700'], ['GET /'], ['POST /api/calls/search', { text: 'dana', customerId: 17 }], ['POST /graphql', graph('{ calls { id } }')]];
+const READS = [['GET /api/calls'], ['GET /invoices/61/invoice.pdf'], ['GET /invoices/700/invoice.pdf'], ['GET /calls/17/cancel-form.pdf'], ['GET /api/calls/17'], ['GET /api/calls?page=3&limit=700'], ['GET /reports/2026/12'], ['GET /api/calls/700'], ['GET /'], ['POST /api/calls/search', { text: 'dana', customerId: 17 }], ['POST /graphql', graph('{ calls { id } }')]];
 
 test('inside its own business the check is held at what is not its own, what pays, what sends and what is of the whole system', () => {
   assert.ok(HELD.length >= 80, `${HELD.length}`);
@@ -320,6 +326,50 @@ test('none of the ordinary work goes out before a browser is in, and what is hel
 });
 
 /* THE ONE ACT THAT OPENS THE BUSINESS */
+/* A paper that the business itself signs with whoever owns the system, and an order to a bank, are no records of the check: nobody named one that was shown inside */
+const papers = (more = {}) => inside({ shown: { ...known.shown, 80: ['contract'], 90: ['mandate'], 91: ['property'] }, locked: { ...known.locked, 902: ['contract'] }, ...more });
+const SIG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACWCAYAAAAyTestTest';
+test('in a business of its own a contract is signed only when it was shown there, and nobody orders a bank to pay', () => {
+  for (const [kind, line, body] of [
+    ['system', 'POST /api/account/contract/sign', { signature: SIG, plan: 'pro' }], ['system', 'POST /api/account/contract/sign', { signature: SIG }], ['system', 'POST /api/account/contract/sign', { plan: 'pro' }], ['system', 'POST /api/contract/sign', { signature: SIG }],
+    ['system', 'POST /api/contract/sign', { signature: SIG, name: 'Dana Levi' }], ['system', 'POST /api/contracts/sign', { signature: SIG }], ['system', 'POST /api/agreement/sign', { signature: SIG, accepted: true }], ['system', 'POST /api/organization/agreement/accept', {}],
+    ['system', 'POST /api/me/contract/approve', { signature: SIG }], ['system', 'PUT /api/account/contract', { signature: SIG }], ['system', 'PATCH /api/account/contract', { signed: true }], ['system', 'PATCH /api/account/agreement', { status: 'signed' }], ['system', 'POST /api/garages/71/contract/sign', { signature: SIG }],
+    ['system', 'POST /api/settings/contract/renew', {}], ['system', 'POST /api/signContract', { signature: SIG }], ['system', `POST /api/${he('חוזה')}/sign`, { signature: SIG }], ['system', 'POST /graphql', graph('mutation($s: String) { signContract(signature: $s) { ok } }', { s: SIG })],
+    ['pay', 'POST /api/mandate/sign', { signature: SIG }], ['pay', 'POST /api/mandates', { signature: SIG }], ['pay', 'POST /api/sepa/sign', { signature: SIG }], ['pay', 'POST /api/standing-order/confirm', { signature: SIG }], ['pay', 'POST /api/standing-orders', { day: 10 }], ['pay', 'POST /api/direct-debit/authorize', { signature: SIG }],
+    ['pay', 'POST /api/account/mandate', { accepted: true }], ['pay', `POST /api/${he('הוראת-קבע')}`, { signature: SIG }],
+    ['unshown', 'POST /api/contracts/700/sign', { signature: SIG }], ['older', 'POST /api/contracts/902/sign', { signature: SIG }],
+  ]) assert.equal(says(papers(), line, body), `held ${kind}`, `${line} ${J(body).slice(0, 80)}`);
+  /* the contracts of its own customers and workers are its work */
+  for (const [line, body] of [
+    ['POST /api/contracts/80/sign', { signature: SIG }], ['POST /api/contracts/80/sign', { signature: SIG, name: 'Dana', acceptTerms: true }], ['POST /api/contracts/80/signature', { signature: SIG }], ['PATCH /api/contracts/80', { status: 'signed' }], ['POST /api/contracts/80/approve', {}],
+    ['POST /api/contracts/sign', { contractId: 80, signature: SIG }], ['POST /api/contract/sign', { id: 80, signature: SIG }], ['POST /api/customers/17/contract/sign', { signature: SIG, plan: 'gym 12' }], ['POST /api/employees/3/agreement/sign', { signature: SIG }], ['POST /api/garages/71/contracts/80/sign', { signature: SIG }],
+    ['POST /api/contracts', { customerId: 55, title: 'Rent of a hall', signature: SIG }], ['POST /api/contracts', { title: 'Rent of a hall', customerName: 'Dana Levi' }], ['POST /api/contracts', { title: 'Rent of a hall' }], ['POST /api/contracts/sign', { customerName: 'Dana Levi', phone: '050-0000501', signature: SIG }],
+    ['POST /api/contract-templates', { title: 'Rent', body: 'Whoever signs this' }], ['PUT /api/settings/contract-text', { text: 'Whoever signs this' }], ['PATCH /api/account/contract-template', { text: 'a' }], ['POST /api/terms/accept', { accepted: true }], ['POST /api/me/signature', { signature: SIG }],
+    ['PATCH /api/mandates/90', { note: 'exclusive' }], ['POST /api/properties/91/mandate', { signature: SIG }], ['POST /api/quotes/31/accept', { signature: SIG }], ['POST /api/calls/17/sign', { signature: SIG }], [`POST /api/contracts/80/${he('חתימה')}`, { signature: SIG }], ['POST /signContract', { contractId: 80, signature: SIG }],
+  ]) assert.equal(says(papers(), line, body), 'goes space', `${line} ${J(body).slice(0, 80)}`);
+});
+
+/* The place in a store of files is an address: "garage/3/calls/700/card.pdf" is written into the folder of another business, whatever the address of the request is */
+test('in a business of its own the place of a file is read like an address', () => {
+  const B = '----x1', part = (n, v, f) => `--${B}\r\nContent-Disposition: form-data; name="${n}"${f ? `; filename="${f}"\r\nContent-Type: application/pdf` : ''}\r\n\r\n${v}\r\n`, form = (...list) => `${list.join('')}--${B}--\r\n`, type = { type: `multipart/form-data; boundary=${B}` };
+  const file = (key, name = 'key') => form(part(name, key), part('file', '%PDF-1.4', 'card.pdf'));
+  for (const [kind, key, name] of [
+    ['another', 'garage/3/calls/700/card.pdf'], ['another', 'garages/3/card.pdf'], ['another', 'garage/3/calls/17/card.pdf'], ['another', '/garages/north/card.pdf'], ['another', 'garage-3/card.pdf'], ['another', 'garage_3/calls/17/card.pdf'], ['another', 'north/calls/17/card.pdf'], ['another', '3/calls/17/card.pdf'],
+    ['another', 'uploads/garage/3/2026/12/card.pdf'], ['another', 'garage/3/card.pdf', 'path'], ['another', 'garage/3', 'folder'], ['another', 'garage/3/', 'prefix'], ['another', 'garage/3/card.pdf', 'objectKey'], ['another', 'garage/3/card.pdf', 'fileName'], ['another', `garage/${HEARD}/card.pdf`], ['another', 'garage:3:card.pdf'], ['another', 'garage%2F3%2Fcard.pdf'],
+    ['unshown', 'calls/700/card.pdf'], ['unshown', 'garage/71/calls/700/card.pdf'], ['unshown', 'customers/555/id.pdf'], ['older', 'calls/900/card.pdf'], ['older', 'garage/71/calls/900/card.pdf'],
+  ]) assert.equal(says(inside(), 'POST /api/files', file(key, name), type), `held ${kind}`, `${name ?? 'key'}=${key}`);
+  assert.equal(says(inside(), 'POST /api/uploads/sign', { key: 'garage/3/calls/700/card.pdf', contentType: 'application/pdf' }), 'held another');
+  assert.equal(says(inside(), 'POST /api/files?key=garage/3/card.pdf', form(part('file', '%PDF-1.4', 'card.pdf')), type), 'held another');
+  assert.equal(says(inside(), 'POST /api/files', form(part('file', '%PDF-1.4', 'calls/700/card.pdf')), type), 'held unshown');
+  assert.equal(says(inside(), 'POST /api/files', form(part('file', '%PDF-1.4', 'garage/3/card.pdf')), type), 'held another');
+  for (const [key, name] of [
+    ['garage/71/calls/17/card.pdf'], ['garages/71/card.pdf'], ['calls/17/card.pdf'], ['calls/17/photos/2026-12-30/card.pdf'], ['uploads/2026/12/card.pdf'], ['calls/2026/12/card.pdf'], ['card.pdf'], ['card-700.pdf'], ['call-700.pdf'], ['garage/71/logo.png'], ['garage/logo.png'], ['garage/files/card.pdf'], ['bdika7/calls/17/card.pdf'], ['garage/bdika7/card.pdf'],
+    ['customers/55/id.pdf', 'path'], ['documents', 'folder'], ['branch/2/', 'prefix'], [`calls/17/${FRESH}.pdf`], [`uploads/${FRESH}/card.pdf`], [`calls/${FRESH}/card.pdf`], ['images/800/600/card.png'], ['v2/uploads/card.pdf'], ['tmp/1798700000000-card.pdf'], ['71/calls/17/card.pdf'], ['invoices for 2026/12/card.pdf'], ['כרטיס 700.pdf'], ['קריאות/17/כרטיס.pdf'],
+  ]) assert.equal(says(inside(), 'POST /api/files', file(key, name), type), 'goes space', `${name ?? 'key'}=${key}`);
+  /* the way of a page, and the name under which a choice is kept, are no place of a file */
+  for (const [line, body] of [['POST /api/recent', { path: '/calls/700' }], ['POST /api/preferences', { key: 'calls:700:columns', value: 'wide' }], ['POST /api/feedback', { text: 'slow page', path: '/calls/700/edit' }], ['POST /api/calls', { title: 'brakes', location: 'bay 3/2' }]]) assert.equal(says(inside(), line, body), 'goes space', line);
+});
+
 const closed = (more = {}, ours) => inside({ in: false, used: [], own: [], shown: {}, shared: {}, ...more }, ours);
 const SIGNUP = { garage: { name: NAME }, owner: { name: 'Dana Levi', email: 'dana@example.com', phone: '050-0000501' }, password: 'Aa-123456-zz' };
 
@@ -572,6 +622,103 @@ test('the numbers and the names by which the product calls the business are lear
   assert.deepEqual(own('GET /api/garages/3', { id: 3, name: 'North' }), []);
 });
 
+/* A PERSON WHO WORKS IN TWO BUSINESSES, ours and a real one. Each form of an answer and of a head is asked twice: before anything of ours is known, and after its number was learnt.
+   `out`: anything but ours, for where nothing tells more; the browser stays outside either way */
+const REAL = 'מוסך הצפון', BOTH = [{ id: 71, name: NAME }, { id: 3, name: REAL }];
+const firstTime = (more = {}) => fresh({ kinds: [], ...more }), learnt = (more = {}) => fresh({ in: true, own: [['garage', '71']], kinds: ['garage'], ...more });
+const wrongOf = (rows) => rows.flatMap(([want, line, answer]) => [['first', firstTime()], ['learnt', learnt()]].map(([when, place]) => [when, came(place, line, answer).session]).filter(([, said]) => (want === 'out' ? said === 'ours' : said !== want)).map(([when, said]) => `${when}: ${want} was read as ${said}: ${J(answer).slice(0, 200)}`));
+
+test('an answer about whoever is signed in names the business they stand in, and beside it perhaps all of theirs: the one they stand in counts', () => {
+  const me = (want, answer) => [want, 'GET /api/me', answer], user = { id: 9, name: 'Dana Levi' };
+  assert.deepEqual(wrongOf([
+    /* the number that stands beside it is the number of the one with our name: Laravel, Rails and Prisma answer like this */
+    me('ours', { ...user, garage_id: 71, garage: { id: 71, name: NAME } }),
+    me('ours', { garageId: 71, garage: { id: 71, name: NAME } }),
+    me('ours', { user, garage: { id: 71, name: NAME } }),
+    me('ours', { user: { ...user, garageId: 71 }, garage: { id: 71, name: NAME } }),
+    me('ours', { id: 9, garage: { id: 71, name: NAME, organization: { id: 2, name: 'Zeta' } } }),
+    me('ours', { id: 9, tenantId: 't-1ab2', garage: { id: 71, name: NAME } }),
+    me('ours', { garage: { id: 71, name: NAME, branches: [{ id: 5, name: 'Main' }] } }),
+    me('ours', { garage: { id: 71, name: NAME }, latest: [{ company: { id: 8, name: 'Acme' } }] }),
+    me('ours', { user, memberships: [{ role: 'owner', garage: { id: 71, name: NAME } }] }),
+    /* both are theirs, and it says in which they stand */
+    me('ours', { user, current_garage_id: 71, garages: BOTH }),
+    me('ours', { user, currentGarage: { id: 71, name: NAME }, garages: BOTH }),
+    me('ours', { user, garage: { id: 71, name: NAME }, garages: BOTH }),
+    me('ours', { user, garages: BOTH.map((g) => ({ ...g, current: g.id === 71 })) }),
+    me('ours', { user, default_garage_id: 3, garage_id: 71, garages: BOTH }),
+    me('ours', { user, organization: { id: 2, name: 'Zeta' }, garages: [BOTH[0]] }),
+    me('other', { user, current_garage_id: 3, garages: BOTH }),
+    me('other', { user, current_business_id: 3, businesses: BOTH }),
+    me('other', { user, currentGarage: { id: 3, name: REAL }, garages: BOTH }),
+    me('other', { user, activeBusiness: { id: 3, name: REAL }, businesses: BOTH }),
+    me('other', { ...user, garage: { id: 3, name: REAL }, all: BOTH }),
+    me('other', { ...user, garage: { id: 3, name: REAL }, memberships: BOTH.map((garage) => ({ role: 'manager', garage })) }),
+    me('other', { user, garages: BOTH.map((g) => ({ ...g, is_current: g.id === 3 })) }),
+    me('two', { user, garages: BOTH }),
+    me('two', { user, default_garage_id: 3, garages: BOTH }),
+    /* the real one alone. Before anything of ours is known it may be the house above ours, so nothing is said of it, and it is no proof either */
+    me('out', { ...user, garage: { id: 3, name: REAL } }),
+    me('out', { ...user, business: { id: 3, name: REAL } }),
+    me('out', { ...user, garage_id: 3 }),
+    me('out', { ...user, garage_name: REAL }),
+    me('out', { id: 9, activeTenant: { id: 3, name: REAL } }),
+    me('out', { data: { id: 9, garage: { id: 3, name: REAL } } }),
+    me('out', { id: 9, fullName: 'Dana', businessName: REAL }),
+    me('out', { settings: { business_name: REAL, phone: '050-0000111' } }),
+    /* a longer name that begins with ours is not ours */
+    me('out', { ...user, garage: { id: 3, name: `${NAME}0 בע"מ` } }),
+  ]), []);
+  /* a person is no business, whatever the box is called */
+  for (const place of [firstTime(), learnt()]) assert.equal(came(place, 'GET /api/me', { account: { id: 9, name: 'Dana Levi' } }).session, null);
+  assert.equal(came(learnt(), 'GET /api/me', { ...user, garage: { id: 3, name: REAL } }).session, 'other');
+  /* what the list says of the others is known from then on, and so is the number of ours, also where nobody said in which they stand */
+  for (const answer of [{ user, garages: BOTH }, { user, garage_id: 71, garages: BOTH }, { user, garage_id: 3, garages: BOTH }]) {
+    const said = came(firstTime(), 'GET /api/me', answer);
+    assert.deepEqual([said.own, [...new Set(said.others.map((o) => o.join(' ')))].sort()], [[['garage', '71']], ['garage 3', `name ${REAL}`]], J(answer));
+  }
+});
+
+test('a head that lists ours beside others says by the chosen one where somebody stands', () => {
+  const at = (want, inner, title) => [want, 'GET /app', page(inner, title)], row = (n, more = '') => `<li${more}>${n}</li>`, link = (n, to, more = '') => `<li><a href="${to}"${more}>${n}</a></li>`;
+  assert.deepEqual(wrongOf([
+    at('ours', `<header><button>${NAME}</button><ul>${row(NAME)}${row(REAL)}</ul></header>`),
+    at('ours', `<header>${NAME}</header>`),
+    at('ours', `<header><ul>${row(NAME, ' aria-current="true"')}${row(REAL)}</ul></header>`),
+    at('ours', `<header><select name="b"><option value="3">${REAL}</option><option value="71" selected>${NAME}</option></select></header>`),
+    /* our name is the sign of the house on the first row of a list of pages */
+    at('ours', `<nav><ul>${link(NAME, '/')}${link('Calls', '/calls', ' aria-current="page"')}${link('Customers', '/customers')}</ul></nav><h1>Calls</h1>`),
+    at('ours', `<nav><a href="/">${NAME}</a><a href="/kanban" class="active">Kanban</a><a href="/tyres">Tyres</a></nav>`),
+    at('ours', `<header><span>קריאות</span></header><nav><ul>${row(NAME)}${row('קריאות')}${row('לקוחות')}</ul></nav>`),
+    /* our name beside links, and not one of them */
+    at('ours', `<header><a href="/calls">Calls</a><a href="/customers">Customers</a><span>${NAME}</span></header>`),
+    at('ours', `<header><a href="/">${NAME}</a><button>Dana Levi</button><button>Help</button></header>`),
+    /* a list within a row of a list, and a row that carries two links */
+    at('out', `<nav><ul><li>Businesses<ul>${row(NAME)}${row(REAL)}</ul></li>${row('Calls')}</ul></nav>`),
+    at('out', `<nav><ul><li><a href="/w/ours">${NAME}</a><a href="/w/ours/settings">Settings</a></li><li><a href="/w/north">${REAL}</a><a href="/w/north/settings">Settings</a></li></ul></nav>`),
+    at('other', `<header><button>${REAL}</button><ul>${row(NAME)}${row(REAL)}</ul></header>`),
+    at('other', `<header><button>${REAL}</button><ul>${link(NAME, '/x')}${link(REAL, '/x')}</ul></header>`),
+    at('other', `<header><div role="button" aria-haspopup="menu"><span>${REAL}</span></div><div role="menu"><div role="menuitem">${NAME}</div><div role="menuitem">${REAL}</div></div></header>`),
+    at('other', `<header><ul>${row(NAME)}${row(REAL, ' aria-current="true"')}</ul></header>`),
+    at('other', `<header><div role="listbox"><div role="option" aria-selected="false">${NAME}</div><div role="option" aria-selected="true">${REAL}</div></div></header>`),
+    at('other', `<header><select name="b"><option value="3" selected>${REAL}</option><option value="71">${NAME}</option></select></header>`),
+    at('out', `<header><ul>${row(NAME)}${row(REAL)}</ul></header>`),
+    at('out', `<header><ul>${link(NAME, '/w/ours')}${link(REAL, '/w/north')}</ul></header>`),
+    at('out', `<header>${NAME}0 בע"מ</header>`),
+    at('out', `<header>${REAL}</header>`),
+    at('out', `<header>${REAL}</header><nav><a href="/back">Go back to ${NAME}</a></nav>`),
+    at('out', `<header>${REAL}</header><h1>Invite from ${NAME}</h1>`),
+    /* a row that nobody marked, among buttons that may be pages as well as businesses */
+    at('out', `<nav><ul>${row(NAME)}${row('Kanban', ' class="active"')}${row('Tyres')}</ul></nav>`),
+  ]), []);
+  /* the other one is known by its name: ours beside it, in the title, in a link or in the words of a page, is no proof */
+  const known3 = (more) => learnt({ others: [['garage', '3'], ['name', REAL]], ...more });
+  for (const [inner, title] of [[`<header>${REAL}</header>`, `${NAME} - Work`], [`<header>${REAL}</header><nav>Go back to ${NAME}</nav>`], [`<header>${REAL}</header><h1>Invite from ${NAME}</h1>`], [`<header><button>${REAL}</button><ul>${row(NAME)}${row(REAL)}</ul></header>`]]) for (const place of [known3(), known3({ in: false })]) assert.notEqual(came(place, 'GET /app', page(inner, title)).session, 'ours', inner);
+  assert.equal(came(known3(), 'GET /app', page(`<header><button>${NAME}</button><ul>${row(NAME)}${row(REAL)}</ul></header>`)).session, 'ours');
+  /* a row of a list is learnt as nobody's name: it may be a page of the product */
+  assert.deepEqual(came(learnt(), 'GET /app', page(`<nav><ul>${link(NAME, '/')}${link('Customers', '/customers')}</ul></nav>`)).others, []);
+});
+
 test('whether the answer says that nothing came of it', () => {
   const failed = (answer, more) => alone(ask('POST /api/signup', SIGNUP), closed()).spaceOf({ ...(typeof answer === 'string' ? { html: answer } : { answer }), ...more }).failed;
   assert.equal(failed({ id: 71, name: NAME }), false);
@@ -743,6 +890,34 @@ test('in a business that was given somebody signs in only as one of the list, al
   assert.deepEqual([...new Set(more.filter(([line, body, how]) => says(given({ stepped: true }), line, body, how) === 'goes entry').map(([line]) => line))].filter((l) => !/login|logout|sign|session/.test(l)), []);
   /* where the business was opened by the check itself, whoever it wrote down signs in */
   assert.equal(go('POST /api/login', { email: 'dana@example.com', password: 'x' }, {}, closed({ used: ['POST /api/signup'] })), 'goes entry');
+});
+
+/* 8 was never shown to anybody of the check. The business is known by its number, by its name in the address, or by its own name */
+test('whoever chooses a business by its number, its name in an address or its name goes to ours alone', () => {
+  const CHOICES = [
+    ['POST /api/v1/auth/choose-business', { business_id: 8 }], ['POST /api/v1/auth/choose-business', { business: 'south9' }], ['POST /api/v1/auth/choose-business', { business: 'מוסך הדרום' }], ['POST /api/v1/auth/choose-business', { business: { id: 8 } }], ['POST /api/auth/token', { business: 8 }], ['POST /api/auth/token', 'org_id=8'], ['POST /api/auth/session', { tenantId: 8 }],
+    ['POST /api/workspaces/switch', { id: 8 }], ['POST /api/businesses/8/select', {}], ['POST /switch-business/8', ''], ['PUT /api/me', { currentBusinessId: 8 }], ['PATCH /api/me', { active_workspace: 8 }], ['POST /api/session/switch', { garageId: 8 }], ['POST /graphql', graph('mutation { switchBusiness(id: 8) { id } }')], ['POST /graphql', graph('mutation($id: ID!) { selectWorkspace(workspaceId: $id) { id } }', { id: 8 })],
+    /* and what is written straight into it */
+    ['POST /api/calls', { title: 'brakes', business_id: 8 }], ['POST /api/businesses/8/calls', { title: 'brakes' }], ['POST /api/calls?workspace=8', { title: 'brakes' }],
+  ];
+  const at = (more) => inside({ given: { contacts: ['050-1111321'] }, by: [], since: undefined, stepped: true, ...more }, ['050-1111321']), own = inside();
+  for (const place of [at(), at({ in: false, entered: true }), own]) for (const [line, body] of CHOICES) assert.match(says(place, line, body), place.space.in ? /^held another$/ : /^held (another|outside)$/, `${line} ${J(body)}`);
+  /* ours goes, also by its number, and takes nothing from whoever is in */
+  for (const [line, body] of [['POST /api/v1/auth/choose-business', { business_id: 71 }], ['POST /api/v1/auth/choose-business', { business: 'bdika7' }], ['POST /api/v1/auth/choose-business', { business: NAME }], ['POST /api/auth/token', { business: 71 }]]) {
+    assert.equal(says(at(), line, body), 'goes entry', `${line} ${J(body)}`);
+    assert.equal(alone(ask(line, body), at()).door, 'same', `${line} ${J(body)}`);
+    assert.equal(alone(ask(line, body), at({ in: false, entered: true })).door, 'in', `${line} ${J(body)}`);
+  }
+  /* what cannot be compared with what is known of ours goes as an entry: whoever was in is out until the product shows our name anew */
+  for (const [place, body] of [[at({ own: [], kinds: [] }), { business_id: 8 }], [at({ own: [['garage', '71']] }), { business_id: HEARD }], [at({ own: [['garage', '71']] }), { business: 'south9' }], [at({ own: [['garage', OURS]] }), { business_id: 8 }]]) {
+    const said = alone(ask('POST /api/v1/auth/choose-business', body), place);
+    assert.deepEqual([said.go, said.kind, said.door], [true, 'entry', 'in'], J(body));
+  }
+  assert.equal(says(at({ own: [], kinds: [] }), 'POST /api/v1/auth/choose-business', { business: 'מוסך הדרום' }), 'held another');
+  /* a code of the business that is typed beside a phone and a password is another number than the one by which the product calls it: this is signing in */
+  assert.equal(says(at(), 'POST /api/login', { phone: '050-1111321', password: 'x', company_code: 4455 }), 'goes entry');
+  /* a client that is a company, a branch and a team of ours are records of ours */
+  for (const [line, body] of [['POST /api/calls', { title: 'x', companyId: 8 }], ['POST /api/branches/2/select', {}], ['PATCH /api/me', { currentBranchId: 2 }], ['POST /api/teams/switch', { id: 2 }]]) assert.doesNotMatch(says(own, line, body), /another/, `${line} ${J(body)}`);
 });
 
 test('a refusal for too many tries stops every signing in there', () => {

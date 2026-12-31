@@ -32,6 +32,8 @@ const PAGES = {
   '/shop': (now) => page(`<script>window.dataLayer=[];window.px=function(){px.queue.push(arguments)};px.queue=[];px('track','PageView');function add(){${now ? '' : "dataLayer.push({event:'add_to_cart',value:245});"}for(let i=0;i<${now ? 2 : 1};i+=1)navigator.sendBeacon('/count?id=77',JSON.stringify({event:'basket',mail:'dana@example.com',value:245}));fetch('/hit?basket',{method:'POST',keepalive:true});location.href='/list'}</script><button onclick="add()">Add to basket</button>`),
   // a message that goes away by itself: too quickly for any look in the version before, slowly now
   '/toast': (now) => page(`<style>#t{display:none}#t.on{display:block}</style><button onclick="const c=document.getElementById('t').classList;c.add('on');setTimeout(()=>c.remove('on'),${now ? 6000 : 300})">Apply</button><div id="t">The coupon <b>works</b></div>`),
+  '/sign': (now) => page(`<p>Sign here</p>${now ? '<p><input placeholder="Your name"></p>' : '<canvas id="c" width="300" height="140" style="border:1px solid;touch-action:none"></canvas>'}`),
+  '/slip': (now) => page(now ? '<button>Get the slip</button>' : `<button onclick="const a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['%PDF-1.4 x'],{type:'application/pdf'}));a.download='slip.pdf';a.click()">Get the slip</button>`),
   '/enter': () => page(`<p><label for="n">Name</label> <input id="n"></p><p><label for="w">Word</label> <input id="w" type="password"></p><button onclick="document.body.textContent=document.getElementById('w').value==='Kq7-secret-55'?'Welcome':'No'">Enter</button>`),
 };
 /** A place of its own for each try: the page as it was and as it is now, what is stored in each, and what was pressed in each. */
@@ -166,6 +168,25 @@ describe('one way', { concurrency: 3 }, () => {
     assert.deepEqual([first.steps[1].lines, first.steps[1].passed], [['Apply'], ['The coupon works']]);
     assert.deepEqual([now.steps[1].lines, now.steps[1].passed ?? []], [['Apply', 'The coupon works'], []]);
     assert.deepEqual([said.words, first.end.lines], [[], ['Apply']]);
+  });
+
+  test('a signature is walked again, and a box that is gone is told', async () => {
+    const { first, said } = await through(way('/sign', { act: 'sign', words: 'Sign here' }));
+    assert.equal(first.stopped, null);
+    assert.deepEqual(said.stops.map((s) => [s.kind, s.step, s.words]), [['nobox', 1, 'Sign here']]);
+  });
+
+  test('a round signs by the words beside the box and proves it on the screen', async () => {
+    const steps = [{ act: 'sign', words: 'Sign here', of: 0 }, { act: 'see', words: 'Sign here', of: 0 }];
+    const walked = await walk(await place(), way('/sign', ...steps), 'old', { round: true });
+    assert.equal(walked.stopped, null);
+    assert.equal((await walk(await place(), way('/sign', ...steps), 'now', { round: true })).stopped.kind, 'nobox');
+  });
+
+  test('a file that was made in a way is looked for by its kind, and its bytes are nobody\'s matter', async () => {
+    const { first, said } = await through(way('/slip', { act: 'press', words: 'Get the slip' }));
+    assert.deepEqual(first.steps[1].gave, ['pdf']);
+    assert.deepEqual(said.faults.filter((f) => f.kind === 'nofile').map((f) => [f.step, f.text]), [[1, 'pdf']]);
   });
 
   test('a password comes from the environment or not at all, and stands nowhere in what is kept', async () => {

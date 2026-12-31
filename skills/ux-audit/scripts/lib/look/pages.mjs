@@ -60,7 +60,10 @@ export function pagesOf(p) {
   const found = [];
   const add = (app, address, file) => {
     const page = tidy(address);
-    if (!NO_PAGE.test(page) && !found.some((x) => x.app === app && x.page === page)) found.push({ app, page, file });
+    if (NO_PAGE.test(page)) return;
+    const there = found.find((x) => x.app === app && x.page === page);
+    if (!there) found.push({ app, page, file, also: [] });
+    else if (file !== there.file && !there.also.includes(file)) there.also.push(file);
   };
   const byPlace = (ways, among = files) => {
     for (const [way, of] of ways) for (const file of among) {
@@ -82,8 +85,8 @@ export function pagesOf(p) {
     if (!found.length) byPlace([[VIEWS, own]], files.filter((f) => !/(^|\/)_[^/]*$/.test(f)));
     if (!found.length && p.holding(/\bcreateServer\(|\b(Bun|Deno)\.serve\(/, code).length) byWords(BARE, code);
     if (!found.length) for (const file of files) if (/\.html?$/i.test(file)) add('', file.replace(/\.html?$/i, '').split('/').filter((s) => !/^(src|public|static|www|site|html|web)$/i.test(s)).join('/'), file);
-    if (!found.length) for (const f of files.filter((x) => isScreen(x) && /(Screen|Page|View|Activity|Fragment)\.\w+$|_(screen|page|view)\.dart$|\.(xaml|storyboard|qml)$|(^|\/)(screens?|pages?|views?)\//.test(x))) found.push({ app: '', page: f.split('/').pop().replace(/\..*$/, ''), file: f, part: areaOf(f) });
+    if (!found.length) for (const f of files.filter((x) => isScreen(x) && /(Screen|Page|View|Activity|Fragment)\.\w+$|_(screen|page|view)\.dart$|\.(xaml|storyboard|qml)$|(^|\/)(screens?|pages?|views?)\//.test(x))) found.push({ app: '', page: f.split('/').pop().replace(/\..*$/, ''), file: f, also: [], part: areaOf(f) });
   }
   const apps = new Set(found.map((x) => x.app));
-  return found.map((x) => ({ page: x.page, file: x.file, part: `${apps.size > 1 && x.app ? `${x.app}: ` : ''}${x.part ?? partOf(x.page, x.file)}` }));
+  return found.map((x) => ({ page: x.page, file: x.file, also: x.also, part: `${apps.size > 1 && x.app ? `${x.app}: ` : ''}${x.part ?? partOf(x.page, x.file)}` }));
 }

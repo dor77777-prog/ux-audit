@@ -6,17 +6,25 @@ import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyInWords, countSent, isHere, keepPace, paceOf, standing } from '../real.mjs';
 import { noteServed } from '../served.mjs';
+import { keepFiles } from './files.mjs';
 import { DEVICES, UsageError, allowed } from './args.mjs';
 import { atTheDoor, insideAct, inWords, keepState, noteUnread, toldInside } from './business.mjs';
+import { formHere, linesHere, madeHere, probeStep } from './form-page.mjs';
 import { insideOf, notePressed, readHeads } from './inside.mjs';
-import { act, IN_REAL, inEveryDocument, lastLook, markSecrets, readFocus, readWords, setup } from './page.mjs';
+import { act, hideSecret, IN_REAL, inEveryDocument, lastLook, markSecrets, padKeys, padsHere, readFocus, readWords, setup } from './page.mjs';
 import { keep } from './keeper.mjs';
 import { passwordOf } from './passwords.mjs';
 import { decode, encode, row } from './png.mjs';
 import { frame, judge } from './real.mjs';
-import { alive, folder, home, isIn, keepRecord, kill, lastOf, leftBehind, lines, logFile, memberFile, members, peopleDir, placeOf, recordOf, seenFile, whose, withLock, writeJson } from './store.mjs';
+import { sift } from './sift.mjs';
+import { openRecord, recordHere } from './record-page.mjs';
+import { signatureOf } from './sign.mjs';
+import { probe, trace } from './tables.mjs';
+import { fullWords, seats, toSleep, wakeWords } from './seats.mjs';
+import { alive, folder, forget, home, idleOf, isGoneBy, isIn, keepRecord, kill, lastOf, LEFT_BEHIND, leftBehind, lines, logFile, memberFile, members, peopleDir, placeOf, readJson, recordOf, seenFile, signInFile, sleeperFile, sleepers, whose, withLock, writeJson } from './store.mjs';
 import { browserFor, findTool, left, MISSING, runTool } from './tool.mjs';
 import { findWords } from './words.mjs';
+import { REAL, roam, roamBeside } from './roam.mjs';
 
 const DOOR = fileURLToPath(new URL('./door.mjs', import.meta.url));
 const refuse = (message) => { throw new UsageError(message); };
@@ -25,15 +33,30 @@ const workDir = (session) => folder(home(), 'work', session);
 /* The browser. */
 
 let codes = 0;
+/* such a file may hold what opens a gate: it goes with its command, also when that is stopped in the middle */
+const lying = new Set();
+process.on('exit', () => { for (const file of lying) rmSync(file, { force: true }); });
+/** What a command left that was killed: nobody else will remove it. */
+function clearCodes() {
+  const work = join(home(), 'work');
+  if (!existsSync(work)) return;
+  for (const session of readdirSync(work)) {
+    let there = [];
+    try { there = readdirSync(join(work, session)); } catch { /* it is being removed */ }
+    for (const name of there) { const pid = Number(/^code-(\d+)-\d+\.js$/.exec(name)?.[1] ?? 0); if (pid && !alive(pid)) rmSync(join(work, session, name), { force: true }); }
+  }
+}
 /** Runs a function of page.mjs through the tool: the code goes in a file, so that nothing a person wrote is on a command line. */
-async function inBrowser(who, body) {
+async function inBrowser(who, body, options) {
   const name = `code-${process.pid}-${(codes += 1)}.js`;
   const file = join(workDir(who.session), name);
+  lying.add(file);
   writeFileSync(file, body, { mode: 0o600 });
   try {
-    return await runTool([`-s=${who.session}`, '--raw', 'run-code', `--filename=${name}`], { cwd: workDir(who.session) });
+    return await runTool([`-s=${who.session}`, '--raw', 'run-code', `--filename=${name}`], { cwd: workDir(who.session), ...options });
   } finally {
     rmSync(file, { force: true });
+    lying.delete(file);
   }
 }
 const tool = (who, ...args) => runTool([`-s=${who.session}`, ...args], { cwd: workDir(who.session) });
@@ -66,13 +89,15 @@ const SLOW = 'the place asked to slow down, because of this check: it is no faul
 const copyOf = (who) => { const copy = copyInWords(who.run, who.origins); return copy ? `. ${copy}` : ''; };
 const isReal = (places) => Object.values(places).some((p) => p.level !== 'trial');
 
+/* what goes along only with those acts that are many in one (tables.mjs) */
+const MANY = { form: `, form: ${probeStep}, formHere: ${formHere}, linesHere: ${linesHere}, madeHere: ${madeHere}`, record: `, record: ${openRecord}, recordHere: ${recordHere}` };
 /** One act in the browser. Returns its result, or `{ dialog }` when a window of the system stands. */
 const perform = (who, asked, secret) => insideAct(who, placesOf(who.run, who.origins, who.window, who.eyes), (inside) => performed(who, { ...asked, ...inside }, secret));
 async function performed(who, asked, secret) {
   const order = { ...asked, viewport: who.viewport, places: placesOf(who.run, who.origins, who.window, who.eyes) };
   await inPace(who.run, order.places);
   if ((who.open ?? []).some((at) => order.places[at].level !== 'trial')) refuse(`it was said only now that real people use this place, and ${who.member} came in before that: close ${who.member}, and open again${copyOf(who)}`);
-  const answer = await inBrowser(who, `async page => (${act})(page, ${JSON.stringify(order)}, { readWords: ${readWords}, readFocus: ${readFocus}, markSecrets: ${markSecrets} })`);
+  const answer = await inBrowser(who, `async page => (${act})(page, ${JSON.stringify(order)}, { readWords: ${readWords}, readFocus: ${readFocus}, markSecrets: ${markSecrets}, padsHere: ${padsHere}, padKeys: ${padKeys}, hideSecret: ${hideSecret}${MANY[order.kind] ?? ''} })`);
   sweep(who);
   let result = null;
   try { if (!answer.failed) result = JSON.parse(answer.out); } catch { /* said below */ }
@@ -84,7 +109,7 @@ async function performed(who, asked, secret) {
   sweep(who);
   if (dialog) return { dialog };
   const why = failure(answer);
-  throw new Error(secret ? why.split(secret).join('[hidden]') : why);
+  throw new Error(secret ? hideSecret(why, secret) : why);
 }
 
 const doorLog = (who) => lines(join(home(), 'work', who.session, 'held.jsonl'));
@@ -93,17 +118,18 @@ const doorLog = (who) => lines(join(home(), 'work', who.session, 'held.jsonl'));
 async function andBack(who, result) {
   if (!result.browserError || result.wentBack || who.offline || doorLog(who).length <= (who.heldRead ?? 0)) return result;
   const back = await perform(who, { kind: 'back' });
-  return back.dialog ? result : { ...back, wentBack: true, held: [...result.held, ...back.held], said: [...result.said, ...back.said], told: [...result.told, ...back.told], spaces: [...(result.spaces ?? []), ...(back.spaces ?? [])] };
+  return back.dialog ? result : { ...back, wentBack: true, files: [...result.files ?? [], ...back.files ?? []], held: [...result.held, ...back.held], said: [...result.said, ...back.said], told: [...result.told, ...back.told], spaces: [...(result.spaces ?? []), ...(back.spaces ?? [])] };
 }
 
 /* Coming and going. */
 
 async function shut(state) {
+  const mayStop = !isGoneBy(state);
   if (state.session) {
     await runTool([`-s=${state.session}`, 'close'], { cwd: workDir(state.session), timeout: Math.min(10000, left()) });
-    if (alive(state.browserPid)) kill(state.browserPid);
+    if (mayStop && alive(state.browserPid)) kill(state.browserPid);
   }
-  kill(state.doorPid);
+  if (mayStop) kill(state.doorPid);
   rmSync(memberFile(state.member, state.run), { force: true });
   // on Windows a folder in which a program still closes itself cannot go yet: a few more tries, and what stays harms nobody
   if (state.session) try { rmSync(join(home(), 'work', state.session), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* it goes next time */ }
@@ -129,6 +155,8 @@ const originOf = (address) => {
 function gateOf(name, address) {
   if (!name) return null;
   const text = process.env[name], at = text?.indexOf(':') ?? -1;
+  // the browser and its door live on for hours, and take the environment of this command with them
+  delete process.env[name];
   if (!text) refuse(`the variable ${name} is not set, or empty`);
   if (at < 1 || at === text.length - 1) refuse(`the variable ${name} does not hold "name:password"`);
   return { text, given: { username: text.slice(0, at), password: text.slice(at + 1), origin: originOf(address) } };
@@ -137,27 +165,39 @@ const GATE = 'a password window of the browser';
 
 async function open(o) {
   if (!findTool()) refuse(MISSING);
+  const limit = seats();
   const gate = gateOf(o['gate-from-env'], o.address);
   const run = resolve(o.run);
-  const from = process.cwd();
+  const from = o.woke?.from ?? process.cwd();
   const file = memberFile(o.member, run);
   const origins = [...new Set([o.address, ...o.also].map(originOf))];
   const places = placesOf(run, origins, o.window), real = isReal(places), most = o.most ?? (real ? 2 : 4);
   await inPace(run, places);
   if (o.files && !(existsSync(o.files) && statSync(o.files).isDirectory())) refuse(`--files: there is no folder ${o.files}`);
   if (o.state && !existsSync(o.state)) refuse(`--state: there is no file ${o.state}`);
-  await withLock('places', async () => {
-    for (const other of members()) if (!isIn(other) || leftBehind(other)) await shut(other);
-    const inside = members().filter((m) => m.run === run).map((m) => m.member);
-    if (inside.includes(o.member)) refuse(`${o.member} is in already: "close ${o.member}" first`);
-    const before = members().find((m) => m.member === o.member && m.from === from);
-    if (before) refuse(`a ${o.member} of another check from this folder is still in (${before.run}). If that check is over: close --run "${before.run}" ${o.member}`);
-    if (inside.length >= most) refuse(`${inside.length} are in (${inside.join(', ')}), and at most ${most} may be${real ? ' in a place where real people work' : ''}: "close" one first`);
-    writeJson(file, { member: o.member, run, from, opening: process.pid });
-  });
+  /* a seat is taken under the lock; while none is free it is waited for, and nobody is kept out meanwhile */
+  for (;;) {
+    const full = await withLock('places', async () => {
+      for (const other of members()) if (!isIn(other) || leftBehind(other)) await shut(other);
+      for (const other of sleepers()) if (Date.now() - other.moved > LEFT_BEHIND) forget(other);
+      const inside = members().filter((m) => m.run === run).map((m) => m.member);
+      if (inside.includes(o.member)) refuse(`${o.member} is in already: "close ${o.member}" first`);
+      const before = !o.woke && members().find((m) => m.member === o.member && m.from === from);
+      if (before) refuse(`a ${o.member} of another check from this folder is still in (${before.run}). If that check is over: close --run "${before.run}" ${o.member}`);
+      if (inside.length >= most) refuse(`${inside.length} are in (${inside.join(', ')}), and at most ${most} may be${real ? ' in a place where real people work' : ''}: "close" one first`);
+      if (members().length >= limit) await makeRoom(members().length - limit + 1);
+      const now = members();
+      if (now.length >= limit) return { inside: now.length, mine: now.filter((m) => m.run === run).map((m) => ({ member: m.member, idle: idleOf(m) })) };
+      writeJson(file, { member: o.member, run, from, opening: process.pid });
+      return null;
+    });
+    if (!full) break;
+    if (left() <= TO_OPEN) refuse(fullWords({ ...full, limit, said: !!process.env.UX_AUDIT_BROWSERS }));
+    await new Promise((done) => { setTimeout(done, 2000); });
+  }
   const session = `ux-${createHash('sha1').update(run + home()).digest('hex').slice(0, 8)}-${o.member}`;
   /* what this browser sees is of this browser: what an earlier one of the same person saw may be somebody else's by now */
-  const state = { member: o.member, run, from, session, origins, real, eyes: randomBytes(6).toString('hex'), open: origins.filter((at) => places[at].level === 'trial'), ...(o.window ? { window: true } : {}), opening: process.pid };
+  const state = { member: o.member, run, from, session, origins, real, eyes: randomBytes(6).toString('hex'), build: BUILD, since: new Date().toISOString(), open: origins.filter((at) => places[at].level === 'trial'), ...(o.window ? { window: true } : {}), opening: process.pid };
   try {
     folder(run, 'shots');
     folder(run, 'results');
@@ -184,9 +224,9 @@ async function open(o) {
       throw new Error(/not installed|Executable doesn't exist/.test(opened.out) ? 'The browser is missing. Install it with: playwright-cli install-browser chromium'
         : `the browser did not open: ${(/Error: (.*)/.exec(opened.out)?.[1] ?? opened.out).slice(0, 300)}`);
     }
-    const ready = await inBrowser(state, `async page => { await (${setup})(page, ${JSON.stringify({ origins, script: String(inEveryDocument), places: placesOf(run, origins, o.window, state.eyes), ...(real ? { book: `http://127.0.0.1:${door.port}${door.key}`, eyes: state.eyes, ...IN_REAL } : {}), ...atTheDoor(state, places, o.state) })}, { judge: ${judge}, frame: ${frame}, lastLook: ${lastLook}, insideOf: ${insideOf}, readHeads: ${readHeads}, notePressed: ${notePressed} });
+    const ready = await inBrowser(state, `async page => { await (${setup})(page, ${JSON.stringify({ origins, script: String(inEveryDocument), stash: join(work, 'made'), places: placesOf(run, origins, o.window, state.eyes), ...(real ? { book: `http://127.0.0.1:${door.port}${door.key}`, eyes: state.eyes, ...IN_REAL } : {}), ...atTheDoor(state, places, o.state) })}, { judge: ${judge}, frame: ${frame}, lastLook: ${lastLook}, insideOf: ${insideOf}, readHeads: ${readHeads}, notePressed: ${notePressed} });
       ${gate ? `await page.context().setHTTPCredentials(${JSON.stringify(gate.given)});` : ''}
-      return await page.goto(${JSON.stringify(o.address)}, { timeout: 20000 }).then((r) => (r?.status() === 401 && /basic|digest/i.test(r.headers()['www-authenticate'] ?? '') ? ${JSON.stringify(GATE)} : true), (e) => { const held = page.context().__ux.sent.findLast((s) => !s.go && s.kind !== 'counts'); return held ? 'it leads to ' + held.what + ', which may change something for real people, and that is held by this check' : e.message.split('\\n')[0]; }); }`);
+      return await page.goto(${JSON.stringify(o.woke?.at ?? o.address)}, { timeout: 20000 }).then((r) => (r?.status() === 401 && /basic|digest/i.test(r.headers()['www-authenticate'] ?? '') ? ${JSON.stringify(GATE)} : true), (e) => { const held = page.context().__ux.sent.findLast((s) => !s.go && s.kind !== 'counts'); return held ? 'it leads to ' + held.what + ', which may change something for real people, and that is held by this check' : e.message.split('\\n')[0]; }); }`);
     let went = null;
     try { went = JSON.parse(ready.out); } catch { /* a window of the system, or a failure */ }
     const dialog = went === null && !ready.late ? await dialogOf(state) : null;
@@ -196,23 +236,25 @@ async function open(o) {
       const to = doorLog(state).map((h) => new URL(h.url).origin).find((at) => !origins.includes(at));
       throw new Error(to && /TUNNEL|ABORTED/.test(went) ? `the address leads to ${to}, which was not given. If that is the same product: --address ${to}` : `the address did not open: ${went}`);
     }
-    Object.assign(state, { opening: undefined, device: o.device, hands: o.hands ?? 'both', touch: device.touch, files: o.files ? resolve(o.files) : null, patience: { moves: o.moves, wrong: o.wrong }, viewport, scale, shot: null, heldRead: 0 });
+    Object.assign(state, { opening: undefined, asked: askedOf(o), device: o.device, hands: o.hands ?? 'both', touch: device.touch, files: o.files ? resolve(o.files) : null, patience: { moves: o.moves, wrong: o.wrong }, viewport, scale, shot: null, heldRead: 0 });
     if (dialog) state.dialog = dialog;
     writeJson(file, state);
     writeJson(seenFile(o.member, run), { member: o.member, run, from, at: Date.now() });
     const record = recordOf(run, o.member);
-    record.sessions.push({ at: new Date().toISOString(), device: o.device, hands: state.hands, zoom: o.zoom, lang: o.lang, dark: !!o.dark, address: o.address, origins, signedIn: !!o.state, ...(gate ? { gate: o['gate-from-env'] } : {}) });
+    /* one who wakes did not come in anew: what is made of the record later has one coming in */
+    if (!o.woke) record.sessions.push({ at: new Date().toISOString(), device: o.device, hands: state.hands, zoom: o.zoom, lang: o.lang, dark: !!o.dark, address: o.address, origins, signedIn: !!o.state, ...(gate ? { gate: o['gate-from-env'] } : {}), ...(state.files ? { files: state.files } : {}) });
     // which version is there, for whoever reads the run: a place that others may update while somebody works in it, and no copy on this computer
     const noted = places[origins[0]].level !== 'trial' || !isHere(origins[0]) ? noteServed(run, origins[0], Date.now(), gate?.text) : null;
     let first = dialog ? { dialog } : await perform(state, { kind: 'wait', seconds: 0 });
     if (first.dialog) state.dialog = first.dialog;
     const kept = first.dialog ? null : keepPicture(state, first);
-    keepSaid(state, record, first, record.between, { at: new Date().toISOString(), act: 'open', after: kept });
+    keepSaid(state, record, first, record.between, { at: new Date().toISOString(), act: 'open', after: kept, ...(o.woke ? { note: 'again, after it was closed without use' } : {}) });
     writeJson(file, state);
     keepRecord(run, o.member, record);
     await noted;
     if (state.expelled) { await shut(state); return record.between.at(-1).told ?? []; }
     sweep(state);
+    if (o.woke) return [wakeWords(o.member, o.woke.idle), ...toldInside(first), ...[copyInWords(run, origins)].filter(Boolean), kept ? `picture: ${kept}` : pageLine(state)];
     return [`${o.member} is in, on the ${o.device}`, ...(o.window ? ['the window is open on the screen: the person comes in there by themselves, and you type nothing. When they say that they are in: state, and close'] : []), ...(real ? [`a real place: ${origins.filter((at) => places[at].level !== 'trial').map((at) => `${at} (${places[at].level === 'space' ? inWords(places[at].space) : places[at].level === 'own' ? `looking, and records of this check with "${places[at].mark}" in them` : 'looking only'})`).join(', ')}. ${origins.some((at) => places[at].level === 'space') ? 'What really pays, what is of another business and what is of the whole system is held.' : 'What pays, sends, erases or would be saved there is held.'} Is it a place for trying? audit.mjs place`] : []), ...[copyInWords(run, origins)].filter(Boolean), ...toldInside(first), kept ? `picture: ${kept}` : pageLine(state)];
   } catch (error) {
     await shut(state);
@@ -266,6 +308,19 @@ function keepSent(who, record, result) {
   return [...(result.slow?.length ? [SLOW] : []), ...told, ...(copy ? [copy] : [])];
 }
 
+const sizeInWords = (bytes) => (bytes < 1024 ? `${bytes} bytes` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+let held = 0;
+/** What a viewer showed came as bytes: they are written aside, as a download is. */
+function fromBytes(who, file, data) {
+  const bytes = Buffer.from(data, 'base64'), at = join(folder(workDir(who.session), 'made'), `shown-${process.pid}-${held += 1}`);
+  writeFileSync(at, bytes, { mode: 0o600 });
+  return { ...file, at };
+}
+
+/* how far a code came on a pad, and why no further: never a sign of it, and never which one */
+const PAD = { missing: 'the next sign stands on no button', twice: 'the same sign stands on more than one button', window: 'a window of the system opened' };
+const padInWords = (pressed, of, why) => (why === 'twice' && !pressed ? `the pad: ${PAD.twice}` : `written on the pad, ${why ? `${pressed} of ` : ''}${of} signs${why ? `: ${PAD[why]}` : ''}`);
+
 /** Puts into an entry what the page said, and returns the lines that the person is told. */
 function keepSaid(who, record, result, into, entry) {
   const door = doorLog(who);
@@ -284,20 +339,34 @@ function keepSaid(who, record, result, into, entry) {
   for (const o of new Set(held.filter((h) => h.frame).map((h) => origin(h.url)))) tell.push(`part of this page comes from outside and is not shown: ${o}`);
   for (const what of new Set(result.told ?? [])) {
     if (what === 'file') {
-      const names = who.files ? readdirSync(who.files).filter((f) => !f.startsWith('.')) : [];
+      const names = offered(who.files);
       tell.push(names.length ? `the page asks for a file. You have: ${names.join(' | ')}  (choose ${who.member} "<name>")` : 'the page asks for a file, and you have none to give');
     } else if (what === 'picker') tell.push('the page opened a window of files of the system, which this check cannot play: it was closed');
-    else if (what === 'print') tell.push('the window for printing opened; you close it and nothing was printed');
-    else if (what.startsWith('program')) tell.push(`this opens another program of the device (${what.slice(8)}), outside this check`);
-    else tell.push(`a file was downloaded: ${what.slice(9)}`);
+    else if (what.startsWith('coming ')) tell.push(`a file is on its way and did not end yet: ${what.slice(7).replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 200)}. It is not waited for any more; if it comes whole, it is told then`);
+    else if (what.startsWith('signed ')) {
+      const { x, y, width, height, drawn, of, why } = JSON.parse(what.slice(7)), px = (v) => Math.round(v * who.scale);
+      tell.push(`signed in the box at ${px(x)},${px(y)} of the picture, ${px(width)} by ${px(height)}${why ? `; the pen was lifted after line ${drawn} of ${of}: ${why === 'window' ? 'a window of the system opened' : 'something else stood under it'}` : ''}`);
+    } else if (what.startsWith('padded ')) {
+      const { pressed, of, why } = JSON.parse(what.slice(7));
+      tell.push(padInWords(pressed, of, why));
+      if (why) entry.note = pressed ? 'the pad was left in the middle' : 'nothing was pressed on the pad';
+    } else if (what.startsWith('program')) tell.push(`this opens another program of the device (${what.slice(8)}), outside this check`);
   }
+  /* what the browser saved aside goes into the run, and the person hears of it in one line, with no path */
+  const made = keepFiles(who.run, who.member, record.jobs.findLast((j) => !j.end)?.name ?? null, (result.files ?? []).map(({ data, ...file }) => (data ? fromBytes(who, file, data) : file)));
+  if (made.length) record.files = [...record.files ?? [], ...made];
+  for (const file of made) {
+    if (file.failed) tell.push(file.how === 'print' ? 'the window for printing opened; what would have been printed could not be kept here' : `a file was to be made and did not come whole: ${file.name}`);
+    else tell.push(`a file was made: ${file.name} (${file.kind}, ${sizeInWords(file.size)})${file.tooLarge ? ', too large to keep: only its size is written' : ''}${file.partial ? ', without a part that this check cannot read: that it is missing there is not the product\'s fault' : ''}`);
+  }
+  const gave = [...new Set(made.filter((file) => !file.failed).map((file) => file.kind))].sort();
   if (result.choices) tell.push(`the cursor is on a list: ${result.choices.join(' | ')}  (choose ${who.member} "<one of them>")`);
   if (result.newTab) tell.push('a new tab opened, and you are in it ("back" returns)');
   if (result.browserError && !result.wentBack) tell.push('the browser cannot show the page: there is no connection');
   const out = [...new Set((result.sent ?? []).filter((x) => x.kind !== 'counts').map((x) => `${x.go ? 'went out' : 'held'}: ${x.what}`))];
   /* the same for a program that walks and does not read the words: what the person's act sent to a real place, and what was learnt of the business of the check */
-  const acts = who.real ? (result.sent ?? []).filter((x) => !['counts', 'itself', 'read', 'free'].includes(x.kind)).map(({ go, kind, what }) => ({ go, kind, what })) : [], came = [...new Set((result.spaces ?? []).map((s) => s.kind))];
-  into.push({ ...entry, ...(out.length ? { sent: out } : {}), ...(acts.length ? { acts } : {}), ...(came.length ? { came } : {}), ...(result.said?.length ? { said: result.said } : {}), ...(tell.length ? { told: tell } : {}) });
+  const acts = who.real ? (result.sent ?? []).filter((x) => !['counts', 'itself', 'read', 'free'].includes(x.kind)).map(({ go, kind, what, at }) => ({ go, kind, what, at })) : [], came = [...new Set((result.spaces ?? []).map((s) => s.kind))];
+  into.push({ ...entry, ...(gave.length ? { gave } : {}), ...(out.length ? { sent: out } : {}), ...(acts.length ? { acts } : {}), ...(came.length ? { came } : {}), ...(result.fell?.length ? { fell: result.fell } : {}), ...(result.said?.length ? { said: result.said } : {}), ...(tell.length ? { told: tell } : {}) });
   return tell;
 }
 
@@ -315,10 +384,13 @@ function spent(job) {
   return [`the job ${job.name} ended as gaveup: ${why}. Say in one sentence how it went: end <you> gaveup "<sentence>"`];
 }
 
+/* What `setup` lays into a browser and what every act asks of it belong together: whoever changes the one so that the other needs it raises this */
+const BUILD = 2;
 const inNow = (member, run) => {
   const who = whose(member, { run });
   if (!who || who.opening) refuse(`${member} is not in: "open" first`);
-  if (!alive(who.doorPid) || !alive(who.browserPid)) refuse(`the browser of ${member} is gone: "close ${member}" and "open" again`);
+  if (who.build !== BUILD) refuse(`${member} came in with an older version of this tool, and their browser does not know what this one asks of it. Nothing was done there. close ${member}, and open again; where they were signed in and it was not saved, they sign in anew`);
+  if (isGoneBy(who) || !alive(who.doorPid) || !alive(who.browserPid)) refuse(`the browser of ${member} is gone: "close ${member}" and "open" again`);
   return who;
 };
 
@@ -333,6 +405,9 @@ const withMember = ({ member, run }, work) => withLock(`member-${placeOf(member,
   }
 });
 
+/* What a person may attach. The list of the made papers says what is wrong with each, and is for who leads alone */
+const offered = (folder) => (folder ? readdirSync(folder).filter((f) => !f.startsWith('.') && f !== 'papers.json') : []);
+
 /* The keys of a person. The keyboard of one finger has two of them. */
 const KEYS = ['Tab', 'Shift+Tab', 'Enter', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'Backspace', 'PageUp', 'PageDown', 'Home', 'End', 'SelectAll'];
 function keyOf(name, hands) {
@@ -345,7 +420,7 @@ async function touch(o) {
   return withMember(o, async (who, record, job) => {
     if (!job) refuse(`no job is open: job ${o.member} <name> first`);
     if (o.command === 'answer') { if (!who.dialog) refuse('no window of the system is open'); } else if (who.dialog) refuse(pageLine(who).slice(6));
-    if (who.hands === 'keyboard' && (o.command === 'press' || o.command === 'scroll')) refuse(`you use the keyboard alone: "${o.command}" is not yours, only "key", "type" and "choose"`);
+    if (who.hands === 'keyboard' && ['press', 'scroll', 'sign'].includes(o.command)) refuse(`you use the keyboard alone: "${o.command}" is not yours, only "key", "type" and "choose"`);
     const at = (p) => `${Math.round(p.x * who.scale)},${Math.round(p.y * who.scale)}`;
     const entry = { at: new Date().toISOString(), act: o.command, before: who.shot };
     for (const k of ['words', 'text', 'key', 'way', 'seconds', 'what', 'twice', 'over', 'times']) if (o[k] !== undefined) entry[k] = o[k];
@@ -357,40 +432,46 @@ async function touch(o) {
     const moves = job.moves;
     try {
       let order;
-      if (o.command === 'press') {
-        let point;
+      const several = (places) => {
+        job.entries.push({ ...entry, note: `stands in ${places.length} places` });
+        return [`"${o.words}" stands in ${places.length} places, nothing was touched. Choose one:`, ...places.map((p) => `  ${o.command} ${o.member} --at ${at(p)}${p.beside === undefined ? '' : p.beside ? `  (the file field by "${p.beside}")` : '  (a file field with nothing written beside it)'}`), leftLine(job)];
+      };
+      /* where the person means: the point of the picture that they gave, or every place where their words stand */
+      const meant = async () => {
         if (o.at) {
           const { width, height } = who.viewport;
           if (o.at.x >= width * who.scale || o.at.y >= height * who.scale) refuse(`that point is not on the picture, which is ${Math.floor(width * who.scale)} by ${Math.floor(height * who.scale)}`);
-          point = { x: o.at.x / who.scale, y: o.at.y / who.scale };
           entry.point = `${o.at.x},${o.at.y}`;
-        } else {
-          const read = await perform(who, { kind: 'words' });
-          if (read.dialog) { who.dialog = read.dialog; return finish([]); }
-          const places = findWords(read.groups, o.words);
-          if (places.length > 1) {
-            job.entries.push({ ...entry, note: `stands in ${places.length} places` });
-            return [`"${o.words}" stands in ${places.length} places, nothing was touched. Choose one:`, ...places.map((p) => `  press ${o.member} --at ${at(p)}`), leftLine(job)];
-          }
-          if (places.length === 0) {
-            job.entries.push({ ...entry, note: 'not in the picture' });
-            return finish([`"${o.words}" is not in the picture`]);
-          }
-          [point] = places;
-          entry.point = at(point);
+          return { places: [{ x: o.at.x / who.scale, y: o.at.y / who.scale }] };
         }
-        order = { kind: who.touch ? 'tap' : 'click', ...point, ...(o.twice ? { twice: true } : {}) };
+        const read = await perform(who, { kind: 'words' });
+        if (read.dialog) { who.dialog = read.dialog; return { out: finish([]) }; }
+        const places = findWords(read.groups, o.words);
+        if (places.length) return { places };
+        job.entries.push({ ...entry, note: 'not in the picture' });
+        return { out: finish([`"${o.words}" is not in the picture`]) };
+      };
+      if (o.command === 'press') {
+        const { places, out } = await meant();
+        if (out) return out;
+        if (places.length > 1) return several(places);
+        if (!o.at) entry.point = at(places[0]);
+        order = { kind: who.touch ? 'tap' : 'click', x: places[0].x, y: places[0].y, ...(o.twice ? { twice: true } : {}) };
+      } else if (o.command === 'sign') {
+        const { places, out } = await meant();
+        if (out) return out;
+        order = { kind: 'sign', near: places.map(({ x, y }) => ({ x, y })), exact: !!o.at, touch: who.touch || who.hands === 'finger', strokes: signatureOf(o.member) };
       } else if (o.command === 'key') order = { kind: 'key', key: keyOf(o.key, who.hands), ...(o.times ? { times: o.times } : {}) };
       else if (o.command === 'choose') {
-        const names = who.files ? readdirSync(who.files).filter((f) => !f.startsWith('.')) : [];
+        const names = offered(who.files);
         order = { kind: 'choose', text: o.what, ...(names.includes(o.what) ? { file: join(who.files, o.what) } : {}) };
         if (!order.file && /[\\/]/.test(o.what)) refuse('choose takes a name, not a path');
       } else if (o.command === 'answer') {
-        const answered = await tool(who, ...(o.way === 'ok' ? ['dialog-accept', ...(o.text === undefined ? [] : ['--', o.text])] : ['dialog-dismiss']));
+        const from = Date.now(), answered = await tool(who, ...(o.way === 'ok' ? ['dialog-accept', ...(o.text === undefined ? [] : ['--', o.text])] : ['dialog-dismiss']));
         sweep(who);
         if (answered.failed) throw new Error(failure(answered));
         delete who.dialog;
-        order = { kind: 'wait', seconds: 1 };
+        order = { kind: 'wait', seconds: 1, from };
       } else order = { kind: o.command, ...(o.text === undefined ? {} : { text: o.text }), ...(o.way ? { way: o.way } : {}), ...(o.over ? { over: true } : {}), ...(o.seconds ? { seconds: o.seconds } : {}) };
 
       if (o.command === 'turn') who.viewport = { width: who.viewport.height, height: who.viewport.width };
@@ -403,6 +484,10 @@ async function touch(o) {
         return finish([]);
       }
       if (result.noField) { entry.note = 'no field was open'; }
+      /* the words stand beside more than one box: the person says which */
+      if (result.pads) return several(result.pads);
+      if (result.pad === false) entry.note = 'no box to sign';
+      if (result.pad === 'covered') entry.note = 'the box to sign is covered';
       if (result.chosen === false) {
         job.entries.push({ ...entry, note: 'nothing to choose from' });
         return finish([order.file ? 'no field of the page asks for a file now' : `there is no open list with "${o.what}" in it`]);
@@ -410,7 +495,8 @@ async function touch(o) {
       if (result.tabChanged) await tool(who, 'tab-select', String(result.tabs - 1));
       entry.after = keepPicture(who, result);
       const tell = keepSaid(who, record, result, job.entries, entry);
-      return finish([...(result.noField ? ['nothing is written: the cursor is in no field'] : []), ...tell], result);
+      const there = o.at ? `at ${o.at.x},${o.at.y}` : `by "${o.words}"`, noBox = result.pad === false ? [`there is no box to sign in ${there}`] : result.pad === 'covered' ? [`something lies over the box to sign in ${there}: nothing was drawn`] : [];
+      return finish([...(result.noField ? ['nothing is written: the cursor is in no field'] : []), ...noBox, ...tell], result);
     } catch (error) {
       /* a page that does not answer leaves its trace, and nobody tries it for ever */
       if (!(error instanceof UsageError) && job.moves === moves) {
@@ -437,6 +523,65 @@ async function lastWord(who) {
     keepSent(who, record, result);
     keepRecord(who.run, who.member, record);
   } catch { /* the browser is gone, and what it knew with it */ }
+}
+
+/* Sleeping and waking. */
+
+/* of a command's time, what an opening needs: a command does not wait for a seat into that */
+const TO_OPEN = 25_000;
+/* what `open` was given, and is needed to open the same browser again. Of a gate the name of its variable alone */
+const askedOf = (o) => Object.fromEntries(['address', 'also', 'device', 'hands', 'zoom', 'dark', 'lang', 'files', 'moves', 'wrong', 'most', 'gate-from-env', 'window'].map((key) => [key, key === 'files' && o.files ? resolve(o.files) : o[key]]));
+/* a place may have been said to be real since the member came in. Where that cannot be read, it is taken for real: they are not put to sleep */
+const rowOf = (m) => {
+  let real = true;
+  try { real = m.real || (!!m.origins && isReal(placesOf(m.run, m.origins, m.window, m.eyes))); } catch { /* the run of somebody else, gone bad */ }
+  return { ...m, idle: idleOf(m), real };
+};
+
+/** Seats are needed: whoever did not move for long enough is put to sleep, the longest first. One in whom something fails stays in, and the next one is taken. */
+async function makeRoom(need) {
+  for (const row of toSleep(members().map(rowOf), Infinity)) {
+    if (need > 0 && await putToSleep(row).catch(() => false)) need -= 1;
+  }
+}
+
+/** Under the lock of the member, taken only if it is free at once: whoever is in the middle of a command does not sleep. */
+const putToSleep = ({ member, run }) => withLock(`member-${placeOf(member, run)}`, async () => {
+  const who = readJson(memberFile(member, run));
+  if (!who?.asked || !isIn(who) || !toSleep([rowOf(who)], 1).length) return false;
+  const moved = Date.now() - idleOf(who), signIn = signInFile(member, run), soon = { cwd: workDir(who.session), timeout: Math.min(8000, left()) };
+  await lastWord(who);
+  if (who.dialog) await runTool([`-s=${who.session}`, 'dialog-dismiss'], soon);
+  const there = await inBrowser(who, 'async page => page.context().pages().at(-1).url()', soon);
+  const saved = await runTool([`-s=${who.session}`, 'state-save', signIn], soon);
+  sweep(who);
+  if (saved.failed || !existsSync(signIn)) { rmSync(signIn, { force: true }); return false; }
+  chmodSync(signIn, 0o600);
+  /* where they stood is kept apart: the addresses of the check, and with them the gate's, stay as they were given */
+  let at;
+  try { const url = JSON.parse(there.out); if (who.origins.includes(new URL(url).origin)) at = url; } catch { /* the address at which they came in */ }
+  writeJson(sleeperFile(member, run), { member, run, from: who.from, asleep: true, moved, idle: Date.now() - moved, at, asked: { ...who.asked, state: signIn } });
+  await shut(who);
+  return true;
+}, () => 0);
+
+/** The command of one who sleeps opens their browser again, and is not carried out. Null where nobody sleeps under that name. */
+async function wake(o) {
+  if (['close', 'list', 'record', 'strip'].includes(o.command)) return null;
+  const find = () => whose(o.member, o, [...members(), ...sleepers()]);
+  let who = find();
+  /* somebody may be putting them to sleep at this moment */
+  if (who && !who.asleep) { await withLock(`member-${placeOf(who.member, who.run)}`, () => undefined); who = find(); }
+  if (!who?.asleep) return null;
+  /* a password that this command names is not taken along by the browser and its door */
+  for (const name of [o['from-env'], o['gate-from-env']]) if (name && name !== who.asked['gate-from-env']) delete process.env[name];
+  return withLock(`wake-${placeOf(who.member, who.run)}`, async () => {
+    const kept = readJson(sleeperFile(who.member, who.run));
+    if (!kept) return null;
+    const said = await open({ ...kept.asked, command: 'open', member: kept.member, run: kept.run, woke: kept });
+    forget(kept);
+    return said;
+  });
 }
 
 /* The other commands. */
@@ -475,18 +620,38 @@ const commands = {
     const last = job ?? record.jobs.at(-1);
     if (!job && !(last?.end?.auto && o.how === 'gaveup')) refuse(last?.end?.auto ? 'this job ran out of patience: only "gaveup" can be said of it' : 'no job is open');
     last.end = { how: o.how, sentence: o.sentence, at: new Date().toISOString() };
-    return [`${last.name} ended: ${o.how}. ${last.moves} moves, ${last.wrong} wrong turns`];
+    const ended = `${last.name} ended: ${o.how}. ${last.moves} moves, ${last.wrong} wrong turns`;
+    if (!who.real || !isIn(who)) return [ended];
+    /* in a real place what was held a moment after the last act is read once more: nobody would hear of it otherwise */
+    const unread = (why) => [ended, `what was sent last could not be read${why}`];
+    const windowOpen = `: a window of the system is open. To read it before you close: job ${o.member} <name>, answer ${o.member} ok|cancel, look ${o.member}`;
+    if (who.dialog) return unread(windowOpen);
+    try {
+      const result = await perform(who, { kind: 'drain', rest: 3000 });
+      if (result.dialog) { who.dialog = result.dialog; return unread(windowOpen); }
+      return [ended, ...keepSaid(who, record, result, last.entries, { at: new Date().toISOString(), act: 'look' })];
+    } catch { return unread(''); }
   }),
+
+  sift: (o) => withMember(o, (who, record, job) => sift(o, who, record, job, {
+    inBrowser, perform, keepPicture, keepSaid, isReal, pageLine, places: () => placesOf(who.run, who.origins, who.window, who.eyes),
+    dismiss: async () => { const dialog = await dialogOf(who); if (dialog) await tool(who, 'dialog-dismiss'); return dialog; },
+  })),
 
   'fill-secret': (o) => withMember(o, async (who, record, job) => {
     const name = o.made ? `made up for ${o.made}` : o['from-env'];
     const value = o.made ? passwordOf(who.run, o.made) : process.env[name];
+    if (!o.made) delete process.env[name];
     if (!value) refuse(`the variable ${name} is not set, or empty`);
     if (who.dialog) refuse(pageLine(who).slice(6));
-    const result = await perform(who, { kind: 'secret', text: value }, value);
+    if (o.pad && who.hands === 'keyboard') refuse('you use the keyboard alone: a pad of buttons is pressed, and that is not yours');
+    const result = await perform(who, o.pad ? { kind: 'pad', signs: [...value], touch: who.touch } : { kind: 'secret', text: value }, value);
+    /* a product may say the code back in its window */
+    if (result.dialog) who.dialog = { ...result.dialog, message: hideSecret(result.dialog.message, value) };
     if (result.noField) refuse('the cursor is in no field: press into the field first');
     const shot = result.dialog ? who.shot : keepPicture(who, result);
-    keepSaid(who, record, result, job?.entries ?? record.between, { at: new Date().toISOString(), act: 'fill-secret', from: name, after: shot });
+    const tell = keepSaid(who, record, result, job?.entries ?? record.between, { at: new Date().toISOString(), act: 'fill-secret', from: name, ...(o.pad ? { pad: true } : {}), after: shot });
+    if (o.pad) return [...tell, `picture: ${shot}`, pageLine(who, result)];
     return ['written into the field that has the cursor', `picture: ${shot}`];
   }),
 
@@ -502,13 +667,32 @@ const commands = {
     return [...(heard ? [...toldInside(heard), ...keepSent(who, record, heard)] : []), `the signed-in state is saved: ${file}${process.platform === 'win32' ? ' (Windows has no mode 0600: keep the folder your own)' : ''}`];
   }),
 
+  async roam(o) {
+    if (o.beside) return roamBeside(o);
+    return withMember(o, async (who) => {
+      if (who.real || isReal(placesOf(who.run, who.origins, who.window, who.eyes))) refuse(REAL);
+      if (who.dialog) refuse(pageLine(who).slice(6));
+      /* each question runs in the browser and answers with a value, or with null where it did not */
+      const ask = async (fn, order, fns = {}) => {
+        const given = Object.entries(fns).map(([name, f]) => `${name}: ${f}`).join(', ');
+        const answer = await inBrowser(who, `async page => (${fn})(page, ${JSON.stringify(order ?? {})}, { ${given} })`);
+        sweep(who);
+        try { return answer.failed ? null : JSON.parse(answer.out); } catch { return null; }
+      };
+      const said = await roam(who, o, ask);
+      /* what was held while it walked is of no act of the person */
+      who.heldRead = doorLog(who).length;
+      return said;
+    });
+  },
+
   async record(o) {
     const run = lastOf(o.member, o)?.run ?? refuse(`no record of ${o.member}`);
     const record = recordOf(run, o.member);
     if (o.json) return [JSON.stringify(record, null, 2)];
     const out = [`record of ${o.member}  (${logFile(run, o.member)})`];
     const entry = (e, i) => {
-      out.push(`${i + 1}. ${e.at.slice(11, 19)} ${e.act} ${[e.words && `"${e.words}"`, e.text !== undefined && `"${e.text}"`, e.what && `"${e.what}"`, e.key, e.times && `x${e.times}`, e.way, e.point && `at ${e.point}`, e.twice && 'twice', e.over && 'over', e.from && `from ${e.from}`, e.note].filter(Boolean).join(' ')}`.trimEnd());
+      out.push(`${i + 1}. ${e.at.slice(11, 19)} ${e.act} ${[e.words && `"${e.words}"`, e.text !== undefined && `"${e.text}"`, e.what && `"${e.what}"`, e.key, e.times && `x${e.times}`, e.way, e.point && `at ${e.point}`, e.twice && 'twice', e.over && 'over', e.from && `from ${e.from}`, e.pad && 'on the pad', e.note].filter(Boolean).join(' ')}`.trimEnd());
       for (const t of e.told ?? []) out.push(`     told: ${t}`);
       if (e.failed) out.push(`     failed: ${e.failed}`);
       for (const s of e.said ?? []) out.push(`     page: ${s}`);
@@ -520,6 +704,7 @@ const commands = {
       job.entries.forEach(entry);
       out.push(job.end ? `ended ${job.end.how}: ${job.end.sentence}` : 'still open');
     }
+    if (record.files?.length) out.push('', 'files that the product made:', ...record.files.map((f) => `  ${f.job ?? '-'}: "${f.name}" (${f.how}) ${f.failed ? 'could not be kept' : `${f.kind}, ${sizeInWords(f.size)}, ${f.file ?? 'too large: not kept'}${f.partial ? ', a part that this check cannot read is not in it' : ''}`}`));
     if (record.outside.length) out.push('', 'held back, outside the addresses that were given (--also opens one):', ...record.outside.slice(0, 40).map((u) => `  ${u}`));
     return out;
   },
@@ -535,20 +720,38 @@ const commands = {
     return [`${some.length} of ${shots.length} pictures`, file];
   },
 
+  /* tables.mjs: many acts of one kind, and a table of what came of them */
+  probe: (o) => withMember(o, (who, record, job) => {
+    if (who.dialog) refuse(pageLine(who).slice(6));
+    if (isReal(placesOf(who.run, who.origins, who.window, who.eyes))) refuse('real people use this place, and probe sends a form up to forty times: it works in a place for trying alone');
+    return probe(o, who, { perform, refuse, work: workDir(who.session), keep: (result, entry) => keepSaid(who, record, result, job?.entries ?? record.between, { at: new Date().toISOString(), act: 'probe', ...entry }) });
+  }),
+
+  async trace(o) {
+    const { run } = inNow(o.member, o.run);
+    /* one member at a time: two who are held at once would wait for each other */
+    const as = (member, work) => withMember({ member, run }, (who, record, job) => work(who, {
+      real: isReal(placesOf(who.run, who.origins, who.window, who.eyes)), work: workDir(who.session), perform,
+      keep: (result, entry) => keepSaid(who, record, result, job?.entries ?? record.between, { at: new Date().toISOString(), act: 'trace', ...entry }),
+    }));
+    const away = (member) => { const all = [...members(), ...sleepers()].find((m) => m.member === member && m.run === run); return !all ? 'is not in: open them first' : all.asleep ? `sleeps: look ${member} wakes them` : null; };
+    return trace(o, run, { as, away, refuse });
+  },
+
   async close(o) {
-    const everybody = members();
-    const going = o.all ? everybody.filter((m) => (o.run ? m.run === resolve(o.run) : m.from === process.cwd())) : [whose(o.member, o) ?? refuse(`${o.member} is not in`)];
-    for (const who of going) { await lastWord(who); await shut(who); }
+    const everybody = members(), withSleepers = [...everybody, ...sleepers()];
+    const going = o.all ? withSleepers.filter((m) => (o.run ? m.run === resolve(o.run) : m.from === process.cwd())) : [whose(o.member, o, withSleepers) ?? refuse(`${o.member} is not in`)];
+    for (const who of going) { if (!who.asleep) { await lastWord(who); await shut(who); } forget(who); }
     const said = [going.length ? `closed: ${going.map((m) => m.member).join(', ')}` : 'nobody was in'];
-    const others = everybody.length - going.length;
+    const others = everybody.filter((m) => !going.includes(m)).length;
     if (o.all && others) said.push(`${others} of another check still in, and left alone: "list" says whose`);
     return said;
   },
 
   async list() {
-    const all = members();
-    return all.length ? all.map((m) => `${m.member}  ${m.opening ? 'opening' : isIn(m) ? m.device : 'gone'}  ${m.run}`) : ['nobody is in'];
+    const all = [...members(), ...sleepers()];
+    return all.length ? all.map((m) => `${m.member}  ${m.asleep ? 'asleep' : m.opening ? 'opening' : isIn(m) ? m.device : 'gone'}  ${m.run}`) : ['nobody is in'];
   }
 };
 
-export const run = (order) => (commands[order.command] ?? touch)(order);
+export const run = async (order) => { clearCodes(); return (await wake(order)) ?? (commands[order.command] ?? touch)(order); };

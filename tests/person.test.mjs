@@ -176,7 +176,8 @@ test('the guard of a tester lets the tester commands and pictures through, and n
   assert.equal(bash(`node "${person}" type anna 'a & b; $(c)'`), null);
   /* whoever plays types the password that was made up for them, and never one from the environment */
   assert.equal(bash(`node "${person}" fill-secret anna --made owner`), null);
-  for (const bad of ['fill-secret anna --made owner --from-env X', 'fill-secret anna', 'fill-secret --from-env --made anna', 'state anna --made owner']) assert.notEqual(bash(`node "${person}" ${bad}`), null, bad);
+  assert.equal(bash(`node "${person}" fill-secret anna --made owner --pad`), null);
+  for (const bad of ['fill-secret anna --from-env X --pad', 'fill-secret anna --made owner --pad X', 'fill-secret anna --made --pad', 'fill-secret anna --made owner --from-env X', 'fill-secret anna', 'fill-secret --from-env --made anna', 'state anna --made owner']) assert.notEqual(bash(`node "${person}" ${bad}`), null, bad);
   for (const bad of [`node "${person}" record anna`, `node "${person}" open anna`, `node "${person}" state anna --save x`, `node "${person}" fill-secret anna --from-env X`,
     `node "${person}" look anna; cat x`, `node "${person}" type anna "$(cat x)"`, `node "${person}" look anna > f`, 'playwright-cli -s=a snapshot', 'cat plan.md', `node /tmp/person.mjs look anna`, `node -e 1 "${person}" look anna`]) {
     assert.notEqual(bash(bad), null, bad);
@@ -191,4 +192,18 @@ test('the guard of a tester lets the tester commands and pictures through, and n
   /* as a hook: exit 2 refuses, also when what comes in is not understood */
   assert.throws(() => execFileSync(process.execPath, [join(scripts, 'lib', 'person', 'guard.mjs')], { input: 'not json', stdio: ['pipe', 'pipe', 'pipe'] }), (e) => e.status === 2);
   rmSync(run, { recursive: true, force: true });
+});
+
+test('fill-secret --pad: a code from the environment or one that was made up, and the tester may press only the made one', async () => {
+  const { parse } = await lib('args');
+  assert.equal(parse(['fill-secret', 'anna', '--from-env', 'PIN', '--pad']).pad, true);
+  assert.equal(parse(['fill-secret', 'anna', '--pad', '--made', 'owner']).pad, true);
+});
+
+test('a short secret is hidden as a word of its own, and a long one wherever it stands', async () => {
+  const { hideSecret } = await lib('page');
+  assert.equal(hideSecret('table 12, total 120, /pin/12', '12'), 'table [hidden], total 120, /pin/[hidden]');
+  assert.equal(hideSecret('x2580y and 2580', '2580'), 'x[hidden]y and [hidden]');
+  /* one sign cannot be hidden without saying which it is */
+  assert.equal(hideSecret('page 4 of 7', '4'), 'page 4 of 7');
 });

@@ -437,7 +437,7 @@ function runGiven() {
 
 test('a business that was given: only somebody of the list signs in, another business shuts the browser, and nobody closes it', apart(async () => {
   const run = runGiven();
-  await lead(run, 'space', 'given', IN, '--name', GIVEN, '--people', join(run, 'given.txt'), '--says', 'whoever builds the system gave it');
+  await lead(run, 'space', 'given', IN, '--name', GIVEN, '--people', join(run, 'given.txt'), '--says', 'whoever builds the system gave it', '--alone', 'whoever gave it', '--apart', 'orders.js 12: no business reaches another');
   await enter('a1', run, ['Ask stranger', 'Join again', 'New call', 'Ask code', 'Code in', 'My calls', 'Close mine', 'Shut mine', 'Close other']);
   assert.match(await press('a1', 'Ask stranger'), /held by this check: into .* only as somebody of the list/);
   assert.match(await press('a1', 'Join again'), /held by this check/);
@@ -466,7 +466,7 @@ test('a business that was given: only somebody of the list signs in, another bus
 
 test('a business that was given, on pages that the server draws: the head of the page says whose it is; and too many tries stop everybody', apart(async () => {
   const run = runGiven();
-  await lead(run, 'space', 'given', IN, '--name', GIVEN, '--people', join(run, 'given.txt'), '--says', 'whoever builds the system gave it');
+  await lead(run, 'space', 'given', IN, '--name', GIVEN, '--people', join(run, 'given.txt'), '--says', 'whoever builds the system gave it', '--alone', 'whoever gave it', '--apart', 'orders.js 12: no business reaches another');
   await ok('open', 'a1', '--run', run, '--address', `${IN}/site/code`, '--device', 'computer');
   await ok('job', 'a1', 'work', '--moves', '60');
   await press('a1', 'Send a code');

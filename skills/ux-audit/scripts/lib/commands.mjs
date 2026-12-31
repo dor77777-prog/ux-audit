@@ -3,6 +3,8 @@ import path from 'node:path';
 import { about } from './about.mjs';
 import { Problem, writeWhole } from './base.mjs';
 import { cast, castInWords, castOf } from './cast.mjs';
+import { unwalked, unwalkedInWords } from './circles-after.mjs';
+import { circlesCommand } from './circles.mjs';
 import { claimsInWords, claimsOf, takenBy } from './claims.mjs';
 import { compare, compareInWords } from './compare.mjs';
 import { doctor, doctorInWords } from './doctor.mjs';
@@ -11,6 +13,7 @@ import { groupInWords, toldOf } from './group.mjs';
 import { DECIDED, inState, ledgerOf, lineOf, settle, takeIds, waitsForALook } from './ledger.mjs';
 import { askToKeep, keepSpaceOpen, takeBack } from './keeping.mjs';
 import { stayingInWords } from './kept.mjs';
+import { known, knownInWords } from './known.mjs';
 import { leftInWords } from './left.mjs';
 import { look, lookInWords } from './look.mjs';
 import { addMade, madeInWords, listCommand, placesInWords, sayPlace, settleMade, unremoved, warning } from './made.mjs';
@@ -18,7 +21,10 @@ import { makeMap, mapInWords } from './map.mjs';
 import { keepForRun, keepModels, modelsInWords, modelsLine, modelsOf, readChoice, seatModels } from './models.mjs';
 import { auditsOf, canOf, useInWords } from './use.mjs';
 import { joinedInWords, ordered } from './order.mjs';
+import { proposedInWords, proposedPapers } from './paperwork.mjs';
+import { paper, SPOILED } from './paper.mjs';
 import { updatesFor } from './served.mjs';
+import { readRuns, touched, touchedInWords } from './touched.mjs';
 import { addPerson, peopleOf, personGone, personLine } from './people.mjs';
 import { homeOf, moveHome, rootOf, settingsOf } from './places.mjs';
 import { asksOf, nextSheet, sheetOf } from './reading.mjs';
@@ -27,7 +33,7 @@ import { checked, mapOfRun, report } from './report.mjs';
 import { MODES, jargonOf } from './rules.mjs';
 import { allowInSpace, endSpace, failSpace, giveSpace, lookedAt, openSpace, openSpaces, spacesInWords } from './space.mjs';
 import { askInWords } from './space-words.mjs';
-import { stop } from './stop.mjs';
+import { closeIdle, stop } from './stop.mjs';
 import { auditOf, runFolder, runsOf, start } from './runs.mjs';
 import { suggestionsInWords } from './suggested.mjs';
 import { heavyOf, tidy } from './tidy.mjs';
@@ -80,7 +86,7 @@ export const COMMANDS = {
     options: { avoid: { value: 'a,b', says: 'what is closed, as in look. It is remembered' }, ...JSON_OPTION },
     act: (a) => {
       const at = home(a), made = makeMap(root(a), at, a.options.avoid === undefined ? undefined : String(a.options.avoid).split(',').map((s) => s.trim()).filter(Boolean));
-      return a.options.json ? json(made.map) : mapInWords(made, at, useInWords(made.map, auditsOf(at)));
+      return a.options.json ? json(made.map) : mapInWords(made, at, [...useInWords(made.map, auditsOf(at)), ...proposedInWords(proposedPapers(root(a), made.map))]);
     },
   },
   ports: {
@@ -112,9 +118,11 @@ export const COMMANDS = {
       const staying = stayingInWords(home(a)), warned = warning(unremoved(home(a))) + openSpaces(home(a)) + (staying && `${staying}\n`);
       // read before the run is opened: a wrong word leaves no run behind
       const stands = modelsOf(home(a)).models, chosen = a.options.models === undefined ? null : readChoice(a.options.models, stands);
+      // told before the new run is opened, which holds nothing yet
+      const left = unwalkedInWords(unwalked(readRuns(home(a)))).join('\n');
       const said = start(root(a), a.options), run = /^run: (.+)$/m.exec(said)[1];
       if (chosen) keepForRun(run, chosen);
-      return `${warned}${said}\n${modelsLine(modelsOf(home(a), run))}${heavy < HEAVY ? '' : `\nthe runs before hold ${heavy} MB that no report needs. They go with: audit.mjs tidy`}`;
+      return `${warned}${said}${left && `\n${left}`}\n${modelsLine(modelsOf(home(a), run))}${heavy < HEAVY ? '' : `\nthe runs before hold ${heavy} MB that no report needs. They go with: audit.mjs tidy`}`;
     },
   },
   models: {
@@ -194,7 +202,13 @@ export const COMMANDS = {
   'space back': {
     says: 'one that stayed open comes into this run, as it was, with its passwords: to close it, or to work in it. No round is played there meanwhile',
     words: [{ name: 'URL' }],
-    options: { name: { value: '"…"', says: 'what the business is called' }, ...OF_RUN },
+    options: {
+      name: { value: '"…"', says: 'what the business is called' },
+      apart: { value: '"…"', says: 'for one that an older version left open: where it was read that no business there can order, book, bid or write to another' },
+      alone: { value: '"…"', says: 'the same, for one that was given: who said that its people belong to no other business there' },
+      closing: { says: 'only to close it: nobody works there any more' },
+      ...OF_RUN,
+    },
     act: (a) => takeBack(runFolder(root(a), a.options.run), a.words[0], a.options),
   },
   'space open': {
@@ -204,6 +218,7 @@ export const COMMANDS = {
       name: { value: '"…"', says: 'what the business is called: 4 letters at least and a number of the run, so that it is known by it' },
       by: { value: '"POST /api/signup"', says: 'the act that opens it, as the hands saw it held; in steps: each of them, and the name stands in the last' },
       says: { value: '"…"', says: 'the yes of the person, and where it stands' },
+      apart: { value: '"…"', says: 'the file and the line, or who said it: no business in this product can order, book, bid or write to another. Where one can, or nobody knows, the check only looks' },
       also: { value: 'URL', says: 'another address of the same product, where the same business is meant' },
       ...OF_RUN,
     },
@@ -216,6 +231,8 @@ export const COMMANDS = {
       name: { value: '"…"', says: 'what the business is called in the product' },
       people: { value: 'FILE', says: 'a line for each person: name, role, phone or mail. No password and no code' },
       says: { value: '"…"', says: 'who gave it, until when, how a code is got, who closes it' },
+      alone: { value: '"…"', says: 'who said it, or where it was seen: each of them belongs to this business and to no other one in this product' },
+      apart: { value: '"…"', says: 'the file and the line, or who said it: no business in this product can order, book, bid or write to another. Where one can, or nobody knows, the check only looks' },
       until: { value: '"2027-01-02T18:00"', says: 'until when it lives: after it nothing is written there' },
       closes: { value: '"…"', says: 'who closes it' },
       ...OF_RUN,
@@ -232,7 +249,7 @@ export const COMMANDS = {
     says: 'an act inside the business that was held and may go: what makes a paper of payment, what sends, what changes many at once, what ends our own plan',
     words: [{ name: 'URL' }, { name: '"POST /api/invoices"' }],
     options: { says: { value: '"…"', says: 'the file and the line that show that a paper stays in the system; for a message the yes of whoever runs the check' }, ...OF_RUN },
-    more: ['What really pays, and what is of the whole system, stays closed.'],
+    more: ['What really pays, and what is of the whole system, stays closed.', 'Two words open no act: "SCREEN /counter", a screen that shows no name of a business, and "PAGE My lessons", the name of a page that stands in the menu beside the name of the business and is no business.'],
     act: (a) => allowInSpace(runFolder(root(a), a.options.run), a.words[0], a.words[1], a.options),
   },
   'space looked': {
@@ -352,7 +369,29 @@ export const COMMANDS = {
   report: {
     says: 'report.html beside audit.json, one file with its pictures, and what was seen goes into the memory of the project. It may be made again',
     words: [RUN],
-    act: (a) => report(runFolder(root(a), a.words[0])),
+    act: (a) => {
+      const run = runFolder(root(a), a.words[0]), said = report(run).split('\n');
+      /* after the report's own name and numbers: what the person is told stays last */
+      said.splice(2, 0, ...closeIdle(run));
+      return said.join('\n');
+    },
+  },
+  paper: {
+    says: 'a paper that somebody would bring to the product: card, letter, bill, form or photo. Invented, SAMPLE across it, a picture or a PDF, whole or spoiled. Into RUN/papers, with papers.json',
+    words: [{ name: 'KIND' }],
+    options: {
+      who: { value: '"…"', says: 'whose name stands on it: an invented one' },
+      says: { value: '"Number: 12-345-67"', many: true, says: 'a line that stands on it, "label: value"; more than once for more lines. Phones as 050-0000xxx, mails at example.com' },
+      as: { value: 'pdf|png|jpg', says: 'what kind of file; without it a card and a photo are jpg, the others pdf' },
+      spoiled: { value: SPOILED.join('|'), says: 'how it is spoiled: what a product should notice then is written in papers.json' },
+      to: { value: 'NAME', says: 'the name of the file; without it the kind and a number' },
+      ...OF_RUN,
+    },
+    more: ['It is drawn on this computer by the browser that is there, with nothing from a network. The folder RUN/papers can be given to person.mjs open --files; papers.json is not offered to the person.', 'large is over 25 MB; locked is a PDF with a password, which is written in papers.json; pages is three pages (of a picture: three files).'],
+    act: (a) => {
+      const run = runFolder(root(a), a.options.run);
+      return paper(run, a.words[0], a.options, auditOf(run).language ?? language(a, home(a)));
+    },
   },
   stop: {
     says: 'everything that a run opened is closed, also after it broke off: its people, and the servers whose numbers stand in RUN/pids. Without RUN: the one that is open',
@@ -387,6 +426,31 @@ export const COMMANDS = {
       const [id, state, why] = a.words;
       if (!DECIDED.includes(state)) throw new Problem(`${state}: one of ${DECIDED.join(', ')}`);
       return `${settle(home(a), id, state, why)} ${state}`;
+    },
+  },
+  circles: {
+    says: 'the few circles that meet every value and every pair of RUN/circles.json; what is expected of each; and how far each has come',
+    words: [{ name: 'RUN' }, { name: '"what is expected"', optional: true }],
+    options: { expect: { value: 'C1', says: 'write down what is expected of this circle, before anybody plays it' } },
+    more: ['RUN/circles.json: "vary" what changes between one circle and another, each with its words and the file and line it was read from; "together" the pairs that matter; "never" what cannot be together, and why.', 'The same input gives the same circles. Those that something is expected of stay.'],
+    act: (a) => circlesCommand(root(a), runFolder(root(a), a.words[0]), { expect: a.options.expect, words: a.words[1] }),
+  },
+  touched: {
+    says: 'what a change touches: from the changed files to the parts of the product and those beside them, what is done there, what is open there, and the ways of the last run to walk again',
+    options: { since: { value: 'REF|RUN', says: 'a commit, a branch, or the name or number of a run; without it, the last run' }, ...JSON_OPTION },
+    more: ['A part is told with how it is known: map.json gives it the file ("files": ["lib/pay", "lib/order*"]), the file is a page of it, a page uses it, or it answers an address that a screen asks.', 'It reads the code and changes nothing. Files of settings and keys are never opened.'],
+    act: (a) => {
+      const said = touched(root(a), home(a), a.options.since);
+      return a.options.json ? json(said) : touchedInWords(said);
+    },
+  },
+  known: {
+    says: 'how well each part of the product is known, out of every run that stands here: who did a job there, what the round tried, whether an examiner looked, what came of it and what changed since; and where to go next',
+    options: JSON_OPTION,
+    more: ['never, once (one look, by one kind of looking), some, well (people, the round and an examiner, and nothing changed since). "start" prints the first five of where to go next.'],
+    act: (a) => {
+      const said = known(root(a), home(a));
+      return a.options.json ? json(said) : knownInWords(said);
     },
   },
   due: {
@@ -475,6 +539,8 @@ export function parse(given) {
     if (known.value && /^[a-z]+(\|[a-z]+)+$/.test(known.value) && name !== 'language' && !known.value.split('|').includes(value)) throw new Problem(`--${name}: one of ${known.value.split('|').join(', ')}`);
     if (known.value && !String(value).trim()) throw new Problem(`--${name} is empty`);
   }
+  /* an option that may be given more than once holds all that was given */
+  for (const [name, o] of Object.entries(does.options ?? {})) if (o.many && options[name] !== undefined) options[name] = seen.filter((s) => s.name === name).map((s) => s.value);
   for (const [name, o] of Object.entries(does.options ?? {})) if (o.must && options[name] === undefined) throw new Problem(`${command} needs --${name} ${o.value} (${o.says})`);
   const wants = does.words ?? [], many = wants.some((w) => w.many);
   if (!many && plain.length > wants.length) throw new Problem(`${command}: too many words ("${plain[wants.length]}"). Words with spaces go inside quotes. ${formOf(command)}`);

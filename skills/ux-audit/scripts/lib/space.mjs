@@ -24,8 +24,18 @@ const CLOSED = { pay: 'pays', send: 'sends something to somebody', erase: 'erase
 function entriesOf(text, option, methods) {
   const entries = String(text ?? '').split(',').map((e) => e.trim()).filter(Boolean);
   if (!entries.length) throw new Problem(`${option} is empty: "POST /api/signup", or the name of one operation, "signUp"`);
+  /* "PAGE Leads, invite": a bare word is the name of an operation, and would open it */
+  if (methods.includes('PAGE') && entries.some((e) => /^PAGE( |$)/.test(e)) && !entries.every((e) => /^PAGE( |$)/.test(e))) throw new Problem(`${option}: names of pages stand alone, each with PAGE before it, "PAGE My lessons, PAGE My hours". Whatever else is opened is said apart`);
   for (const entry of entries) {
     const [method, at] = entry.split(' ');
+    if (method === 'SCREEN' && methods.includes(method)) {
+      if (!/^SCREEN \/[^\s*?#]+$/.test(entry)) throw new Problem(`${option} ${entry}: a screen is said by its exact address, "SCREEN /counter", with no * and nothing after it`);
+      continue;
+    }
+    if (method === 'PAGE' && methods.includes(method)) {
+      if (!/^PAGE [^*;]*\p{L}{2}[^*;]*$/u.test(entry) || entry.length > 65) throw new Problem(`${option} ${entry}: the name of a page is said word for word as it stands in the menu, "PAGE My lessons", with no * and a comma between two`);
+      continue;
+    }
     const asked = entry.split(' ').length === 2 && methods.includes(method) && /^\/\S*$/.test(at) && at.split('/').every((p) => p === '*' || !p.includes('*'));
     if (!asked && (!/^[A-Za-z_]\w*$/.test(entry) || /^(get|post|put|patch|delete|head)$/i.test(entry))) throw new Problem(`${option} ${entry}: "POST /api/signup" (${methods.join(', ')}; * stands for one part of the path), or the name of one operation, "signUp"`);
     if (closedForGood(entry) === 'everything') throw new Problem(`${option} ${entry}: this ${CLOSED.everything}. Name the operation`);
@@ -53,18 +63,30 @@ export const notForTrying = (was, origin) => { if (was.is === 'trial' || (!was.i
 /** The business of this run at an address; `was` is what the run says of the place, for one that is at its end. */
 export const there = (space, origin, was) => { if (!space && was?.space?.kept) throw new Problem(`${origin}: "${was.space.name}" stays open there, for the round after each update. To close it, or to work in it, take it back first: audit.mjs space back ${origin} --name "${was.space.name}"`); if (!space) throw new Problem(`${origin}: no business of the check is said there in this run. First: audit.mjs space open ${origin} --name "…" --by "POST /api/signup" --says "…"`); return space; };
 
+/* In a market, in tenders, in a network of suppliers, whoever stands rightly in the business of the check orders from a real one by two presses, and the hold cannot tell that from the work inside */
+const apartOf = ({ apart }, command, origin, name) => {
+  if (isText(apart)) return neat(apart);
+  throw new Problem(`${command}: say also --apart "…", the file and the line, or who said it: no business in this product can order, book, bid or write to another. The hold does not tell such an order from the work inside, and it would reach real people. One can, or nobody knows: only look there, and play the work in a copy. Write it down: audit.mjs space failed ${origin} --name "${name}" --at other --says "businesses order from each other there"`);
+};
+/** What was not said yet of a business that an older version opened or kept: [the option, what it says]. */
+export const notSaid = ({ apart, given }) => [
+  ...(isText(apart) ? [] : [['--apart', 'no business there can order, book, bid or write to another (the file and the line, or who said it)']]),
+  ...(!given || isText(given.alone) ? [] : [['--alone', 'the people of it belong to it and to no other one there (who said it, or where it was seen)']]),
+];
+
 export function openSpace(run, address, options) {
   const origin = originOf(address);
   const name = nameOf(options), says = said(options, 'says', 'the yes of the person, and where it stands');
   const by = entriesOf(said(options, 'by', 'the act that opens it, as the hands saw it held: "POST /api/signup"'), '--by', ['POST', 'PUT', 'PATCH']);
   for (const entry of by) { const closed = closedForGood(entry); if (['pay', 'erase'].includes(closed)) throw new Problem(`--by ${entry}: this ${CLOSED[closed]}, and opens no business`); }
+  const apart = apartOf(options, 'space open', origin, name);
   const also = options.also === undefined ? null : String(options.also).split(',').map((a) => originOf(a.trim()));
   return change(run, origin, (space, was) => {
     notForTrying(was, origin);
     if (space?.given) throw new Problem(`${origin}: "${space.name}" was given to the check there, and there is one at a time. When it was given back: audit.mjs space returned ${origin} "who was asked to close it"`);
     if (keptAt(path.dirname(path.dirname(run)), origin, name)) throw new Problem(`${origin}: "${name}" stays open there from an earlier check. Give the new one another name, or take that one back: audit.mjs space back ${origin} --name "${name}"`);
     if (space?.opened) throw new Problem(`${origin}: "${space.name}" is open already, and there is one at a time. When it was closed: audit.mjs space gone ${origin} "how it was seen"`);
-    return { space: { name, by: by.join(', '), says, ...(also ? { also } : {}) }, says: `${origin}: "${name}", not open yet. The act that opens it goes once, with this name in it: ${by.join(', ')}. Until the product shows that name to whoever is signed in, everybody looks only` };
+    return { space: { name, by: by.join(', '), says, apart, ...(also ? { also } : {}) }, says: `${origin}: "${name}", not open yet. The act that opens it goes once, with this name in it: ${by.join(', ')}. Until the product shows that name to whoever is signed in, everybody looks only` };
   });
 }
 
@@ -84,11 +106,15 @@ function peopleOf(file) {
 /** A business that somebody else made for the check. Nobody opens it, closes it or erases it, and one signs in only as one of its people. */
 export function giveSpace(run, address, options) {
   const origin = originOf(address), name = nameOf(options), people = peopleOf(path.resolve(said(options, 'people', 'a file with a line for each person: name, role, phone or mail')));
-  const says = said(options, 'says', 'who gave it, until when, how a code is got, who closes it'), more = Object.fromEntries(['until', 'closes'].filter((k) => isText(options[k])).map((k) => [k, neat(options[k])]));
+  const says = said(options, 'says', 'who gave it, until when, how a code is got, who closes it');
+  /* whoever belongs to a real business as well may be moved there by a link, a tab or a second browser, without a word on the screen, and what they save would stand in it */
+  if (!isText(options.alone)) throw new Problem(`space given: say also --alone "…", who said it or where you saw it: each of these people belongs to "${name}" and to no other business in this product. Whoever belongs to a real one too can be moved there by one link, and what they save would stand in it. Somebody does, or nobody knows: ask whoever gave the business for people who belong to it alone`);
+  const apart = apartOf(options, 'space given', origin, name);
+  const more = Object.fromEntries(['until', 'closes'].filter((k) => isText(options[k])).map((k) => [k, neat(options[k])]));
   return change(run, origin, (space, was) => {
     notForTrying(was, origin);
     if (space?.opened) throw new Problem(`${origin}: "${space.name}" is there already, and there is one at a time. Its end first: audit.mjs space ${space.given ? 'returned' : 'gone'} ${origin} "…"`);
-    return { space: { name, says, given: { people, ...more } }, says: `${origin}: "${name}", given to the check, ${people.length} people. One signs in only as one of them, each once: save the state and use it again. Nothing is written until the product shows that name to whoever is signed in` };
+    return { space: { name, says, apart, given: { people, alone: neat(options.alone), ...more } }, says: `${origin}: "${name}", given to the check, ${people.length} people. One signs in only as one of them, each once: save the state and use it again. Nothing is written until the product shows that name to whoever is signed in` };
   });
 }
 
@@ -100,10 +126,12 @@ export function heldIn(entry, body, { name, given, unwatched }) {
 
 /** What was held and is opened, for as long as the business is open. What really pays, and what is of the whole system, is never opened; our own plan may be ended. */
 export function allowInSpace(run, address, what, options) {
-  const origin = originOf(address), entries = entriesOf(what, 'space allow', ['POST', 'PUT', 'PATCH', 'DELETE', 'GET']);
+  const origin = originOf(address), entries = entriesOf(what, 'space allow', ['POST', 'PUT', 'PATCH', 'DELETE', 'GET', 'SCREEN', 'PAGE']).map((e) => (e.startsWith('PAGE ') ? neat(e) : e));
   return change(run, origin, (space, was) => {
     const { name } = there(space, origin, was), says = said(options, 'says', 'for a paper of payment the file and the line that show that it stays in the system; for a message the yes of whoever runs the check');
     for (const entry of entries) {
+      if (entry.startsWith('SCREEN ')) continue;
+      if (entry.startsWith('PAGE ')) { if (entry.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(entry.slice(5).toLowerCase())) throw new Problem(`space allow ${entry}: that is the name of the business of the check. The name of a page is said word for word as it stands in the menu, and never the name of a business`); continue; }
       const heldBy = (body) => { const { kind } = heldIn(entry, body, space); return ['pay', 'system', 'given'].includes(kind) ? kind : null; };
       const kind = heldBy({}) && heldBy({ plan: 'none' });
       if (kind) throw new Problem(`space allow ${entry}: this ${kind === 'pay' ? CLOSED.pay : kind === 'given' ? 'ends a business that was given to the check, and only whoever gave it does that' : 'is of the whole system and not of one business'}, and stays closed`);

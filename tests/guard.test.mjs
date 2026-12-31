@@ -35,7 +35,7 @@ test('a way holds what was done and in which order, and not what was only looked
       { at: time(4), act: 'press', words: 'Gone', note: 'not in the picture' }, { at: time(5), act: 'look' }, { at: time(6), act: 'note', note: 'I expected more' },
       { at: time(7), act: 'type', text: 'Dana', over: true }, { at: time(8), act: 'type', text: 'x', note: 'no field was open' }, { at: time(9), act: 'key', key: 'Tab', times: 3 },
       { at: time(10), act: 'choose', what: 'Blue' }, { at: time(11), act: 'press', words: 'Order', point: '9,9', twice: true }, { at: time(12), act: 'answer', way: 'ok', text: 'yes' }, { at: time(13), act: 'wait', seconds: 3 },
-    ], [{ at: time(1), act: 'open' }, { at: time(40), act: 'fill-secret', from: 'DANA_PASSWORD' }]),
+    ], [{ at: time(1), act: 'open' }, { at: time(40), act: 'fill-secret', from: 'DANA_PASSWORD', pad: true }]),
   });
   const [way, ...none] = waysOf(run).ways;
   assert.equal(none.length, 0);
@@ -44,7 +44,7 @@ test('a way holds what was done and in which order, and not what was only looked
   assert.equal(way.steps[0].device, 'phone');
   assert.deepEqual(way.steps[2], { act: 'type', job: 'one', text: 'Dana', over: true });
   assert.deepEqual(way.steps[5], { act: 'press', job: 'one', words: 'Order', point: '9,9', twice: true });
-  assert.deepEqual(way.steps[8], { act: 'fill-secret', from: 'DANA_PASSWORD' });
+  assert.deepEqual(way.steps[8], { act: 'fill-secret', from: 'DANA_PASSWORD', pad: true });
   assert.equal(way.signedIn, true);
 });
 
@@ -148,4 +148,14 @@ test('of a place that real people use no way is kept', (t) => {
   put('run.json', { places: { 'https://shop.example': { is: 'trial' } } });
   assert.equal(keepWays(run), 1);
   assert.equal(JSON.parse(readFileSync(path.join(run, 'ways', 'ways.json'), 'utf8')).ways.length, 1);
+});
+
+test('a signature is a step of the way, one where no box stood is none, and a file that came of a step is written beside it by its kind', (t) => {
+  const { run, put } = folder(t);
+  put('people/s1/record.json', person('s1', [session(0)], [
+    { at: time(1), act: 'sign', words: 'Sign here' }, { at: time(2), act: 'sign', words: 'Nowhere', note: 'no box to sign' }, { at: time(3), act: 'sign', point: '40,50' },
+    { at: time(4), act: 'press', words: 'Get the slip', gave: ['pdf'] }, { at: time(5), act: 'press', words: 'Get the list' }, { at: time(6), act: 'look', gave: ['csv'] },
+  ]));
+  const [way] = waysOf(run).ways;
+  assert.deepEqual(way.steps.slice(1).map((s) => [s.act, s.words, s.point, s.gave]), [['sign', 'Sign here', undefined, undefined], ['sign', undefined, '40,50', undefined], ['press', 'Get the slip', undefined, ['pdf']], ['press', 'Get the list', undefined, ['csv']]]);
 });

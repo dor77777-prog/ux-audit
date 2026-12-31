@@ -43,7 +43,7 @@ export function findWords(groups, words) {
       const first = boxes.filter((b) => Math.abs(b[1] - top) < height / 2);
       const x = (Math.min(...first.map((b) => b[0])) + Math.max(...first.map((b) => b[0] + b[2]))) / 2;
       const y = top + height / 2;
-      if (!found.some((p) => Math.abs(p.x - x) < 4 && Math.abs(p.y - y) < 4)) found.push({ x, y });
+      if (!found.some((p) => Math.abs(p.x - x) < 4 && Math.abs(p.y - y) < 4)) found.push({ x, y, ...(group.beside === undefined ? {} : { beside: group.beside }) });
     }
   }
   return found;

@@ -1,6 +1,7 @@
 // What the agents of a run wrote down, and whether the report took it or said why not: nothing that somebody saw is lost on the way.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as tidy from '../skills/ux-audit/scripts/lib/tidy.mjs';
 import { audit, bench, finding } from './audit-bench.mjs';
 
 const RESULTS = {
@@ -39,8 +40,8 @@ test('a name that nobody wrote is refused, and so is a thing left out with no re
 
 test('a file that an agent left broken is said by its name, and does not pass for nothing', (t) => {
   const { b, at } = run(t, audit(), { 'results/S4.json': '{"id": "S4", ' });
-  assert.match(b.refused('check', at), /results\/S4\.json/);
-  assert.match(b.tool('claims', at), /results\/S4\.json/);
+  assert.match(b.refused('check', at), /results[\\/]S4\.json/);
+  assert.match(b.tool('claims', at), /results[\\/]S4\.json/);
 });
 
 test('claims shows what was not taken yet, in a line each with its place and its words', (t) => {
@@ -134,4 +135,52 @@ test('whoever held them under other names is understood, and a run from before i
   assert.match(named.b.refused('check', named.at), /U1: .*wrong screen/);
   const before = pictured(t, { evidence: ['shots/S1-02.png'] }, { pictures: [row(1, 'wrong moment')] }, 2);
   assert.match(before.b.tool('check', before.at), /^ok/);
+});
+
+/* A table that a command of the hands made: what does not add up in it is a thing that was noted, until somebody who looked at it says what it is */
+const table = (more = {}) => ({ command: 'sift', member: 'desk', where: '/calls', at: '2026-01-05T09:00:00Z', steps: 41, differs: [{ n: 'D1', says: '"Open (7)" gives 6 rows', picture: '' }, { n: 'D2', says: '"Mine" and then "Open" gives a row that "Open" alone has not', picture: '' }], look: [{ n: 'L1', says: 'nothing comes, and the page says no word' }], ...more });
+const round = (more = {}) => ({ round: [{ screen: 'קריאות', role: 'מוקדנית', did: [], tried: { list: ['W1'] } }], claims: [{ id: 'W1', act: 'list', where: 'קריאות', got: 'כתוב 7 ויש 6', weight: 'P2' }], ...more });
+
+test('a line of a table that does not add up is a thing that was noted, until whoever looked says what it is', (t) => {
+  const of = (results) => { const { b, at } = run(t, audit(), results); return b.tool('claims', at); };
+  const alone = of({ 'tables/sift-desk-1.json': table() });
+  assert.match(alone, /sift-desk-1:D1 .*\/calls · "Open \(7\)" gives 6 rows/);
+  assert.match(alone, /sift-desk-1:D2/);
+  assert.doesNotMatch(alone, /L1/, 'a weak line is a place to look at, and no more');
+  const answered = of({ 'tables/sift-desk-1.json': table(), 'results/sweep-1.json': round({ lines: { 'sift-desk-1:D1': 'W1', 'sift-desk-1:D2': 'השורה נוספה בזמן הבדיקה, בפעם השנייה לא חזר' } }) });
+  assert.doesNotMatch(answered, /sift-desk-1/);
+  assert.match(answered, /sweep-1:W1/);
+});
+
+test('an answer to a line that says nothing is none, and one that names a claim names one that is there', (t) => {
+  const of = (lines) => { const { b, at } = run(t, audit(), { 'tables/sift-desk-1.json': table(), 'results/sweep-1.json': round({ lines }) }); return b.tool('claims', at); };
+  assert.match(of({ 'sift-desk-1:D1': '', 'sift-desk-1:D2': ' ' }), /sift-desk-1:D1[^]*sift-desk-1:D2/);
+  assert.match(of({ 'sift-desk-1:D1': 'W9', 'sift-desk-1:D2': 'W1' }), /sift-desk-1:D1/);
+  assert.match(of({ 'sift-desk-1:D1': 'ok', 'sift-desk-1:D2': 'W1' }), /sift-desk-1:D1/, 'a word of two letters is no reason');
+});
+
+test('a table that is broken is said by its name', (t) => {
+  const { b, at } = run(t, audit(), { 'tables/probe-desk-1.json': table() });
+  b.files({ 'tables/sift-desk-2.json': '{"command": "sift", ' }, at);
+  assert.match(b.refused('check', at), /tables\/sift-desk-2\.json/);
+});
+
+test('"ok" for a list, a value or a place that shows the same needs what it was held against, and a table is that', (t) => {
+  const row = (screen, tried, more = {}) => ({ screen, role: 'מוקדנית', did: [], tried, ...more });
+  const of = (rows, more = {}) => { const { b, at } = run(t, audit(), { 'results/sweep-1.json': { round: rows, claims: [] }, ...more }); return b.tool('claims', at); };
+  const said = of([row('קריאות', { sight: 'ok', list: 'ok' }), row('לקוחות', { wrong: 'ok', twice: 'ok' }), row('חלקים', { list: 'ok' }, { held: [{ what: '6 שורות', against: 'ה־6 שרשמתי', same: true }] })]);
+  assert.match(said, /sweep-1:bare-1 .*קריאות: list/);
+  assert.match(said, /sweep-1:bare-2 .*לקוחות: wrong/);
+  assert.doesNotMatch(said, /bare-3/);
+  const files = { 'tables/sift-desk-1.json': table({ differs: [] }), 'tables/probe-desk-1.json': table({ command: 'probe', differs: [] }) };
+  assert.doesNotMatch(of([row('קריאות', { list: 'ok', wrong: 'ok' }, { tables: ['sift-desk-1', 'probe-desk-1'] })], files), /bare/);
+  assert.match(of([row('קריאות', { list: 'ok', wrong: 'ok' }, { tables: ['sift-desk-1'] })], files), /bare-1 .*קריאות: wrong is/, 'a table of a list says nothing of a form');
+  assert.match(of([row('קריאות', { list: 'ok' }, { tables: ['sift-desk-7'] })], files), /bare-1/, 'a table that is not there is none');
+});
+
+test('the tables stay with a finished run: what its report stands on is still named there', (t) => {
+  const { b, at } = run(t, audit(), { 'tables/sift-desk-1.json': table({ differs: [] }) });
+  b.files({ 'report.html': '<p>', 'logs/x.log': 'x' }, at);
+  const { leavingsOf } = tidy;
+  assert.ok(!leavingsOf(at).some(([file]) => String(file).includes('tables')), JSON.stringify(leavingsOf(at)));
 });

@@ -16,7 +16,7 @@ import { insideOfRun, leaksOf } from '../skills/ux-audit/scripts/lib/space.mjs';
 
 const APP = 'https://app.example', NAME = 'מרפאת בדיקה 7', SECRET = 'kT4!mzQp7wXe2Rna';
 const KEPT = {
-  address: APP, name: NAME, number: '71', names: ['bdika7'], by: 'POST /api/signup', opened: '2026-12-30T08:00:00.000Z', said: 'yes', says: 'yes, leave it', at: '2026-12-30T12:00:00.000Z', run: 'r', allow: [], taken: [], leaks: [],
+  address: APP, name: NAME, number: '71', names: ['bdika7'], by: 'POST /api/signup', opened: '2026-12-30T08:00:00.000Z', said: 'yes', says: 'yes, leave it', apart: 'orders.js 12', at: '2026-12-30T12:00:00.000Z', run: 'r', allow: [], taken: [], leaks: [],
   memory: [['used', 'POST /api/signup'], ['since', '1767081600000'], ['own', '71', 'clinic'], ['shown', '17', 'visit'], ['text', 'dana levi']], passwords: { owner: SECRET }, states: { 'desk.json': { cookies: [{ name: 'sid', value: 's1' }], origins: [] } },
 };
 const ROUND = {
@@ -53,6 +53,15 @@ test('the file of a round gives no permission: without a business that the perso
   assert.match(guard(b, 'round'), new RegExp(`no business "${NAME}" stays open at ${APP}.*space ask --keep.*space keep`, 's'));
   write({ business: undefined, people: { owner: { in: 'x' }, desk: { in: 'x' } } });
   assert.match(guard(b, 'round'), /address that real people use.*"business"/s);
+});
+
+test('one that an older version kept, before it was asked whether businesses reach each other there and whether its people are in no other one: no round, and what to do', (t) => {
+  const { b, home } = living(t, { apart: undefined }, nobody);
+  assert.match(guard(b, 'round'), /order, book, bid or write to another.*space back .*--apart.*space keep/s);
+  writeKept(home, { ...KEPT, given: { people: [] } });
+  assert.match(guard(b, 'round'), /belong to it and to no other one.*space back .*--alone.*space keep/s);
+  writeKept(home, { ...KEPT, given: { people: [], alone: 'whoever gave it' } });
+  assert.match(guard(b, 'round'), THROUGH);
 });
 
 test('another name, and an address where one stays and the round does not say it', (t) => {

@@ -3,7 +3,7 @@
 // `judge` and `frame` are sent into the browser tool as text, so each uses nothing from outside itself.
 
 /**
- * One request: { method, url, type, body (null where it cannot be read), override, action (a function of the server is called by it), beacon }.
+ * One request: { method, url, type, body (null where it cannot be read), override, action (a function of the server is called by it), beacon, page (the page of a tab itself is asked for) }.
  * The place: { level: 'trial'|'look'|'own', may, mark, reads, mine: [{ path, id, key }], window }. Returns { go, kind, what }, and for a record
  * of the check itself which one it is, and whether it goes: { record, erases }; for an act that makes, how its number is found in the answer: { newIn, within }.
  * `waits` names the acts whose first record was not seen gone yet: a second one is held as 'first'.
@@ -95,6 +95,29 @@ export function judge(asked, place) {
   if (place.level === 'trial') return say(true, 'free');
   if (!reading && (/[\\]|%2f/i.test(straight) || parts.includes('..') || /%2f|%5c/i.test(url.pathname))) return say(false, 'unread');
 
+  /* DRAWN BY HAND. A name that somebody signs on a screen is sent as a picture, as a paper, as the lines of an SVG or as the points of the pen, and each of them also in base64 or in hex. It is
+     known by what stands at its head and not by what its field is called */
+  const undressed = (v) => {
+    const text = String(v ?? '').trim().slice(0, 6000), bare1 = text.replace(/^0x/i, ''), inside = [text];
+    if (/^[\w+/ -]{8,}={0,2}$/.test(text)) inside.push(Buffer.from(text.replaceAll(' ', '+'), 'base64').toString('latin1'));
+    if (/^([0-9a-f]{2}){8,}$/i.test(bare1)) inside.push(Buffer.from(bare1, 'hex').toString('latin1'));
+    if (/^\w+%3a/i.test(text)) inside.push(plain(text));
+    return inside.map((t) => t.trimStart());
+  };
+  const isPicture1 = (v) => undressed(v).some((t) => /^data:[^,]{0,100},|^image\/[\w.+-]+[;,]/i.test(t) || /^(<\?xml[^>]*>\s*|<!--[^>]*>\s*|<!doctype svg[^>]*>\s*)*<svg[\s>]|^[[{][\s\S]*?"(data:(image|application\/pdf)|iVBORw0KGgo|<svg[\s>])/i.test(t) || /^(\x89PNG|\xff\xd8\xff|GIF8[79]a|RIFF[\s\S]{4}WEBP|%PDF-|[\s\S]{4}ftyp(heic|heix|mif1|avif))/.test(t));
+  const PLACE = '\\[\\s*-?[\\d.]+(\\s*,\\s*-?[\\d.]+){1,4}\\s*\\]';
+  const isStrokes = (v) => undressed(v).some((t) => /^m\s*-?[\d.]+[\s,]+-?[\d.]+[\s,]*[a-z]?[\s,]*-?[\d.]+[\s,]*-?[\d.]/i.test(t)
+    || (/^[[{]/.test(t) && (/"(\w{0,5}?)x(\d?)"\s*:\s*\[?\s*-?[\d.][\s\S]*?"\1y\2"\s*:\s*\[?\s*-?[\d.]/i.test(t) || new RegExp(`${PLACE}\\s*,\\s*${PLACE}`).test(t))));
+  /* What a key makes when it signs: long, in one piece, as mixed as chance makes it, and of a length that a key gives. A name that was typed, the address of a picture and its number are not so */
+  const isKeyed = (v) => {
+    const text = String(v ?? '').trim(), isHex = /^([0-9a-f]{2})+$/i.test(text), many = (kind) => (text.match(kind) ?? []).length / text.length;
+    if (isPicture1(text) || isStrokes(text)) return false;
+    if (/^0x([0-9a-f]{2}){64,8000}$/i.test(text)) return true;
+    if (!isHex && (!/^[\w+/-]{27,}={0,2}$/.test(text) || many(/\d/g) > 0.35 || many(/[a-z]/g) < 0.1 || many(/[A-Z]/g) < 0.1)) return false;
+    const size = isHex ? text.length / 2 : Math.floor(text.replace(/=+$/, '').length * 0.75);
+    return size >= 16 && (size <= 150 || [256, 384, 512].includes(size));
+  };
+
   const last = line(wordsOf(parts.at(-1) ?? '')), path = line(parts.flatMap(wordsOf)), asks = line([...told, ...operations].flatMap(wordsOf));
   const all = `${path}${asks}`;
   const ERASE = 'delete|destroy|remove|erase|trash|purge|wipe|truncate|מחק|מחיקה|למחוק|הסר|הסרה', PAY = 'pay|payment|paid|prepay|charge|capture|refund|purchase|buy|invoice|receipt|payout|bill|billing|withdraw|withdrawal|transfer|deposit|subscription', SEND = 'send|resend|message|sms|whatsapp|mail|email|invite|invitation|notify|notification|publish|broadcast|subscribe|unsubscribe|newsletter|remind|reminder|otp|forgot|recover|magic|reply|share|forward|שלח|שליחה';
@@ -163,6 +186,8 @@ export function judge(asked, place) {
   const put = (name, over, value, more) => {
     if (isGraph && (value === '{' || value === '[')) return;
     leaves.push({ name, value, way: more?.way ?? [name], box: more?.box ?? '', asked: !!more?.asked });
+    /* a bare number in a list of answers, of points or of scores says how much, and not which one */
+    if (more?.howMuch && typeof value === 'number') return;
     const exactly = typeof value !== 'number' || !Number.isInteger(value) || Number.isSafeInteger(value), v = String(value ?? '').trim().replace(/^eq\./, '');
     const { isId, glued, kind: said } = fieldOf(name), kind = said && of.endsWith(` ${said}`) ? of : said, looks = /^(?=.*\d)[\w-]+$/.test(v) && !(place.mark && v.includes(place.mark));
     if (!v || /^(null|undefined)$/.test(v)) { if (isId && (!kind || kind === of)) sayNew = true; return; }
@@ -200,7 +225,9 @@ export function judge(asked, place) {
       if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length && k.split('_').every((w) => w === 'attributes' || PERSON.test(one(w.toLowerCase())))) { person = true; if (!isVisitor(fieldOf(k.replace(/_?attributes$/i, '')).kind)) staff = true; }
       /* { id: { _eq: 18 } } */
       const inId = !!name && fieldOf(name).isId;
-      gather(v, inId ? name : k, inId ? over : name || over, { ...more, way, box, listed: false }, deep + 1);
+      /* { field: 'id', values: [18] } says which ones */
+      const howMuch = place.level === 'space' && !inId && Array.isArray(v) && /^(answers|strokes|points|signature|values|scores)$/.test(wordsOf(k).at(-1) ?? '') && !Object.keys(at).some((x) => /^(field|column|key|attribute|property|path|name|op|operator|filter|where)$/i.test(x));
+      gather(v, inId ? name : k, inId ? over : name || over, { ...more, way, box, listed: false, howMuch }, deep + 1);
     }
   };
   const gatherField = ([k, v], more) => { const names = k.split(/[[\].$:]+/).filter((n) => n && !/^\d+$/.test(n)); gather(v, names.at(-1) ?? '', names.at(-2) ?? '', { ...more, way: names, box: names.slice(0, -1).join('/') }); };
@@ -919,6 +946,8 @@ export function judge(asked, place) {
     const isBiz = (kind) => { const w = endOf(kind); return !!w && ownKinds.has(w); };
     const isOwn = (v) => own.some(([, o]) => String(o) === String(v)) || (!!NAME && String(v).includes(NAME)), isOther = (v) => others.some(([k, o]) => k !== 'name' && String(o) === String(v));
     const letters = (v) => /[^\d\W]|\p{L}/u.test(String(v));
+    /* our name, and not a longer one that begins with it: "Test studio 70" is not "Test studio 7" */
+    const bears = (text) => { const t = String(text ?? ''); for (let i = NAME ? t.indexOf(NAME) : -1; i >= 0; i = t.indexOf(NAME, i + 1)) if (!/[\p{L}\d]/u.test(t[i + NAME.length] ?? ' ')) return true; return false; };
 
     /* which parts of the address are numbers, also short ones with letters in them; an act and the name of a list are none */
     const many = (w) => one(w) !== w || /(ים|ות)$|^(people|staff|children|media)$/.test(w), afterList = (i) => i > 0 && many(wordsOf(nameOf(parts[i - 1])).at(-1) ?? '');
@@ -973,10 +1002,44 @@ export function judge(asked, place) {
     const asksWhere = isGraph ? [json].flat().map((op) => String(op?.query ?? '')).join(' ') : '';
     const inWhere = [...asksWhere.matchAll(/(\w+)\s*:\s*\{\s*_?(?:eq|equals|in)\s*:\s*(\[[^\]]*\]|"[^"]*"|[\w-]+)/g)].filter(([, name]) => fieldOf(name).isId).map(([, name, v]) => { const kind = fieldOf(name).kind; return { name, v: v.replace(/[[\]"\s]/g, ''), kind: kind || target, target: !kind || same(norm(kind), norm(target)), way: ['where', name] }; });
     const refs = [...pathRefs, ...sentIds.map(refOf).filter(Boolean), ...inWhere, ...kinded].flatMap(apart);
+    /* THE PLACE OF A FILE is an address as well: "garage/3/calls/700/card.pdf" in `key`, in `path` or in the name of the file. The folder of a business and the folder of a record are asked like the
+       numbers of any address. They only hold: a place in a store proves nothing of what the request is on */
+    const placesIn = (text) => {
+      const steps1 = plain(text).split(/[/\\:]+/).filter(Boolean), folders = steps1.slice(0, /[/\\:]\s*$/.test(plain(text)) || !/\.\w{2,5}$/.test(steps1.at(-1) ?? '') ? undefined : -1);
+      if (/:\/\//.test(text)) return [];
+      return folders.flatMap((v, i) => {
+        const joined = /^(\p{L}+)[-_](\d+)$/u.exec(v), kind = joined ? kindIn(joined[1]) : kindIn(folders[i - 1] ?? ''), id = joined ? joined[2] : v, isOne = isNumber(id) || (/\d/.test(id) && !!at(sp.shown, id));
+        if (letters(v) && isOther(v) && !isOwn(v)) return [{ v, kind: [...ownKinds][0] ?? '' }];
+        if (isBiz(kind)) return isOne || isOther(id) ? [{ v: id, kind }] : [];
+        /* the number of a business may stand first, with no name before it */
+        if (i === 0 && folders.length > 1 && !joined && isOther(v) && !isOwn(v)) return [{ v, kind: [...ownKinds][0] ?? '' }];
+        /* a year and its month, and the size of a picture */
+        return isOne && !/^(19|20)\d\d$/.test(id) && !/\d{4}|^(images?|photos?|pictures?|files?|media|thumbnails?)$/i.test(joined ? '' : folders[i - 1] ?? '') && kind && (serious(kind) || names.has(norm(kind))) ? [{ v: id, kind }] : [];
+      });
+    };
+    /* the way of a page and the name under which a choice is kept look the same: a file is spoken of, or the value is one */
+    const ofFiles = has('file|upload|storage|attachment|photo|image|picture|document|presign|presigned|blob|bucket|media|asset|object', path) || /form-data;[^\r\n]*filename=/i.test(body ?? ''), placed = [...leaves.filter((l) => typeof l.value === 'string' && l.value.length < 500 && (ofFiles || /\.\w{2,5}$|\w\/$/.test(l.value)) && /(^| )(key|path|folder|prefix|file ?name|object|destination|dir|directory|location)$/.test(wordsOf(l.name).join(' '))).map((l) => l.value), ...[...(body ?? '').matchAll(/form-data;[^\r\n]*filename="([^"\r\n]*)"/gi)].map(([, name]) => name)].flatMap(placesIn);
     /* two acts in one request: a number without a kind has to be of both */
     const kindsWritten = isGraph ? [...new Set(written.map(kindIn).map(norm).filter(Boolean))] : [];
 
-    const door = new RegExp(`^(log ?out|sign ?out|end session|יציאה|התנתקות)$`).test(line(wordsOf(nameOf(parts.at(-1) ?? ''))).trim()) || (method === 'DELETE' && plainly.kind === 'entry') ? 'out' : plainly.go && plainly.kind === 'entry' ? (fields.some(([k, v]) => /^refresh_?token$/i.test(k) || (/^grant_?type$/i.test(k) && /refresh/i.test(v))) || /refresh/.test(last) || url.searchParams.get('grant_type') === 'refresh_token' ? 'same' : 'in') : null;
+    /* WHOEVER CHOOSES A BUSINESS says which one: by its number, by its name in an address, or by its own name; and so does a write that goes straight into one. Compared is like with like: a number says
+       nothing of ours where ours is known by its name alone. What is signed in with beside a phone or a password is a code that people type, and that is a door like any other */
+    const FIRM = /^(business|tenant|org|organi[sz]ation|workspace|ws|company|garage|clinic|merchant|studio|gym|salon|agency|franchise|shop|store|school|עסק|מוסך|חנות|מרפאה)$/, SURELY = /^(business|org|organi[sz]ation|workspace|ws)$/, isFirm = (kind) => isBiz(kind) || FIRM.test(endOf(kind));
+    const entering = plainly.go && plainly.kind === 'entry', typesWho = fields.some(([k, v]) => v && /(^| )(password|passwd|pwd|pass|otp|pin|phone|mobile|mail|email|user ?name|login|code)$/.test(wordsOf(k).join(' ')) && !isFirm(fieldOf(k).kind));
+    const PICKS = /^(choose|select|switch|pick|enter|activate|use|impersonate|בחר|בחירה|החלף|מעבר)$/, units = [...plainParts, ...told, ...operations].map((p) => wordsOf(nameOf(p)).map(one)), picks = units.some((u) => u.some((w) => PICKS.test(w))), ofPeople = /^(api|rest|graphql|v\d+|app|auth|me|session|user|account|profile|preference|setting)$/;
+    /* "switch" with nothing beside it of what: among businesses */
+    const isBare = !isRef.some(Boolean) && units.flat().some((w) => /^(choose|switch|בחר|החלף)$/.test(w)) && units.flat().filter((w) => !ofPeople.test(w)).every((w) => PICKS.test(w)), ofFirm = isBare || units.some((u) => u.some(isFirm)), hasFirm = (u) => !!u?.some(isFirm), besideFirm = isBare || units.some((u, i) => u.some((w) => PICKS.test(w)) && [u, units[i - 1], units[i + 1]].some(hasFirm));
+    const formOf = (v) => (/^\d+$/.test(v) ? 'number' : /\s|[^\x00-\x7f]/.test(v) ? 'name' : long(v) ? 'long' : 'word'), chosen = [
+      ...leaves.filter((l) => l.value !== null && ['string', 'number'].includes(typeof l.value)).flatMap((l) => {
+        const f = fieldOf(l.name), v = String(l.value).trim(), isPlain1 = /^(slug|name|code|value|to|target|key|handle)$/i.test(l.name), kind = (isPlain1 ? '' : f.kind) || kindIn(l.way.at(-2) ?? ''), isIt = f.isId || f.kind || isPlain1;
+        return !isIt ? [] : isFirm(kind) ? [{ v, kind, surely: (SURELY.test(endOf(kind)) && isNumber(v)) || /(^| )(current|active|selected)( |$)/.test(wordsOf(l.name).join(' ')), isNow: /(^| )(current|active|selected|last|default)( |$)/.test(wordsOf(l.name).join(' ')) || (hasFirm(units[plainParts.length - 1]) && units.slice(0, plainParts.length - 1).flat().every((w) => ofPeople.test(w))) }] : !kind && picks && ofFirm ? [{ v, kind: '' }] : [];
+      }),
+      ...parts.flatMap((p, i) => (i > 0 && isFirm(kindIn(parts[i - 1])) && (isRef[i] || !DOES.test(p.toLowerCase()) && picks && !/^(choose|select|pick|enter|use)$/i.test(p) && (one(parts[i - 1].toLowerCase()) !== parts[i - 1].toLowerCase() || one(p.toLowerCase()) === p.toLowerCase())) ? [{ v: p, kind: kindIn(parts[i - 1]), surely: isRef[i] && SURELY.test(endOf(kindIn(parts[i - 1]))) }] : [])),
+    ].filter(({ v }) => v !== ''), picked = !reading && ((entering && !typesWho) || picks) ? chosen : reading ? [] : chosen.filter((c) => c.surely && !entering);
+    const strays = picked.filter(({ v, kind }) => !isOwn(v) && !stands(sp.shown, v, kind) && (formOf(v) === 'name' ? !!NAME && isFirm(kind) : own.some(([, o]) => formOf(String(o)) === formOf(v)))), choosesOurs = entering && !typesWho && chosen.length > 0 && chosen.every(({ v }) => isOwn(v));
+    /* the same among the acts of the work, where the one that is chosen cannot be compared, or nobody says which: it goes, and from there on nothing tells in which business this browser stands */
+    const isKnownHere = ({ v, kind }) => isOwn(v) || stands(sp.shown, v, kind), moves = !reading && !entering && (chosen.some((c) => c.isNow && !isKnownHere(c)) || (picks && ofFirm && (chosen.length ? !chosen.every(isKnownHere) : besideFirm)));
+    const door = new RegExp(`^(log ?out|sign ?out|end session|יציאה|התנתקות)$`).test(line(wordsOf(nameOf(parts.at(-1) ?? ''))).trim()) || (method === 'DELETE' && plainly.kind === 'entry') ? 'out' : plainly.go && plainly.kind === 'entry' ? (fields.some(([k, v]) => /^refresh_?token$/i.test(k) || (/^grant_?type$/i.test(k) && /refresh/i.test(v))) || /refresh/.test(last) || url.searchParams.get('grant_type') === 'refresh_token' || (sp.in && choosesOurs) ? 'same' : 'in') : null;
     /* by these somebody signs in later; and the days that the check itself wrote, which prove nothing */
     const logins = leaves.filter((l) => typeof l.value === 'string' && l.value.trim() && /(^| )(mail|email|phone|mobile|user ?name|login|user|identifier)( |$)/.test(line(wordsOf(l.name).map(one)).trim())).map((l) => l.value.trim().toLowerCase()).slice(0, 200);
     const days = leaves.map((l) => String(l.value ?? '')).filter((v) => DAY.test(v) || /^\d{4}-\d{2}-\d{2}T/.test(v)).slice(0, 200);
@@ -987,7 +1050,7 @@ export function judge(asked, place) {
     const texts = [...new Set(leaves.filter((l) => { const w = wordsOf(l.name).map(one), v = l.value, end = w.at(-1) ?? ''; return typeof v === 'string' && v.trim() && v.length < 500 && /\p{L}{2}|\d{7}/u.test(v) && !DAY.test(v) && !/^\d{4}-\d\d-\d\dT/.test(v) && !fieldOf(l.name).isId && !/(pass|pwd|secret|token|csrf|nonce|captcha|otp|pin|signature|hash|verif)/i.test(l.name)
       && (/(name|title|subject|description|note|text|comment|remark|address|plate|phone|mobile|mail|complaint|problem|label|message|content|summary|model)$/.test(w.join('')) || (!DESCRIBES.test(end) && !ABOUT.test(end) && !OFLIST.test(end) && !WHEN.test(end) && (/\p{L}\s+\p{L}/u.test(v) || /[^\x00-\x7f]/.test(v)))); }).map((l) => String(l.value).toLowerCase().trim()).map((v) => (/@|^[+\d][\d ()./-]{6,}$/.test(v) ? bare(v) : (v.match(/[\p{L}\d]+/gu) ?? []).join(' '))).filter(Boolean))].slice(0, 300);
     const strangeRef = (r) => !isBiz(r.kind) && !stands(sp.shown, r.v, r.kind);
-    const tell = (go, kind, more) => ({ go, kind, what, ...(go ? { spaceOf, door, logins, days, texts, brought: refs.filter((r) => strangeRef(r) && !stands(sp.unsure, r.v, r.kind) && madeUp(r.v)).map((r) => [r.v, norm(r.kind)]), unknown: refs.some((r) => serious(r.kind) && strangeRef(r) && !stands(sp.locked, r.v, r.kind)), heard: refs.filter((r) => long(r.v) && strangeRef(r)).map((r) => r.v), makes, kindOf: target, ways: parts.flatMap((p, i) => (i > 0 && isOwn(p) ? [`/${parts.slice(0, i).join('/')}/`] : [])) } : {}), ...more });
+    const tell = (go, kind, more) => ({ go, kind, what, ...(go ? { spaceOf, door, ...(moves ? { moves } : {}), logins, days, texts, brought: refs.filter((r) => strangeRef(r) && !stands(sp.unsure, r.v, r.kind) && madeUp(r.v)).map((r) => [r.v, norm(r.kind)]), unknown: refs.some((r) => serious(r.kind) && strangeRef(r) && !stands(sp.locked, r.v, r.kind)), heard: refs.filter((r) => long(r.v) && strangeRef(r)).map((r) => r.v), makes, kindOf: target, ways: parts.flatMap((p, i) => (i > 0 && isOwn(p) ? [`/${parts.slice(0, i).join('/')}/`] : [])) } : {}), ...more });
 
     /* what it does */
     const did = [...plainParts, ...told, ...operations, ...(asked.action && asked.pressed ? [asked.pressed] : [])].flatMap(wordsOf).map(one), says1 = (list) => did.some((w) => list.test(w)), didLine = line(did);
@@ -1004,8 +1067,8 @@ export function judge(asked, place) {
     const hasName = (text) => otherNames.some((n) => { const i = String(text).indexOf(n); return i >= 0 && !/[\p{L}\d]/u.test(String(text)[i - 1] ?? ' ') && !/[\p{L}\d]/u.test(String(text)[i + n.length] ?? ' '); });
     const byName = parts.some((p, i) => !/^\d+$/.test(p) && isOther(p) && !isOwn(p) && i < parts.length) || url.hostname.split('.').some((l) => letters(l) && isOther(l) && !isOwn(l)) || beside.some(([, v]) => letters(v) && isOther(v) && !isOwn(v)) || parts.some(hasName)
       || leaves.some((l) => typeof l.value === 'string' && l.value.length > 3 && letters(l.value) && isOther(l.value) && !isOwn(l.value));
-    const known = refs.some((r) => isBiz(r.kind) && isOther(r.v) && !isOwn(r.v)) || beside.some(([k, v]) => isBiz(fieldOf(k).kind) && isOther(v) && !isOwn(v)) || byName;
-    const older = refs.some((r) => stands(sp.locked, r.v, r.kind) && !(at(sp.locked, r.v) ?? []).includes('') || (at(sp.locked, r.v) && !r.kind));
+    const known = [...refs, ...placed].some((r) => isBiz(r.kind) && isOther(r.v) && !isOwn(r.v)) || beside.some(([k, v]) => isBiz(fieldOf(k).kind) && isOther(v) && !isOwn(v)) || byName;
+    const older = [...refs, ...placed].some((r) => stands(sp.locked, r.v, r.kind) && !(at(sp.locked, r.v) ?? []).includes('') || (at(sp.locked, r.v) && !r.kind));
     /* A BUSINESS THAT SOMEBODY ELSE MADE FOR THE CHECK: one signs in there only as somebody of its list. A phone that is nobody's by its form is somebody's there: the people of the sample
        businesses carry such phones, and so may whoever owns the site. The second step, with the code alone, goes after a first one of the list */
     if (sp.given) {
@@ -1016,6 +1079,7 @@ export function judge(asked, place) {
       if (isDoor && !(whoComes.length ? whoComes.every((v) => list.includes(v)) : sp.stepped)) return tell(false, 'unlisted');
     }
     if (sp.tries && door === 'in') return tell(false, 'tries');
+    if (strays.length && !opening && door !== 'out') return tell(false, 'another');
     if (plainly.go && ['read', 'entry'].includes(plainly.kind)) return known ? tell(false, 'another') : older ? tell(false, 'older') : tell(true, plainly.kind);
     if (door === 'out' && !numbers.length) return tell(true, 'entry');
     if (plainly.kind === 'counts') return tell(false, 'counts');
@@ -1031,7 +1095,9 @@ export function judge(asked, place) {
     const money = leaves.some((l) => /(^| )(amount|sum|iban|bank|account)( |$)/.test(line(wordsOf(l.name)).trim()) && isOn(l.value));
     /* money that goes back on a payment that the check wrote down: nobody paid it, so it is a paper too */
     const goesBack = refs.some((r) => !isBiz(r.kind) && !isPerson(norm(r.kind)) && WORKS.test(endOf(r.kind)));
-    const really = leaves.some(isCard) || says1(/^(charge|payout|withdraw|withdrawal|subscription|checkout|purchase|buy|procurement|prepay|preauth|debit|disburse|payroll|billing|upgrade|חיוב|חייב|סליקה|רכישה|רכש)$/) || (says1(/^(refund|זיכוי)$/) && !goesBack) && !/ billing address /.test(didLine)
+    /* an order to a bank, that somebody signs: it takes money by itself from then on, and the form may ask for the account on another page */
+    const ordersBank = / (mandate|sepa|standing order|direct debit|הוראת קבע|הרשאה לחיוב) /.test(didLine) && !refs.some((r) => !isBiz(r.kind));
+    const really = ordersBank || leaves.some(isCard) || says1(/^(charge|payout|withdraw|withdrawal|subscription|checkout|purchase|buy|procurement|prepay|preauth|debit|disburse|payroll|billing|upgrade|חיוב|חייב|סליקה|רכישה|רכש)$/) || (says1(/^(refund|זיכוי)$/) && !goesBack) && !/ billing address /.test(didLine)
       || (says1(/^subscribe$/) && !says1(/^(push|newsletter|notification|channel|topic|webhook)$/)) || (says1(/^capture$/) && !says1(/^(photo|image|picture|signature|screen)$/)) || (says1(/^transfer$/) && (money || says1(/^(bank|money|fund|wallet)$/)))
       || (says1(/^(order|reorder|po)$/) && (says1(/^(supplier|vendor|distributor|stock|replenish|wholesale)$/) || leaves.some((l) => isOn(l.value) && / (supplier|vendor|distributor) /.test(line([...l.way.flatMap(wordsOf)].map(one))))))
       || leaves.some((l) => doesBeside(l) === 'pay' && isYes(l.value) && wordsOf(l.name).map(one).some((w) => /^(charge|refund|capture|withdraw|buy|purchase|subscription|pay)$/.test(w)) && !wordsOf(l.name).map(one).some((w) => /^(invoice|receipt)$/.test(w)));
@@ -1058,7 +1124,7 @@ export function judge(asked, place) {
     const isFile = body === null && /^(image|video|audio)\/|^application\/(pdf|octet-stream|zip)/i.test(asked.type ?? '') && refs.length > 0;
     if ((body === null && !isFile) || (unclear && !isFile) || (isGraph && !reading && (!json || typeof json !== 'object' || unnamed))) return tell(false, 'unread');
 
-    const wrongBiz = refs.some((r) => isBiz(r.kind) && !isOwn(r.v)) || beside.some(([k, v]) => isBiz(fieldOf(k).kind) && !isOwn(v)) || parts.some((p, i) => i > 0 && !isRef[i] && i < parts.length - 1 && afterList(i) && isBiz(kindIn(parts[i - 1])) && !isOwn(p) && !DOES.test(p.toLowerCase()))
+    const wrongBiz = [...refs, ...placed].some((r) => isBiz(r.kind) && !isOwn(r.v)) || beside.some(([k, v]) => isBiz(fieldOf(k).kind) && !isOwn(v)) || parts.some((p, i) => i > 0 && !isRef[i] && i < parts.length - 1 && afterList(i) && isBiz(kindIn(parts[i - 1])) && !isOwn(p) && !DOES.test(p.toLowerCase()))
       || (sp.ways ?? []).some((w) => here.startsWith(w) && !isOwn(here.slice(w.length).split('/')[0])) || leaves.some((l) => typeof l.value === 'string' && letters(l.value) && isBiz(fieldOf(l.name).kind) && norm(fieldOf(l.name).kind).split(' ').length === 1 && !isOwn(l.value));
     if (known || wrongBiz || leaves.some((l) => typeof l.value === 'string' && hasName(l.value))) return tell(false, 'another');
     if (older) return tell(false, 'older');
@@ -1085,6 +1151,11 @@ export function judge(asked, place) {
     if (plainParts.some((p) => /^(super-?_?admin|platform|system|saas|global|root|sysadmin|impersonate|impersonation|feature-?flags?|maintenance|migrations?|backups?)$/i.test(p)) || says1(/^(impersonate|superadmin)$/) || /^((pricing|price|subscription|service|billing) )?(plan|tariff|edition)$/.test(norm(target))
       || (isBiz(target) && makes && !refs.some((r) => isBiz(r.kind)))
       || leaves.some((l) => { const w = wordsOf(l.name).map(one), v = wordsOf(String(l.value ?? '')).join(' '); return (isYes(l.value) && SUPER.test(w.join(' ')) && w.length > 1) || (/^(role|type|level|permission|scope|admin)$/.test(w.at(-1) ?? '') && /^((super|platform|system|global) ?(admin|administrator|user)|superadmin|superuser|sysadmin|root)$/.test(v)) || (ofOwn && isOn(l.value) && /^(plan|tier|edition|plan id|subscription plan)$/.test(w.join(' '))); })) return tell(false, 'system');
+    /* A contract that the business itself signs is one with whoever owns the system. That of a customer or of a worker names the contract, or whose it is */
+    const papered = did.some((w) => /^(contract|agreement|msa|dpa|חוזה|הסכם)$/.test(w)) && !refs.some((r) => !isBiz(r.kind)), isOfSelf = plainParts.some((p) => /^(account|me|my|organi[sz]ation|org|company|business|tenant|workspace|settings?|profile)$/i.test(p) || isBiz(kindIn(p))) || leaves.some((l) => isOn(l.value) && /^(plan|tier|edition)( id| name)?$/.test(wordsOf(l.name).join(' ')));
+    const signs1 = says1(/^(sign|accept|approve|agree|authori[sz]e|confirm|countersign|execute|renew|חתימה|חתום|אישור|אשר)$/), signed1 = leaves.some((l) => { const w = wordsOf(l.name); return (w.includes('signature') && isOn(l.value)) || (isYes(l.value) && w.some((x) => /^(signed|accepted|agree|agreed|approved|confirmed)$/.test(x))) || /^(signed|accepted|approved)$/i.test(String(l.value ?? '').trim()); });
+    const namesWhom = leaves.some((l) => isOn(l.value) && wordsOf(l.name).map(one).some((w) => isPerson(w) || /^(phone|mobile|mail|email|number|no|ref|reference|document|order|quote|title|token)$/.test(w)));
+    if (papered && (isOfSelf ? signs1 || signed1 : signs1 && !namesWhom && !isAllowed)) return tell(false, 'system');
     /* the name is the mark by which the business is found again */
     if (leaves.some((l) => { const w = wordsOf(l.name).map(one), over = w.slice(0, -1).filter((x) => !/^(display|legal|trade|full)$/.test(x)).join(' '); return w.at(-1) === 'name' && typeof l.value === 'string' && (over ? isBiz(over) : (isBiz(target) || /\/settings?(\/(general|details|business))?\/?$/i.test(straight)) && !l.way.slice(0, -1).some((x) => kindIn(x) && !BOX.test(one(x.toLowerCase())) && !isBiz(kindIn(x)))) && !l.value.includes(NAME); })) return tell(false, 'nameless');
 
@@ -1100,7 +1171,7 @@ export function judge(asked, place) {
       if (stands(sp.unsure, r.v, r.kind) && (isAllowed || (INSIDE.test(endOf(r.kind)) && !isBiz(r.kind)) || !(named1 || serious(r.kind) || isPerson(norm(r.kind)) || (r.target && changes)))) return true;
       return madeUp(r.v);
     };
-    const missing = refs.filter((r) => !isShown(r));
+    const missing = [...refs, ...placed].filter((r) => !isShown(r));
     if (missing.length) return tell(false, missing.every((r) => stands(sp.unsure, r.v, r.kind)) ? 'unsure' : 'unshown');
 
     /* MANY AT ONCE, and nobody said which: whether it stays inside one business only the code knows */
@@ -1127,7 +1198,7 @@ export function judge(asked, place) {
        `shown`, surely the check's; `shared`, of a list that all businesses share; `unsure`, shown and nothing says whose; `locked`, there before the business, or of another one.
        Others go on working in a living system: that a record is new proves nothing. A business that was just opened holds what the check wrote and what came with the opening, and nothing else.
        So a person or a piece of work is ours by a proof: our business on it, our words, a record of ours that it points at, the answer to our own act, or that it was made with the opening */
-    function spaceOf({ answer, html, text, raw, status = 200, to = '', led = false, asked: sentAt } = {}) {
+    function spaceOf({ answer, html, text, raw, status = 200, to = '', led = false, asked: sentAt, stood = '' } = {}) {
       const got = { session: null, named: false, failed: false, tries: false, own: [], numbered: [], others: [], shown: [], shared: [], unsure: [], locked: [], leaks: [], taken: [], heard: [], deaf: false };
       /* Every long number in it, in whatever form it came, also where nothing here understands the form: what came from the product was not made up by the page */
       if (raw) {
@@ -1207,51 +1278,67 @@ export function judge(asked, place) {
       const forAll = asksWords.some((w) => /^(public|search|directory|admin|superadmin|platform|system|lookup|find|explore|market|marketplace)$/.test(w)) || (NAME && plain(asked.url).includes(NAME)), byNumber = parts.some((_, i) => isRef[i]) || refs.some((r) => r.asked);
       const ofSession = !byNumber && !forAll && (opened || door === 'in' || asksWords.some((w) => /^(me|session|whoami|profile|current|viewer|self|bootstrap|init|context|account|auth|user|state|config|membership|my)$/.test(w)));
       const said1 = [], LATEST = /^(latest|recent|last|new|newest|activity|feed|log|history|top|featured|nearby|result|search|suggestion|public|directory|all|admin|signup|other|partner|supplier|vendor|customer|client)$/;
-      const tellsOf = (at1, kind, way, deep, inList) => {
+      /* `now`: the one in which they stand, by the word before it or by the one row that is marked. `aside`: the first or the last of theirs, which says nothing of now */
+      const NOW = /^(current|active|selected|chosen)$/, ASIDE = /^(default|primary|home|main|previous|last|original|parent)$/;
+      const markedOf = (list) => { const yes = list.filter((row) => row && typeof row === 'object' && Object.entries(row).some(([k, v]) => v === true && /^(is )?(current|active|selected|chosen)$/.test(wordsOf(k).join(' ')))); return yes.length === 1 && list.length > 1 && (Object.entries(yes[0]).some(([k, v]) => v === true && /^(is )?(current|selected|chosen)$/.test(wordsOf(k).join(' '))) || list.every((row) => row === yes[0] || Object.entries(row ?? {}).some(([k, v]) => v === false && /^(is )?active$/.test(wordsOf(k).join(' '))))) ? yes[0] : null; };
+      const tellsOf = (at1, kind, way, deep, inList, marked = false) => {
         if (!at1 || typeof at1 !== 'object' || deep > 10 || way.some((w) => LATEST.test(w))) return;
-        if (Array.isArray(at1)) { if (ofSession && at1.length < 50) for (const row of at1) tellsOf(row, kind, way, deep + 1, true); return; }
+        if (Array.isArray(at1)) { if (ofSession && at1.length < 50) { const isNow = markedOf(at1); for (const row of at1) tellsOf(row, kind, way, deep + 1, true, !!row && row === isNow); } return; }
+        const put = (s1, words1 = []) => said1.push({ ...s1, inList, now: marked || (!inList && [...way, ...words1].some((w) => NOW.test(w))), aside: !inList && [...way, ...words1].some((w) => ASIDE.test(w)) });
         const name = [at1.name, at1.displayName, at1.display_name, at1.title, at1.businessName].find((v) => typeof v === 'string' && v.trim());
         /* one flat row of a person that says beside it which business is theirs: the name and the number in it are the person's */
-        const isPerson = (!way.length || endOf(kind) === 'account') && !(name ?? '').includes(NAME) && Object.keys(at1).some((k) => { const w = wordsOf(k).map(one), f = fieldOf(k); return scalar(at1[k]) && ((w.at(-1) === 'name' && w.length > 1 && isBusiness(w.slice(0, -1).join(' '))) || (f.isId && !!f.kind && isBusiness(f.kind)) || (w.length === 1 && isBusiness(k))); });
+        const isPerson = (!way.length || endOf(kind) === 'account') && !bears(name) && Object.keys(at1).some((k) => { const w = wordsOf(k).map(one), f = fieldOf(k); return scalar(at1[k]) && ((w.at(-1) === 'name' && w.length > 1 && isBusiness(w.slice(0, -1).join(' '))) || (f.isId && !!f.kind && isBusiness(f.kind)) || (w.length === 1 && isBusiness(k))); });
         const isIt = !!kind && isBusiness(kind) && !isPerson;
         const ids = ['id', '_id', 'uuid', 'slug', 'code', 'handle', 'subdomain', 'key'].map((k) => at1[k]).filter((v) => isRefText(v)).map(String);
-        if (isIt && (name || ids.length)) said1.push({ kind: endOf(kind), ids, name: name ?? null, inList });
+        if (isIt && (name || ids.length)) put({ kind: endOf(kind), ids, name: name ?? null });
         for (const [k, v] of Object.entries(at1)) {
           const field = fieldOf(k), words = wordsOf(k).map(one);
           if (scalar(v) && String(v).trim() && v !== name) {
             const over = words.at(-1) === 'name' ? words.slice(0, -1).join(' ') : null;
-            if (over && isBusiness(over)) said1.push({ kind: endOf(over), ids: [], name: String(v), inList });
-            else if (field.isId && field.kind && (isBusiness(field.kind) || (endOf(field.kind) === 'tenant' && !/^\d{1,15}$/.test(String(v))))) said1.push({ kind: endOf(field.kind), ids: [String(v)], name: null, inList });
-            else if (words.length === 1 && isBusiness(k) && (isRefText(v) || typeof v === 'string')) said1.push({ kind: endOf(k), ids: isNumber(String(v)) ? [String(v)] : [], name: isNumber(String(v)) ? null : String(v), inList });
-          } else if (v && typeof v === 'object') tellsOf(v, isIt && HOLDS1.test(words.at(-1) ?? '') ? kind : kindIn(k), [...way, ...words], deep + 1, inList);
+            if (over && isBusiness(over)) put({ kind: endOf(over), ids: [], name: String(v) }, words);
+            else if (field.isId && field.kind && (isBusiness(field.kind) || (endOf(field.kind) === 'tenant' && !/^\d{1,15}$/.test(String(v))))) put({ kind: endOf(field.kind), ids: [String(v)], name: null }, words);
+            else if (words.length === 1 && isBusiness(k) && (isRefText(v) || typeof v === 'string')) put({ kind: endOf(k), ids: isNumber(String(v)) ? [String(v)] : [], name: isNumber(String(v)) ? null : String(v) });
+          } else if (v && typeof v === 'object') tellsOf(v, isIt && HOLDS1.test(words.at(-1) ?? '') ? kind : kindIn(k), [...way, ...words], deep + 1, inList, marked);
         }
       };
+      /* a list in which our name stands beside others, whatever it is called: { garage: { id: 3 }, all: [{ id: 71 }, { id: 3 }] } */
+      const amongOthers = (at1, deep = 0) => (!at1 || typeof at1 !== 'object' || deep > 4 ? [] : Array.isArray(at1) ? (at1.length < 50 && at1.some((row) => row && typeof row === 'object' && bears(row.name)) ? at1.filter((row) => row && typeof row === 'object' && !bears(row.name)).map((row) => ({ ids: [row.id, row._id, row.uuid, row.slug].filter(isRefText).map(String), name: typeof row.name === 'string' ? row.name : null })) : []) : Object.values(at1).flatMap((v) => amongOthers(v, deep + 1)));
       const HOLDS1 = /^(data|result|item|row|list|record|content|payload|response|node|edge|page|hit|value|entry|card|tile|event|object|collection|body|doc|map|mine|my|open|closed|active|pending|today|upcoming|attribute|relationship|included|prop|pageprop|state|query|queries)$/;
-      const names1 = (s1) => (s1.name ? s1.name.includes(NAME) : null), oursBy = (s1) => names1(s1) === true || s1.ids.some((v) => isOwn(v)), isNamed = (list) => list.some((s1) => names1(s1) === true), GENERAL = /^(api|rest|graphql|rpc|v\d+|dashboard|home|overview|summary|feed|search|stat|statistic|activity|timeline|calendar|board|inbox|sync|bootstrap|init|me|session|index|main|app|view|state|login|signin|signup|register|page|do|ajax|site|web|portal|panel|manage|work|day|today|report|history|queue|backlog|archive|log|recent|latest|list|table|result|kanban|agenda|worklist|pipeline|tracker|export|data|record|entry|row|pending|waiting|waitlist|approval|overdue|upcoming|unpaid|due|unassigned|mine|my|month|week|year)$/;
+      const names1 = (s1) => (s1.name ? bears(s1.name) : null), oursBy = (s1) => names1(s1) === true || s1.ids.some((v) => isOwn(v)), isNamed = (list) => list.some((s1) => names1(s1) === true), GENERAL = /^(api|rest|graphql|rpc|v\d+|dashboard|home|overview|summary|feed|search|stat|statistic|activity|timeline|calendar|board|inbox|sync|bootstrap|init|me|session|index|main|app|view|state|login|signin|signup|register|page|do|ajax|site|web|portal|panel|manage|work|day|today|report|history|queue|backlog|archive|log|recent|latest|list|table|result|kanban|agenda|worklist|pipeline|tracker|export|data|record|entry|row|pending|waiting|waitlist|approval|overdue|upcoming|unpaid|due|unassigned|mine|my|month|week|year)$/;
       const rootKind = opened ? [...kindsOfName][0] ?? '' : GENERAL.test(endOf(target)) ? '' : target;
-      const judged = () => {
-        const mine1 = said1.filter(oursBy), kinds1 = new Set(mine1.map((s1) => s1.kind)), nos = mine1.flatMap((s1) => s1.ids);
-        /* another one: of a kind by which ours is called, with another name, or with another number where ours has one */
-        const foreign = said1.filter((s1) => !oursBy(s1) && (names1(s1) === false ? kindsOfName.has(s1.kind) || kinds1.has(s1.kind) : ownKinds.has(s1.kind) || (nos.length > 0 && mine1.some((m) => m.kind === s1.kind && m.ids.length)))) ;
-        return { mine1, foreign };
+      const judged = (from = null) => {
+        /* a number that stands beside it is ours where the same answer gives it to our name: { garage_id: 71, garage: { id: 71, name: … } } */
+        const itsIds = said1.flatMap((s1) => (names1(s1) === true ? s1.ids : [])), isMine = (s1) => oursBy(s1) || (s1.name === null && s1.ids.some((v) => itsIds.includes(v)));
+        const mine1 = said1.filter(isMine), kinds1 = new Set(mine1.map((s1) => s1.kind)), nos = mine1.flatMap((s1) => s1.ids), beside1 = [...(from && ofSession ? amongOthers(from) : []), ...(mine1.some((s1) => s1.inList) ? said1.filter((s1) => s1.inList && !isMine(s1)) : [])];
+        /* another one: of a kind by which ours is called, with another name, or with another number where ours has one; and one that stands in a list beside ours */
+        const isRow = (s1) => !s1.inList && beside1.some((x) => (s1.name !== null && s1.name === x.name) || s1.ids.some((v) => x.ids.includes(v)));
+        const foreign = said1.filter((s1) => !isMine(s1) && (isRow(s1) || (names1(s1) === false ? kindsOfName.has(s1.kind) || kinds1.has(s1.kind) : ownKinds.has(s1.kind) || (nos.length > 0 && mine1.some((m) => m.kind === s1.kind && m.ids.length)))));
+        /* in which they stand: what is called the current one, then what stands outside a list, then the lists */
+        const all1 = [...mine1, ...foreign], part1 = [all1.filter((s1) => s1.now), all1.filter((s1) => !s1.inList && !s1.aside), all1.filter((s1) => s1.inList), all1].find((list) => list.length) ?? [], isOurs = part1.some(isMine), isNot = part1.some((s1) => !isMine(s1));
+        return { mine1, foreign, session: isOurs && isNot ? 'two' : isOurs ? 'ours' : isNot ? 'other' : null };
       };
       const numbered1 = (sp.numbered ?? []), byItsNumber = [answer].flat().filter((o) => o && typeof o === 'object').flatMap((o) => [[target, o], [target, o.data], ...Object.entries(o).map(([k, v]) => [kindIn(k), v])]).filter(([, o]) => o && typeof o === 'object' && !Array.isArray(o)).map(([is, o]) => ({ ...o, is })).find((o) => numbered1.some(([, v]) => String(o.id ?? o._id ?? o.uuid) === String(v)) && typeof o.name === 'string');
-      const learnOwn = (from) => { for (const s1 of from) for (const v of s1.ids) if (!isOwn(v)) got.own.push([s1.kind, v]); };
+      const learnOwn = (from) => { for (const s1 of from) for (const v of s1.ids) if (!isOwn(v) && !got.own.some(([k, o]) => k === s1.kind && o === v)) got.own.push([s1.kind, v]); };
       if (answer && typeof answer === 'object' && entered && !forAll && !got.failed) {
         if (!byNumber) tellsOf(answer, rootKind, [], 0, false);
-        const { mine1, foreign } = judged();
-        if (mine1.length && foreign.length) got.session = 'two';
-        else if (mine1.length) {
+        const { mine1, foreign, session } = judged(answer);
+        if (session === 'two') got.session = 'two';
+        else if (session === 'ours') {
           got.session = 'ours';
           got.named = isNamed(mine1);
+          /* { tenant_id: 12, garage: { id: 71, name: … } }: a number of its own, that may go beside each request. By itself it says nothing, since a tenant is also who rents a flat */
+          const tenants = (at1, deep = 0) => (!at1 || typeof at1 !== 'object' || Array.isArray(at1) || deep > 3 ? [] : Object.entries(at1).flatMap(([k, v]) => (scalar(v) && fieldOf(k).isId && /^(current )?tenant$/.test(wordsOf(k).slice(0, -1).join(' ')) ? [String(v)] : tenants(v, deep + 1))));
+          if (ofSession) got.tenants = tenants(answer);
           /* known by its number alone: what the product calls that number, where it is asked for, is the name of the business */
           if (!got.named && ofSession) got.numbered = mine1.filter((s1) => !s1.inList).flatMap((s1) => s1.ids.filter((v) => isOwn(v)).map((v) => [s1.kind, v]));
           /* what stands beside it and is one of its kind is another name of ours */
-          const alone1 = said1.filter((s1) => !s1.inList && s1.ids.length && s1.name === null);
+          const alone1 = said1.filter((s1) => !s1.inList && !s1.aside && !foreign.includes(s1) && s1.ids.length && s1.name === null);
           learnOwn([...mine1, ...alone1.filter((s1) => new Set(alone1.filter((x) => x.kind === s1.kind).flatMap((x) => x.ids)).size === 1)]);
-        } else if (foreign.length && ofSession) got.session = 'other';
+        } else if (session === 'other' && ofSession) got.session = 'other';
         else if (ofSession) got.numbered = said1.filter((s1) => !s1.inList && s1.ids.length && s1.name === null).map((s1) => [s1.kind, s1.ids[0]]);
         if (byItsNumber && !got.session) { const [k, v] = numbered1.find(([, v1]) => String(byItsNumber.id ?? byItsNumber._id ?? byItsNumber.uuid) === String(v1)); if (byItsNumber.name.includes(NAME)) { got.session = 'ours'; got.named = true; got.own.push([k, String(v)]); } else if (kindsOfName.has(k) && isBusiness(byItsNumber.is)) got.session = 'other'; }
+        /* both stand there: which number is ours is known from now on */
+        if (['two', 'other'].includes(got.session)) learnOwn(mine1.filter((s1) => names1(s1) === true));
         for (const s1 of foreign) { for (const v of s1.ids) got.others.push([s1.kind, v]); if (s1.name) got.others.push(['name', s1.name]); }
       }
 
@@ -1301,9 +1388,72 @@ export function judge(asked, place) {
       const pushed = [...(html ?? '').matchAll(/self\.__next_f\.push\(\[1,("(?:\\.|[^"\\])*")\]\)/g)].map(([, s1]) => { try { return JSON.parse(s1); } catch { return ''; } }).join('');
       if (pushed) fly(pushed);
 
+      /* THE HEAD OF A PAGE. Our name is a proof where it stands alone, or as the chosen one of a list. In a list of businesses it is only one that somebody may go to: there the button that opens
+         the list, or the row that is marked, says in which they stand. A list of the pages of a product is another thing: our name is the sign of the house on its first row.
+         `session`: ours, other, two, or null where nothing tells; `isChosen`: a list says it itself */
+      const headSays = (root) => {
+        const LIST = /^(ul|ol|menu|select|datalist)$/, LISTS1 = /^(menu|listbox|list|tablist|radiogroup|tree)$/, ROW = /^(li|option)$/, ROWS1 = /^(option|menuitem|menuitemradio|menuitemcheckbox|tab|radio|treeitem|listitem)$/, OPENS1 = (el) => /^(button|summary)$/.test(el.tag) || /^(button|combobox)$/.test(el.attrs.role ?? '') || 'aria-haspopup' in el.attrs || 'aria-expanded' in el.attrs;
+        const kidsOf = (el) => el.kids.filter((k) => typeof k !== 'string'), isHidden = (el) => 'hidden' in el.attrs || /display\s*:\s*none/.test(el.attrs.style ?? ''), isList = (el) => LIST.test(el.tag) || LISTS1.test(el.attrs.role ?? ''), linksIn = (el) => { const links1 = kidsOf(el).filter((k) => k.tag === 'a' && !isHidden(k)); return links1.length > 1 ? links1 : []; };
+        const textOf = (el) => el.kids.map((k) => (typeof k === 'string' ? k : isHidden(k) || isList(k) ? '' : textOf(k))).filter(Boolean).join(' ').trim(), all1 = (el) => [el, ...kidsOf(el).flatMap(all1)];
+        const rowsOf = (el) => kidsOf(el).flatMap((k) => (isHidden(k) ? [] : ROW.test(k.tag) || ROWS1.test(k.attrs.role ?? '') ? [k] : isList(k) ? [] : rowsOf(k)));
+        /* surely the chosen one; and a mark that a page of the product carries as well */
+        const isMarked = (el) => all1(el).some(({ attrs: a1 }) => /^(true|location)$/.test(a1['aria-current'] ?? '') || a1['aria-selected'] === 'true' || a1['aria-checked'] === 'true' || 'selected' in a1 || a1['data-state'] === 'checked') || /[✓✔☑]/.test(textOf(el)), isLit = (el) => isMarked(el) || all1(el).some(({ attrs: a1 }) => 'aria-current' in a1 && a1['aria-current'] !== 'false' || /(^|[\s_-])(active|current|selected|checked)($|[\s_-])/.test(`${a1.class ?? ''} ${a1['data-state'] ?? ''}`));
+        const PAGES = /^(home|setting|setup|logout|log|sign|out|in|profile|help|support|contact|about|notification|message|calendar|report|statistic|analytic|user|team|staff|employee|customer|client|admin|billing|plan|search|menu|new|all|today|בית|ראשי|הגדרות|יציאה|התנתקות|פרופיל|עזרה|הודעות|התראות|יומן|דוחות|תשלומים|חשבוניות|מלאי|צוות|משתמשים|חיפוש|תפריט|היום|לוח|בקרה)$/;
+        const isPage = (text) => { const w = wordsOf(text).map(one); return w.length > 0 && w.length < 4 && w.every((x) => /^\d+$/.test(x) || PAGES.test(x) || GENERAL.test(x) || THING.test(x) || STAFF.test(x) || GUEST(x) || CAR.test(x) || HEB[x]); };
+        const linkOf = (el) => { const to1 = all1(el).map((k) => k.attrs.href).find((v) => v !== undefined); if (to1 === undefined) return null; try { return plain(new URL(to1, asked.url).pathname).replace(/\/$/, ''); } catch { return null; } };
+        /* WHERE SOMEBODY MAY GO IS NOT WHERE THEY STAND. A link to an address with a part that the address of this page has not, or a row that is there to be pressed, says the first: 'away'. 'here': it leads to the very
+           place in which this page is; '' : a line, the sign of the house, or a button that opens more */
+        const HOME1 = /^(home|dashboard|apps?|main|overview|index|start|he|en|ar|ru|fr|es|de|it|pt|nl|tr|pl|uk)$/, stepsOf = (u) => plain(u.pathname).toLowerCase().split('/').filter(Boolean), opensMore = (el) => el.tag === 'summary' || /^(true|menu|listbox|tree|grid|dialog)$/.test(el.attrs['aria-haspopup'] ?? '') || 'aria-expanded' in el.attrs;
+        const leads = (href) => { if (/^\s*(#|javascript:|$)/i.test(href)) return null; try { const to1 = new URL(href, asked.url), now1 = new URL(asked.url), steps = stepsOf(to1).filter((p) => !HOME1.test(p)); if (to1.host !== now1.host || steps.some((p) => !stepsOf(now1).includes(p)) || [...to1.searchParams].some(([k, v]) => v && now1.searchParams.get(k) !== v)) return 'away'; return steps.length ? 'here' : ''; } catch { return 'away'; } };
+        const toPress = ({ tag, attrs: a1 }) => tag === 'button' || 'href' in a1 || 'data-ux-press' in a1 || /^(button|link|menuitem|menuitemradio|menuitemcheckbox|option|tab|radio|treeitem)$/.test(a1.role ?? '') || Object.keys(a1).some((k) => /^(on[a-z]|@|x-on|wire:|hx-|ng-|v-on)/.test(k));
+        const goes = (row) => { const all2 = all1(row), to1 = all2.map((k) => k.attrs.href).filter((v) => v !== undefined).map(leads).find((v) => v !== null); return to1 ?? (!all2.some(opensMore) && all2.some(toPress) ? 'away' : ''); };
+        /* a word outside every list: the link in which it stands, or a button that sends which one */
+        const isAway = (el) => { for (let e = el; e && !/^(header|nav|aside)$/.test(e.tag); e = e.up) if ('href' in e.attrs) return leads(e.attrs.href) === 'away'; else if (e.tag === 'button') return !!(e.attrs.value || e.attrs.formaction); return false; };
+        /* rows of pages: each leads to a place of its own, of another form than the one of our name, or is called like a page */
+        const isPages = (ourRow, others1) => {
+          const mine2 = linkOf(ourRow), isHome = !mine2 || /\/(home|dashboard|app|main|overview|index|start)$/.test(mine2), links1 = others1.map(linkOf);
+          return others1.length > 0 && others1.every((r, i) => isPage(textOf(r)) || (!!links1[i] && links1.indexOf(links1[i]) === links1.lastIndexOf(links1[i]) && links1[i] !== mine2 && !/\d/.test(links1[i]) && (isHome || links1[i].split('/').length !== mine2.split('/').length)));
+        };
+        /* `PAGE My lessons`: whoever leads read in the code that this is the name of a page of the product. One head alone cannot tell it from the name of a business, so only what was said word for word counts, without the
+           number of what waits there. It takes back one thing alone, that a list said "another business", and only where every other word of that list is a page too
+           and our name is the sign of the house */
+        const calledBy = (el) => plain(el.kids.map((k) => (typeof k === 'string' ? k : isHidden(k) || isList(k) || /^\d+\+?$/.test(textOf(k)) ? '' : calledBy(k))).join(' ')).replace(/\s+/g, ' ').trim().toLowerCase();
+        const pagesSaid = (sp.allow ?? []).map((a) => (typeof a === 'string' ? a : a?.what ?? '')).filter((a) => a.startsWith('PAGE ')).map((a) => a.slice(5).trim().toLowerCase()), isSaidPage = (row) => pagesSaid.length > 0 && pagesSaid.includes(calledBy(row));
+        /* the sign of the house: our name on the first row that has words, which leads nowhere of its own, to the beginning, or to the very address of another row. Under the pages, or with an address of its own, our
+           name is somewhere to go, and what shows the business in which this browser stands may be a picture outside that list */
+        const wholeOfLink = (el) => { const to1 = all1(el).map((k) => k.attrs.href).find((v) => v !== undefined); if (to1 === undefined || /^\s*(javascript:|#?\s*$)/i.test(to1)) return ''; try { const u = new URL(to1, asked.url); return u.host === url.host ? `${u.pathname.replace(/\/$/, '')}${u.search}${/^#!?\/./.test(u.hash) ? u.hash : ''}` : null; } catch { return null; } };
+        const isSignIn = (all2, ourRow) => { const to1 = wholeOfLink(ourRow); return all2.find((r) => textOf(r)) === ourRow && to1 !== null && (to1 === '' || all2.some((r) => r !== ourRow && wholeOfLink(r) === to1)); };
+        /* "back to …", "invite from …": the name of another place than the one in which this stands */
+        const LEADS = /(^| )(back to|return to|switch to|move to|go to|invit\w+|join|חזרה|חזור|מעבר|עבור|הזמנה)( |$)/i;
+        /* `soft`: the title and the large words of a page, which speak of what is on it as well */
+        const said2 = { ours: 0, soft: 0, other: 0, softOther: 0, both: 0, chosen: 0 }, lists1 = [], pieces = [], soft = [];
+        /* links that stand side by side are a list as well */
+        const visit = (el, into) => { const links1 = linksIn(el); if (links1.length) lists1.push(links1); for (const k of el.kids) if (typeof k === 'string') into.push({ text: k, el }); else if (!isHidden(k) && !links1.includes(k)) { if (isList(k)) lists1.push(...all1(k).filter(isList).map((l) => Object.assign(rowsOf(l), { isSelect: l.tag === 'select' }))); else visit(k, into); } };
+        const headsOf = (el) => { for (const k of kidsOf(el)) if (/^(title|h1)$/.test(k.tag)) visit(k, soft); else if (/^(header|nav|aside)$/.test(k.tag) || /^(banner|navigation)$/.test(k.attrs.role ?? '')) visit({ ...k, kids: [k] }, pieces); else headsOf(k); };
+        headsOf(root);
+        /* a name may stand in two pieces: Test <b>studio 7</b> */
+        const wholeOf = (list, test1) => list.filter(({ text, el }) => test1(text) || test1(textOf(el))).map(({ text, el }) => (test1(text) ? text : textOf(el))), oursIn = (list) => wholeOf(list.filter(({ el }) => !isAway(el)), bears).filter((t) => !LEADS.test(t)).length;
+        said2.ours += oursIn(pieces); said2.soft += oursIn(soft); said2.other += wholeOf(pieces, hasName).length; said2.softOther += wholeOf(soft, hasName).length;
+        for (const all2 of lists1) {
+          const ourRows = all2.filter((r) => bears(textOf(r))), others1 = all2.filter((r) => !ourRows.includes(r) && textOf(r)), names2 = others1.filter((r) => hasName(textOf(r)));
+          if (!ourRows.length) { if (names2.some(isLit)) said2.other += 1; said2.softOther += names2.length; continue; }
+          const was2 = said2.other, same1 = (el, r) => { const t = textOf(el); return t.length > 1 && textOf(r) === t; }, opener = pieces.map(({ el }) => { let e = el; while (e.up && !OPENS1(e)) e = e.up; return OPENS1(e) ? e : null; }).filter(Boolean), marked1 = others1.filter(isMarked);
+          const to1 = ourRows.map(goes), stays = to1.some((g) => g !== 'away'), isOfPages = stays && !names2.length && isPages(ourRows[0], others1), isHere = to1.includes('here') && others1.every((r) => goes(r) !== 'here' || isPage(textOf(r)));
+          if ((!others1.length && (stays || all2.isSelect)) || (ourRows.some(isMarked) && !marked1.length) || (ourRows.some(isLit) && !others1.some(isLit))) { said2.ours += 1; said2.chosen += 1; } else if (others1.some((r) => !isPage(textOf(r)) && opener.some((el) => same1(el, r)))) said2.other += 1;
+          else if (isOfPages || (isHere && !marked1.length)) said2.ours += 1; else if (marked1.length) said2.other += 1;
+          else if (!others1.some((r) => isPage(textOf(r))) && others1.some((r) => isLit(r) || pieces.some(({ el }) => same1(el, r)))) said2.other += 1;
+          else if (names2.length || all2.isSelect) said2.both += 1;
+          if (said2.other > was2 && !names2.length && isSignIn(all2, ourRows[0]) && !(marked1.length && !stays) && others1.some(isSaidPage) && others1.every((r) => isSaidPage(r) || isPage(textOf(r)))) said2.other = was2;
+        }
+        const of2 = (ours1, other1) => (ours1 && other1 ? 'two' : other1 ? 'other' : ours1 ? 'ours' : null);
+        /* another text where our name stood. What a page or a list of pages of this product is called, whom we know, and what only waits, is no name of a business */
+        const isPlain = (t) => !/\p{L}{2}/u.test(t) || t.length > 80 || /^(loading|please wait|טוען|טוענת|רגע)( |\W|$)/i.test(t) || isPage(t) || !!at(sp.texts, t.toLowerCase()) || lists1.some((l) => !l.some((r) => bears(textOf(r))) && l.some((r) => textOf(r) === t) && l.some((r) => textOf(r) !== t && isPage(textOf(r))));
+        return { isStrange: !!stood && !isPlain(plainText(stood).trim()), isChosen: said2.chosen > 0, session: of2(said2.ours, said2.other) ?? (said2.both ? 'two' : of2(said2.soft, said2.softOther)) };
+      };
+
       /* A PAGE, as a tree: each number with the largest part of the page that is about it alone */
       const lookAt = (source, whole) => {
-        const carried = (box) => { walk(box, '', {}, 0); if (entered && !forAll && !byNumber) { tellsOf(box, '', [], 0, false); const { mine1, foreign } = judged(); if (mine1.length && !foreign.length) { got.session ??= 'ours'; got.named ||= got.session === 'ours' && isNamed(mine1); learnOwn(mine1); } } };
+        const carried = (box) => { walk(box, '', {}, 0); if (entered && !forAll && !byNumber) { tellsOf(box, '', [], 0, false); const { mine1, session } = judged(box); if (session === 'ours') { got.session ??= 'ours'; got.named ||= got.session === 'ours' && isNamed(mine1); learnOwn(mine1); } } };
         for (const [, tag, inner] of source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) for (const box of boxesIn(tag, inner)) carried(box);
         const root = { tag: '', attrs: {}, kids: [], up: null }, hits = []; let cur = root, count = 0;
         for (const m of source.replace(/<!--[\s\S]*?-->|<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, ' ').matchAll(/<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|([^<]+)/g)) {
@@ -1346,13 +1496,14 @@ export function judge(asked, place) {
           rows.push({ id: h.id, kind: h.kind, at: {}, cells: ofPage ? wordsUnder(root) : wordsUnder(part(h, !person)), over: h.over, listed: true, many: hits.some((x) => x.kind === h.kind && x.id !== h.id) });
           for (const [id, kind] of h.over) if (!isBusiness(kind)) rows.push({ id, kind: norm(kind), at: {}, bare: true });
         }
-        if (whole && entered && !forAll && !asksAgain && !got.failed) {
-          const heads = []; const headsOf = (el) => { for (const k of el.kids) if (typeof k !== 'string') { if (/^(title|header|nav|aside|h1)$/.test(k.tag) || /^(banner|navigation)$/.test(k.attrs.role ?? '')) heads.push(wordsUnder(k, true).join(' ')); else headsOf(k); } };
-          headsOf(root);
-          const chosen = new Set(said1.filter((s1) => s1.inList && kindsOfName.has(s1.kind)).flatMap((s1) => s1.ids));
-          if ((!byNumber || led || parts.some((p) => ownNow(p))) && NAME && heads.some((t) => t.includes(NAME))) {
-            if (chosen.size > 1) got.session = 'two'; else { got.session ??= 'ours'; got.named ||= got.session === 'ours'; learnOwn(said1.filter((s1) => !s1.inList && new Set(said1.filter((x) => !x.inList && x.kind === s1.kind).flatMap((x) => x.ids)).size === 1)); }
-          } else if (heads.some(hasName)) got.session ??= 'other';
+        /* the administration of one business and its search are pages like all others: their head gives the proof back to whoever stood in ours, and lets nobody in for the first time */
+        if (whole && entered && (!forAll || led) && !asksAgain && !got.failed) {
+          const chosen = new Set(said1.filter((s1) => s1.inList && kindsOfName.has(s1.kind)).flatMap((s1) => s1.ids)), head = headSays(root), mayBeOurs = !byNumber || led || parts.some((p) => ownNow(p));
+          /* what an answer said is not overruled by the head of a page: where the two do not agree nobody is in */
+          const saidBy = head.session === 'ours' && !mayBeOurs ? null : head.session === 'ours' && chosen.size > 1 && !head.isChosen ? 'two' : head.session;
+          if (head.isStrange && !saidBy) got.strange = true;
+          if (saidBy && got.session !== 'none') { got.byHead = !got.session; got.session = got.session && got.session !== saidBy ? 'two' : saidBy; got.named ||= got.session === 'ours'; }
+          if (got.session === 'ours' && saidBy && !forAll) learnOwn(said1.filter((s1) => !s1.inList && new Set(said1.filter((x) => !x.inList && x.kind === s1.kind).flatMap((x) => x.ids)).size === 1));
         }
       };
       if (html) lookAt(html, true);
@@ -1457,12 +1608,27 @@ export function judge(asked, place) {
        every word in it is looked at, wherever it stands and however it is written, and one that acts holds it. Where an act would stand (after a number, before it under a list,
        as what "action" says) only what is known to be looked at goes: a word that nobody thought of is held */
     const set = (text) => new Set(text.split('|')), end1 = parts.at(-1) ?? '', isUnder = (list) => parts.some((p) => new RegExp(`^(${list})$`, 'i').test(p));
-    if (/\.(m?js|jsx|tsx?|vue|svelte|css|map|ico|woff2?|ttf|otf|wasm)$/i.test(end1)) return say(true, 'read');
+    /* What is drawn is given to be kept, also in the address of a visit, and whatever the address says of itself. A page shows a small picture of its own through the server that cuts pictures
+       ("url", "src"): that one goes at an address of pictures, beside a size and nothing else. Points and lines stand in an address for a map and a chart as well, so they need a word that somebody signs */
+    const isInk = (k) => has('signature|sign|signed|sig|ink|stroke|autograph|חתימה|חתימת|חתום', `${path}${line(wordsOf(k))}`), isShown = (k) => /^(url|src|placeholder|icon|logo)$/i.test(k) && !isInk(k) && !parts.some(isNumber) && has('image|img|thumb|thumbnail|avatar|resize', last)
+      && query.every(([x]) => x === k || /^(w|h|q|width|height|size|quality|dpr|format|fm|fit|blur|name|alt|v)$/i.test(x));
+    if (parts.some(isPicture1) || query.some(([k, v]) => (isPicture1(v || k) && !isShown(k)) || (isStrokes(v || k) && isInk(k)))) return say(false, 'write');
+    if (/\.(mjs|jsx|tsx?|vue|svelte|ico|woff2?|ttf|otf|wasm)$/i.test(end1)) return say(true, 'read');
     const isPicture = /\.(png|jpe?g|svg|webp|avif|gif|mp4|webm|mp3)$/i.test(end1), isPaper = /\.(pdf|txt|csv|docx?|xlsx?|pptx?|zip|ics)$/i.test(end1);
     if ((isPicture || isPaper) && isUnder('_next|static|img|icons?|fonts?|sprites?|svg')) return say(true, 'read');
-    /* what a framework fetches to draw a page of its own */
-    if (!isUnder('api|rpc|trpc|ajax') && (url.searchParams.has('_rsc') || url.searchParams.has('_data') || /\/(__data|_payload)\.json$/.test(here))) return say(true, 'read');
-    if (matches(place.reads) || (isUnder('signalr') && /^(negotiate|start|connect|reconnect|ping|poll|hubs)$/i.test(end1))) return say(true, 'read');
+    if (isUnder('signalr') && /^(negotiate|start|connect|reconnect|ping|poll|hubs)$/i.test(end1)) return say(true, 'read');
+    /* Whoever leads opens a way, and not all that may be asked there: "GET /orders.php" shows the orders, and "/orders.php?action=delete&id=18" still erases one */
+    if (matches(place.reads)) {
+      const alone1 = { ...place, reads: place.reads.filter((r) => !r.includes(' ')) }, said = url.search ? judge(asked, alone1) : null;
+      return said && ['pay', 'send', 'erase'].includes(said.kind) && judge({ ...asked, url: `${url.origin}${url.pathname}` }, alone1).kind !== said.kind ? said : say(true, 'read');
+    }
+
+    /* THE DRESS OF A FRAMEWORK. A page asks for the data of another one before anybody pressed: each link that comes into view, and each one that the mouse stands on. The product does at such an
+       address what it does at the bare one, so the dress is taken off and what stands beneath it is judged */
+    const isDress = (pair) => { const [k, v = ''] = pair.split('='); return /^(_rsc|x-sveltekit-(invalidated|trailing-slash))$/i.test(plain(k)) || (/^_(data|routes)$/i.test(plain(k)) && /^(root|routes?|app)([/._-]|$)/i.test(plain(v))); };
+    const beneath = (way, asks1 = url.search.slice(1)) => ({ ...judge({ ...asked, url: `${url.origin}${way || '/'}${asks1 ? `?${asks1}` : ''}` }, place), what });
+    const bareWay = url.pathname.replace(/\/(__data\.json|_payload\.(json|js)|q-data\.json|_root\.data)$/, '').replace(/(?<=[^/])\.(data|rsc|turbo_stream)$/, ''), bareAsks = url.search.slice(1).split('&').filter((p) => p && !isDress(p)).join('&');
+    if (bareWay !== url.pathname || url.search.slice(1).split('&').some(isDress)) return beneath(bareWay, bareAsks);
 
     /* acts wherever it stands */
     const FIRM = set('delete|del|remove|rm|destroy|erase|purge|wipe|truncate|cancel|discard|undelete|untrash|close|reopen|approve|reject|accept|decline|deny|dismiss|assign|reassign|unassign|enable|disable|activate|deactivate|reactivate|merge|unarchive|restore|revoke|confirm|submit|finalize|finalise|fulfill|fulfil|dispatch|send|resend|save|insert|upsert|duplicate|clone|promote|demote|unlock|suspend|unsuspend|increase|decrease|increment|decrement|execute|disconnect|unlink|attach|detach|unfollow|unlike|impersonate|escalate|recalculate|recalc|regenerate|generate|notify|remind|terminate|abort|retry|rerun|requeue|deploy|redeploy|reboot|restart|renew|extend|upgrade|downgrade|redeem|verify|snooze|unhold|unhide|unban|unblock|unpublish|publish|unsubscribe|unsub|reindex|flush|rebuild|create|make|update|convert|reset|expire|reschedule|postpone|unpin|unstar|unflag|unmute|unmark|unset|install|uninstall|revert|rollback|refund|capture|settle|allocate|deliver|reorder|acknowledge|rename|migrate|kick|evict|expel|consume|kill|adjust|arrive|conclude|consolidate|debit|deduct|defer|delegate|disburse|dispose|distribute|eject|endorse|enqueue|enroll|enrol|unenroll|exclude|freeze|unfreeze|fix|forget|forgive|grant|halt|ignore|init|initiate|initialize|invalidate|invoke|modify|nullify|override|overwrite|propagate|provision|prune|quarantine|recall|receive|reclaim|reconcile|recover|recreate|refill|reinstate|relocate|remit|replace|replenish|replicate|reprice|reprocess|reroute|resolve|respond|resubmit|resync|retire|retract|reverse|rotate|split|substitute|unclaim|unregister|untag|vacate|void|waive|warn|whitelist|blacklist|expedite|boost|nudge|bounce|collect|harvest|obliterate|zap|shred|recycle|dispense|prescribe|administer|inject|discharge|admit|unseat|dial|hire|onboard|offboard|enlist|adjourn|commit|squash|tow|furlough|garnish|embargo|evacuate|lend|borrow|sell|recharge|withdraw|cashout|reimburse|topup|writeoff|chargeback|handover|takeover|checkin|clockin|clockout|signoff|shutdown|poweroff|poweron|wakeup|unplug|unmount|scrape|rescan|reload|rearrange|regroup|reseed|seed|populate|vacuum|compact|defrag|renumber|cosign|countersign|authorize|authorise|deauthorize|nuke|clobber|bump|poke|veto|nominate|intubate|unpark|unstage'
@@ -1475,9 +1641,9 @@ export function judge(asked, place) {
     /* a thing of a product, and an act where an act stands: "book" after a number */
     const DOUBTS = set('book|claim|issue|call|message|exchange|credit|deposit|request|offer|visit|quote|order|post|record|tag|group|open|token|test|check|report|answer|seat');
     const THINGS = set('admin|api|app|page|index|home|main|default|dashboard|board|kanban|menu|tab|queue|call|ticket|case|issue|claim|order|item|line|row|product|variant|category|collection|catalog|brand|model|unit|vehicle|car|asset|equipment|part|service|treatment|appointment|booking|book|reservation|visit|meeting|event|room|table|seat|property|building|contract|agreement|policy|warranty|insurance|license|licence|certificate|passport|document|doc|file|folder|attachment|photo|picture|image|gallery|media|video|audio|avatar|logo|thumbnail|icon|note|remark|comment|message|mail|email|sms|conversation|thread|chat|inbox|feed|review|rating|score|survey|form|question|answer|result|report|registry|chart|graph|stat|statistic|analytics|timeline|activity|audit|history|hierarchy|log|journal|diary|calendar|schedule|agenda|availability|attendance|shift|hour|day|week|month|year|date|map|location|address|route|direction|position|stock|inventory|quantity|price|cost|total|amount|balance|statement|receipt|invoice|bill|payment|payroll|payslip|salary|tax|fee|discount|coupon|voucher|gift|card|budget|expense|income|revenue|profit|commission|ledger|account|transaction|subscription|plan|password|permission|role|access|security|privacy|profile|detail|info|information|data|summary|overview|status|state|stage|step|progress|priority|setting|config|configuration|preference|option|template|version|revision|diff|structure|tree|parent|child|sibling|customer|client|owner|contact|user|member|worker|employee|staff|team|manager|supplier|vendor|driver|patient|doctor|student|teacher|family|guest|lead|deal|opportunity|quote|estimate|proposal|company|organization|organisation|branch|store|shop|department|project|task|job|reminder|notification|notice|shipping|shipment|delivery|package|parcel|tracking|label|barcode|qr|code|link|tag|group|list|grid|type|reason|field|column|request|field|author|lesson|course|class|grade|test|exam|prescription|diagnosis|referral|recipe|ingredient|menu|pdf|csv|json|html|excel|xls|xlsx|billing|pricing|training|checklist|diagram|discussion|faq|feedback|gantt|general|health|homework|kpi|manifest|record|pipeline|portfolio|related|roadmap|timesheet|usage|waybill|wishlist|workflow|workload|goal|insight|instruction|integration|machine|material|metric|milestone|movement|weight|domain|weekend|dataset|usecase|switchboard|billboard|sendgrid|server|device|network|warehouse|supply|pet|animal|partner|sponsor|donor|campaign|audience|segment|channel|language|translation|holiday|vacation|absence|overtime|skill|risk|incident|defect|bug|sprint|epic|requirement|procedure|protocol|specification|drawing|sheet|slide|presentation|signature|attempt|quiz|folio|telemetry|topic|similar|crm|content|newsletter|node|wallet|raffle|repair|catalogue|snapshot|timetable|mileage|coverage|storage|postage|percentage|garage|breakdown|proof|chair|floor|bay|course|js|io|callback|apartment|policyholder|cow|trip|flight|pupil|court|hearing|lawsuit|litter|greenhouse|battery|meter|sensor|firmware|pallet|container|truck|auction|garment|locker|instructor|pool|lane|player|league|club|venue|artist|album|song|episode|season|podcast|camera|drone|lab|sample|specimen|nurse|ward|clinic|tooth|implant|sku|barcode|payday|pincode|usecase|dish|meal|hotel|suite|villa|tenant|lease|landlord|mortgage|broker|passenger|luggage|visa|itinerary|tour|boat|cabin|crew|cargo|tournament|squad|stadium|exhibit|playlist|genre|actor|vaccine|dose|allergy|symptom|surgery|tractor|warehouse'
-      + '|פרטים|כרטיס|היסטוריה|סיכום|יומן|דוח|חשבונית|קבלה|מסמך|קובץ|הערה|לקוח|לקוחה|קריאה|הזמנה|תשלום|תור|רכב|עובד|ספק|מוצר|פריט|כתובת|סטטוס|מצב|מידע|תמונה|יתרה|תזכורת|הודעה|מחיר|שם|תאריך|טלפון');
+      + '|פרטים|כרטיס|היסטוריה|סיכום|יומן|דוח|חשבונית|קבלה|מסמך|קובץ|הערה|לקוח|לקוחה|קריאה|הזמנה|תשלום|תור|רכב|עובד|ספק|מוצר|פריט|כתובת|סטטוס|מצב|מידע|תמונה|יתרה|תזכורת|הודעה|מחיר|שם|תאריך|טלפון|סקר|שאלון|משוב|ביקורת|משמרת');
     /* begins a name that only looks */
-    const SEES = set('view|show|see|get|list|fetch|find|search|browse|load|query|count|display|details|detail|edit|new|print|preview|download|export|track|compare|calculate|simulate|share|index|lookup|next|previous|prev|עריכה|ערוך|עריכת|צפייה|צפיה|הצג|הצגה|הדפס|הדפסה|הדפסת|חדש|חדשה|חיפוש|חפש|ייצוא|הורדה');
+    const SEES = set('view|show|see|get|list|fetch|find|search|browse|load|query|count|display|details|detail|edit|new|print|preview|download|export|track|compare|calculate|simulate|share|index|lookup|next|previous|prev|tzfiya|tsfiya|hatzeg|reshima|pratim|hadpasa|hadpes|aricha|hipus|chipus|עריכה|ערוך|עריכת|צפייה|צפיה|הצג|הצגה|הדפס|הדפסה|הדפסת|חדש|חדשה|חיפוש|חפש|ייצוא|הורדה');
     /* says how a thing is, and not what is done to it */
     const HOW = set('latest|recent|today|tomorrow|yesterday|daily|weekly|monthly|yearly|annual|upcoming|past|current|active|inactive|closed|pending|archived|deleted|unread|unpaid|overdue|mine|my|own|public|private|full|basic|advanced|simple|general|personal|raw|mobile|old|first|last|dark|light|compact|inline|embed|popup|modal|readonly|all|billing|pricing|training|reporting|hiring|onboarding');
     /* an act by how the word is built: prioritize, certify, evaluate, rebook, autoclose */
@@ -1499,7 +1665,7 @@ export function judge(asked, place) {
       for (const v of [...FIRM, ...DIRECT, ...SOFT, ...SEES]) {
         /* "domain", "pincode" and "weekend" hold a short one by chance */
         if (/^(do|pin|end|use|put|run|ban|buy|hide|see)$/.test(v)) continue;
-        if (w.startsWith(v)) { const rest = w.slice(v.length); if (whole1(rest) || (/^(delete|remove|destroy|erase|purge|cancel|trash|untrash)$/.test(v) && rest.length > 2 && !/^(ers|ing|als|able|led|ling|lation|lations|lable)$/.test(rest))) return [v, rest]; }
+        if (w.startsWith(v)) { const rest = w.slice(v.length); if (whole1(rest) || (/^(toggle|suspend|unsuspend|terminate|activate|deactivate|approve|reject|disable|unlock)$/.test(v) && rest.length > 2 && !(v.endsWith('e') ? /^(d|rs?$)/ : /^(ed|er|ion|ing)/).test(rest)) || (/^(delete|remove|destroy|erase|purge|cancel|trash|untrash)$/.test(v) && rest.length > 2 && !/^(ers|ing|als|able|led|ling|lation|lations|lable)$/.test(rest))) return [v, rest]; }
         if ((FIRM.has(v) || DIRECT.has(v)) && (v.length > 3 || v === 'del') && w.endsWith(v) && isThing(w.slice(0, -v.length))) return [w.slice(0, -v.length), v];
       }
       return [w];
@@ -1507,21 +1673,35 @@ export function judge(asked, place) {
     const EXT = /\.(php\d?|phtml|aspx?|ashx|asmx|svc|axd|jspx?|do|action|cgi|pl|py|cfm|cfc|jsf|faces|x?html?|shtml|mvc|dll|exe|rss|atom|json|xml|csv|pdf|txt|docx?|xlsx?|pptx?|zip|ics|jspa)$/i;
     const wordsIn = (text) => String(text).replace(EXT, '').replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^\p{L}\d]+/u).filter((w) => w && !/^(v?\d+|\p{L})$/u.test(w)).flatMap(apart);
 
-    /* which one: a number, a long random word, TASK-0018, a list of them. A day is none */
-    const isWhich = (v) => !/^\d{4}-\d\d?(-\d\d?)?$/.test(v) && (isNumber(v) || /^-?\d+(,-?\d+)*$/.test(v) || /^(?=.*\d)[A-Z\d]+([-_][A-Z\d]+)*$/.test(v) || (/^[a-z\d]{5,}$/i.test(v) && /\d[a-z]/i.test(v) && !/^\d+[a-z]+$/.test(v)));
+    /* which one: a number, a long random word, TASK-0018, a list of them. A day is none, and neither is click2call */
+    const isWhich = (v) => !/^\d{4}-\d\d?(-\d\d?)?$/.test(v) && !/^[a-z]{3,}2[a-z]{3,}$/.test(v) && (isNumber(v) || /^-?\d+(,-?\d+)*$/.test(v) || /^(?=.*\d)[A-Z\d]+([-_][A-Z\d]+)*$/.test(v) || (/^[a-z\d]{5,}$/i.test(v) && /\d[a-z]/i.test(v) && !/^\d+[a-z]+$/.test(v)));
     /* names that say how the page is drawn, or who asks */
-    const VIEW = /^(page|p|pg|per_?page|page_?(size|no|num|number|index)|limit|offset|start|take|length|draw|cursor|after|before|sort\w*|(order|sort)_?(by|dir)|dir|direction|lang|language|locale|currency|country|theme|tab|layout|search|query|keywords?|term|_?\w*filters?(\[.*)?|status\w*|state|stage|from|to|since|until|date|day|week|month|year|hour|time|include|expand|fields|select|columns|format|utm_\w+|gclid|fbclid|ref|referrer|v|ver|version|_|ts|cb|width|height|w|h|debug|embed|popup|return\w*|redirect\w*|next|callback|back|(columns|order|search|sort|fields|include|where|range|dt)\[.*|\$\w+|(\w+_)?(date|time|url|uri|count)|\w+_(at|after|before|since|until))$/i, MOMENT = /[a-z](Date|Time|Url|Uri|Count|At|After|Before|Since|Until)$/;
+    const VIEW = /^(page|p|pg|per_?page|page_?(size|no|num|number|index)|limit|offset|start|take|length|draw|cursor|after|before|sort\w*|(order|sort)_?(by|dir)|dir|direction|lang|language|locale|currency|country|theme|tab|layout|search|query|keywords?|term|_?\w*filters?(\[.*)?|status\w*|state|stage|from|to|since|until|date|day|week|month|year|hour|time|include|expand|fields|select|columns|format|utm_\w+|gclid|fbclid|ref|referrer|v|ver|version|_|ts|cb|width|height|w|h|debug|embed|popup|return\w*|redirect\w*|next|callback|back|(columns|order|search|sort|fields|include|where|range|dt)\[.*|\$\w+|(\w+_)?(date|time|url|uri|count)|\w+_(at|after|before|since|until)|(מ|עד|ל)?[-_ ]?(תאריך|יום|חודש|שנה|שבוע|שעה)|עמוד|מיון|חיפוש|לשונית|שפה|תצוגה)$/i, MOMENT = /[a-z](Date|Time|Url|Uri|Count|At|After|Before|Since|Until)$/;
     const isView = (k) => VIEW.test(k) || MOMENT.test(k), WHO = /(token|hint|nonce|csrf|session|sid|signature|sig|hash|challenge|redirect_uri|client_id|apikey|^key)$/i, IDS = /(^|[_\W])(uu|gu)?ids?$|[a-z]Ids?$|^(pk|cid|uid)$/;
-    /* what stands in a value as JSON is asked for as well: input={"id":18} */
-    const opened1 = ([k, v]) => { const out = [], walk = (at, name) => { if (out.length > 200) return; if (at && typeof at === 'object') for (const [k1, v1] of Object.entries(at)) walk(v1, Array.isArray(at) ? name : k1); else out.push([name, String(at ?? '')]); }; if (/^\s*[[{]/.test(v) && !isView(k)) try { walk(JSON.parse(v), k); } catch { /* it is looked at as it is */ } return out; };
+    /* what stands in a value as JSON is asked for as well: input={"id":18}, and an act that stands in one that was put into letters (base64, also inside a token) */
+    const letters1 = (v) => v.split('.').filter((p) => /^(eyJ|W3s)[\w+/=-]{8,}$/.test(p)).map((p) => Buffer.from(p.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')).find((t) => /"(action|act|op|cmd|do|intent|operation)"\s*:\s*"(?!(log|sign)-?in")/i.test(t));
+    const opened1 = ([k, v]) => { const out = [], walk = (at, name) => { if (out.length > 200) return; if (at && typeof at === 'object') for (const [k1, v1] of Object.entries(at)) walk(v1, Array.isArray(at) ? name : k1); else out.push([name, String(at ?? '')]); }; const folded = isView(k) && k !== 'p' ? null : letters1(v); if (folded || (/^\s*[[{]/.test(v) && !isView(k))) try { walk(JSON.parse(folded ?? v), k); } catch { /* it is looked at as it is */ } return out; };
     const pairs = query.flatMap(([k, v]) => [[k.replace(/\[\d*\]$/, ''), v], ...opened1([k, v])]), isOff = (v) => /^(0|false|no|off|null|undefined|none|לא)$/i.test(v), isSaidYes = (v) => /^(1|true|yes|on|y|ok|כן)$/i.test(v);
     const picks = ([k, v]) => !!v && !WHO.test(k) && (IDS.test(k) || (/^(to|from)$/i.test(k) ? isWhich(v) : !isView(k) && isWhich(v) && !/^[01]$/.test(v)) || /^\s*[[{][^]*\d/.test(v));
     /* what a form would write, in the address */
     const typed = pairs.some(([k, v]) => v && /(^|[_\W])(title|name|text|notes?|comment|description|amount|price|sum|phone|e?mail|address|subject|body|message|content|value)$/i.test(k) && (!isWhich(v) || /(amount|price|sum)$/i.test(k)));
     const given = pairs.some(([k, v]) => v && !isView(k) && !TELLS.test(k) && !isOff(v)), byQuery1 = pairs.some(picks);
 
+    /* THE ENDING OF A SCRIPT. What lies in a folder of files, or carries the print of what is in it, is a file. Elsewhere a server may answer an act as a script ("/calls/18/close.js"), so it is judged
+       without its ending as soon as the address says which one is meant or takes all of them. There the usual names of scripts go, and a word that nobody knows holds only beside a number on the way */
+    if (/\.(js|css|map)$/i.test(end1)) {
+      const name1 = end1.replace(/(\.(min|js|css|map|chunk|bundle))+$/i, ''), at1 = parts.slice(0, -1).findLastIndex((p) => /^(_next|_nuxt|_app|static|assets|dist|build|js|css|chunks|vendors?|cdn|node_modules|packs|bundles?|scripts?|styles?|stylesheets|javascripts?|fonts|libs?|src|public|media|themes?|plugins|modules|components|resources|wp-(content|includes)|\.vite|@[\w-]+)$/i.test(p));
+      const isFile = (at1 >= 0 && !(at1 < parts.length - 2 && /^\d{1,9}$/.test(parts[at1 + 1]))) || /[-._](?=[a-z\d]*\d)(?=[a-z\d]*[a-z])[a-z\d]{8,}$/i.test(name1), w = wordsIn(name1), isBeside = parts.slice(0, -1).some(isWhich);
+      const isAsked = isBeside || query.some(([k, v]) => v && !/^(v|ver|version|_|t|ts|cb|hash|rev|build)$/i.test(k));
+      if (isFile || !(isAsked || w.some((x) => /^(all|everything)$/.test(x))) || w.every((x) => /^(loader|embed|widget|script|main|bundle|init|config|tracker|sdk|client|player|app|index|styles?|theme|custom|snippet|popup|iframe|print)$/.test(x))) return say(true, 'read');
+      const said = beneath(url.pathname.replace(/\.(js|css|map)$/i, ''));
+      return said.go || isBeside || w.some((x) => isFirm(x) || DIRECT.has(x) || SOFT.has(x)) ? said : say(true, 'read');
+    }
+
     /* the address as steps: names, and which one. Calls(18), id:18, /order_id/18 and desk.api.close_call are taken apart */
     const DATED = /^(blog|news|post|article|press|event|magazine|archive|calendar|agenda|diary|upload)$/, SECTION = /^(product|item|collection|category|article|blog|post|news|page|recipe|brand|p|c|movie|event|tag|help|faq|doc|guide|support|kb|wiki|legal|topic|story|press|magazine|shop|store)$/;
+    /* cancel-and-refund-v2: long and with a number in it, and still a name */
+    const isSaying = (p, isThere) => { const [first] = wordsIn(p); return !!isThere && /^\p{L}+([-_]\p{L}+)+[-_]?v?\d{1,4}$/iu.test(p) && (isFirm(first) || DIRECT.has(first) || SOFT.has(first)); };
     const stepsOf = (list, isOurs1 = () => false) => {
       const out = [];
       for (let i = 0; i < list.length; i += 1) {
@@ -1531,7 +1711,9 @@ export function judge(asked, place) {
         const called1 = /^([^()]+)\(([^()]*)\)$/.exec(p), pair = /^([a-z_]+):(.+)$/i.exec(p);
         if (/^(19|20)\d\d$/.test(p) && last1?.t && DATED.test(one(last1.t.toLowerCase()))) out.push({ day: true });
         else if (/^\d\d?$/.test(p) && last1?.day) out.push({ day: true });
-        else if (isOurs1(i) || isWhich(p)) out.push({ id: true });
+        /* an hour that somebody can take is named by its time */
+        else if (/^\d{4}-\d\d-\d\d[T ]\d\d/.test(p)) out.push({ id: true });
+        else if ((isOurs1(i) || isWhich(p)) && !isSaying(p, last1?.id || (isPaper && i === list.length - 1))) out.push({ id: true });
         else if (pair && isWhich(pair[2])) { if (!isView(pair[1])) out.push({ id: true, keyed: true }); }
         else if (next && ((isKey && isWhich(next)) || (p === 'key' && i > 1) || (/^(page|p|limit|offset)$/i.test(p) && isNumber(next)))) { if (isKey) out.push({ id: true, keyed: true }); i += 1; }
         else {
@@ -1549,7 +1731,10 @@ export function judge(asked, place) {
     /* what somebody works on, one by one: "answer call"; and what is looked at: "vend order" may be an act, "vend report" is none */
     const JOB = /^(call|ticket|case|order|task|job|appointment|booking|room|table|seat|slot|visit|service|treatment|meeting|receipt|invoice|refund|card|certificate|credit|voucher|license|permit|gift|coupon|reward|shift|loan|payment|quote|document|customer|lead|deal|user|member|product|item|vehicle|car|subscription|account|request|claim|reservation|shipment|delivery)$/;
     const LOOKS = /^(report|board|dashboard|log|list|detail|info|information|history|page|summary|overview|status|view|calendar|schedule|timetable|chart|graph|map|sheet|profile|form|file|data|stat|statistics|index|menu|tree|grid|gallery|label|type|category|template|setting|result|timeline|journal|register|registry|catalog|catalogue|plan|statement|budget|price|name|number|code)$/;
-    const queue = /^(queue|ticket|line|turn|job|task|number)$/, nextOne = (w, before1) => /^(pop|dequeue|acquire|(take|claim|get|fetch|pull|call|serve) next( \S+)?)$/.test(w.join(' ')) || (w.join(' ') === 'next' && queue.test(one(wordsIn(before1?.t ?? '').at(-1) ?? '')));
+    const queue = /^(queue|ticket|line|turn|job|task|number)$/, nextOne = (w, before1) => /^(pop|dequeue|acquire|(take|claim|get|fetch|pull|call|serve) next( \S+)?)$/.test(w.join(' ')) || /^(take (number|ticket|turn)|קחי? (מספר|תור))$/.test(w.join(' '))
+      || ((w.join(' ') === 'next' || /^(draw|pull|claim|issue) (number|ticket|turn)$/.test(w.join(' '))) && queue.test(one(wordsIn(before1?.t ?? '').at(-1) ?? '')));
+    /* A page that was printed says so by itself, and it is written down: print-count, print/done, after-print. The history of its prints, and how many copies, are read */
+    const isPrinted = (w, at) => { const way = steps.slice(0, at).filter((x) => x.t).at(-1); return /(^| )(print(ed)? (count(er)?|log|done|finish(ed)?|completed?|success|ok|event|mark|hit|ping|callback|track(ing|er)?)|(count|track|after|on|did|log) print(ed)?)$/.test([...(way ? wordsIn(way.t) : []), ...w].join(' ')); };
     /* does a name act? `stands`: it is where an act stands. `closed1`: and there only what is known to be looked at goes */
     const acts1 = (w, stands, closed1, mild, isThere) => {
       const [first] = w, end2 = w.at(-1);
@@ -1569,7 +1754,7 @@ export function judge(asked, place) {
     };
     /* an act that needs no number: it is the whole name, or it takes everything */
     const sweeps1 = (w, only1) => {
-      const [first] = w, end2 = w.at(-1), acts2 = FIRM.has(first) || DIRECT.has(first) || SOFT.has(first);
+      const [first] = w, end2 = w.at(-1), acts2 = FIRM.has(first) || DIRECT.has(first) || SOFT.has(first) || first === 'sign';
       if (w.some((x) => /^(cron|webhook|ipn|postback)$/.test(x)) && w.length < 3) return true;
       if (w.length === 1) return FIRM.has(first) ? !/^(create|make|submit|verify|confirm|reset|activate|upgrade|redeem|install|authori[sz]e)$/.test(first) || (!only1 && /^(submit|activate|install)$/.test(first)) : /^(sync|undo|redo|pause|resume|skip|hold|lock|perform|empty)$/.test(first) || (!only1 && /^(start|stop|run|clear|finish)$/.test(first));
       if (!acts2) return false;
@@ -1588,6 +1773,39 @@ export function judge(asked, place) {
       if (!list.slice(j + 1, i).some((s) => s.id)) return !(sweeps1(w, false) && (/^(all|now|cache|everything)$/.test(w.at(-1)) || (isShop && w.length === 2 && isMany(w.at(-1)))));
       const [first, second] = w, acts2 = isFirm(first) || DIRECT.has(first) || SOFT.has(first);
       return acts2 ? w.length > 2 && !WITH.test(second) && !has(`${ERASE}|${SEND}|${PAY}|cancel`, ` ${first} `) : !w.some((x) => isFirm(x));
+    };
+    /* THE NAME OF A FILE says what it is ("cancel form", "close-up", "release notes"), and only now and then what is done while it is given. So a word that acts is not enough, and beside it has to
+       stand what the act is on: the one that the number is of (close-order), what becomes of it (mark-sent), where it goes (send-to-customer), what is done besides (cancel-and-refund), the day of
+       work that ends (close-day), or a piece of work after a word that only orders and says of no paper what kind it is (issue-receipt) */
+    const ORDERS = set('send|resend|submit|issue|sign|approve|accept|decline|confirm|finalize|finalise|close|reopen|cancel|create|generate|make|delete|remove|assign|reassign|activate|deactivate|terminate|publish|renew|deliver|charge|buy'), acts2 = (x) => isFirm(x) || ORDERS.has(x) || /^(mark|end|pay|ship|lock|release)$/.test(x);
+    const PAPER = /^(form|policy|agreement|request|report|list|sheet|slip|letter|note|notice|log|guide|manual|instruction|term|rule|template|summary|history|checklist|confirmation|certificate|statement|receipt|plan|code|date|number|type|status|page)$/, WORK1 = (x) => JOB.test(x) || /^(label|waybill|parcel|package|contract|agreement|lease|offer|day)$/.test(x);
+    const DONE = /^(sent|paid|done|read|seen|final)$|^.{3,}(?<!e)ed$/, TITLE = /^((purchase order|leave|clear to|close to|start to|end to end|add to calendar)( |$)|(ship|bill|sold|deliver|remit) to( (address|party|name|location|label|code|site|contact))?$|(buy|rent|lease) to (let|rent|own|hold|sell)$|mark to (market|model)$|(return|release|back) to (work|play|school|service|duty)$)/;
+    /* where people put papers under names of their own, and where articles stand */
+    const TITLED = /^(file|attachment|upload|media|library|download|asset|article|blog|post|news|page|help|faq|guide|support|kb|wiki|legal|topic|story|press|magazine)$/, ISSUES = /^(magazine|journal|newspaper|newsletter|publication|periodical|comic|bulletin|gazette|volume|series|project|repo|repository|board)$/;
+    /* in Hebrew the act stands first and the paper as well: "סגור" orders, "סגירת" names, and a few are both */
+    const HENAME = /^(מחיקה|מחיקת|הסרה|הסרת|ביטול|שליחה|שליחת|הפקה|הפקת|סימון|סגירה|סגירת)$/, HEBOTH = /^(השבת|מזג|נעל|אפס|אשר|חייב|זכה|שנה|פתח|העבר|הפעל|צור|קבל)$/, isHe = (x) => /^(הנפק|להנפיק|הזמן|להזמין|לחתום|להחזיר)$/.test(x) || (/^[א-ת]/.test(x) && (FIRM.has(x) || SOFT.has(x)) && !HENAME.test(x));
+    const actsAsFile = (w, before, isNo1) => {
+      const [first, second = ''] = w, end2 = w.at(-1), said = w.join(' '), names1 = before.filter((x) => x.t).map((x) => wordsIn(x.t).map(one)).filter((x) => x.length);
+      const its = new Set([...names1.flatMap((x) => [x.join(' '), x.at(-1)]), ...pairs.filter(picks).map(([k]) => one(wordsIn(k).filter((x) => !/^ids?$/.test(x)).at(-1) ?? ''))]), owner = names1.at(-1)?.at(-1) ?? '', isOwn1 = (x) => its.has(x.map(one).join(' '));
+      if (w.length === 1) return isFirm(first) || (isHe(first) && !HEBOTH.test(first)) || (!its.has(first) && (/^(lock|hold|undo|redo|sign|charge|buy)$/.test(first) || (first === 'issue' && !isNo1 && !ISSUES.test(owner))));
+      if ((SEES.has(first) || isHe(first)) && w.some((x) => x[0] === 'ו' && isHe(x.slice(1)))) return true;
+      if (isHe(first)) return !HEBOTH.test(first) || THINGS.has(second);
+      if (TITLE.test(said)) return false;
+      const besides = w.findIndex((x) => /^(and|then)$/.test(x)), isAct1 = acts2(first) || DIRECT.has(first);
+      if (besides > 0 && (isAct1 || SEES.has(first) || SOFT.has(first) || !isKnown(first)) && (acts2(w[besides + 1]) || DIRECT.has(w[besides + 1])) && !PAPER.test(one(end2))) return true;
+      if (first === 'mark' ? second === 'as' || w.slice(1).some((x) => DONE.test(x)) : /^(set|flag)$/.test(first) && w.length === 2 && DONE.test(second)) return true;
+      if (/^(day|shift|register|till|drawer|payroll|month|year|period|cash|batch|queue)$/.test(end2) && w.length === 2 && /^(close|reopen|start|end|finish|run|lock|post|process|approve)$/.test(first)) return true;
+      /* order-close, print-close */
+      if (w.length === 2 && (its.has(one(first)) || SEES.has(first)) && isFirm(end2) && ORDERS.has(end2)) return true;
+      if (second === 'to' && (isAct1 || /^(move|transfer|copy|push|mail|email)$/.test(first))) return true;
+      const whom = one(w[w.indexOf('to') + 1] ?? '');
+      if (w.includes('to') && (isPerson(whom) || /^(courier|accountant|bank|authority|insurer|lawyer)$/.test(whom)) && !isKnown(first) && !/^(how|welcome|thank|thanks)$/.test(first)) return true;
+      if (w.length === 2 && /^(now|it|this|all|everything)$/.test(second)) return acts2(first);
+      if ((isAct1 || /^(start|stop|use|take|email|sms|whatsapp|apply|invite|book|post)$/.test(first)) && isOwn1(w.slice(1).filter((x, i) => i || !/^(my|this|the|that|whole|current)$/.test(x)))) return !(/^(form|letter|note|notice|request|report|list|sheet|slip|statement|confirmation)$/.test(one(end2)) && /^(cancel|release|refund|return|import|complete|dispatch|discharge|update|reply|recall|post|book|take)$/.test(first));
+      if (!isAct1) return false;
+      if (TITLED.test(owner) || /^(up|off|in|out|on|by|over|away|down|back)$/.test(second)) return false;
+      if (/^(re)?send$/.test(first) || (ORDERS.has(first) && (WORK1(second) || WORK1(end2)) && (first === 'issue' || !PAPER.test(one(end2))))) return true;
+      return w.length === 2 && isFirm(first) && THINGS.has(end2) && !PAPER.test(end2) && !/^(refund|reset|update|upgrade|capture|dispatch|discharge|admit|recall|split|reverse|replace|convert|collect|boost|seed|sell|borrow|lend|withdraw|debit|fix|recycle|compact|vacuum|exclude|void|commit|make|save|delete|create|cancel)$/.test(first);
     };
     const isTop = /^(admin|api|app|v\d+|page|pages|index|home|main|dashboard|settings|reports?|shop|store|data|web|menu|search|default|form|forms|file|files)$/i;
     /* the first name on the way that acts, by its words */
@@ -1608,7 +1826,8 @@ export function judge(asked, place) {
         /* /calls/archive-18 */
         if (s.no && w.length < 3 && acts1(w, true, false)) return w;
         if (!some1) { if (sweeps1(w, list.length === 1) || (w.includes('and') && SEES.has(w[0]) && acts1(w, false, false)) || (isLast && given && !/^(create|logout|signout|logoff)$/.test(w.join(' ')) && acts1(w, true, false)) || (isLast && typed && /^(create|edit)$/.test(w[0]))) return w; continue; }
-        if (s.file) { if (w.length === 1 && isFirm(w[0])) return w; continue; }
+        if (s.file) { if (actsAsFile(w, list.slice(0, i), s.no)) return w; continue; }
+        if (list === steps && isPrinted(w, i)) return w;
         /* /calls/18/status is read, and /calls/18/status/closed sets it */
         if (/^(status|state|stage|phase)$/.test(w.at(-1)) && ((before1?.id && after1 && (after1.id || !SEES.has(after1.t) && !isThing(after1.t))) || (isLast && query.some(([k, v]) => v && /^(status|state|stage|phase|to|value|new|s)$/i.test(k))))) return ['set', ...w];
         if (isLast && before1?.id && query.some(([k, v]) => v && (/^(value|val|set|new_?\w*)$/i.test(k) || (k === 'to' && !query.some(([k1]) => k1 === 'from'))))) return ['set', ...w];
@@ -1646,6 +1865,16 @@ export function judge(asked, place) {
       if (/^(submit|button|btn|commit|go)$/.test(word)) return (which || wordsIn(v).some((x) => FIRM.has(x) && !/^(submit|update|create|save|reset)$/.test(x))) && !SEES.has(wordsIn(v)[0]) && !/^(go|filter|סנן)$/i.test(v) ? [...w, ...wordsIn(v)] : null;
       /* a page says so of what was just saved */
       if (/^(created|saved|updated|added|edited|changed|submitted|registered|success|error|ok)$/.test(word)) return null;
+      /* "mark" and "issue" order, and a list that is given may be marked whole: they need no number. A mark out of a hundred, and the issue of a magazine or of a project, are things */
+      const m1 = /^(auto|then|and|also|should|please)$/.test(first) ? w.slice(1) : w, last1 = w.at(-1), isState = (x) => DONE.test(x) || x === 'all';
+      if (m1[0] === 'mark' && !isOff(v) && (m1.length === 1 ? isSaidYes(v) || wordsIn(v).some(isState) : last1 === 'as' || m1.slice(1).some(isState) ? !!v
+        : isSaidYes(v) && !/^(min|max|scheme|scale|range|from|to|group|colou?r|style|width|position|total|avg|average|weight|unit|limit|sheet)$/.test(last1))) return w;
+      if (/^(set|flag)$/.test(first) && w.length === 2 && DONE.test(last1) && isSaidYes(v)) return w;
+      if (m1[0] === 'issue' && isSaidYes(v) && (m1.length > 1 ? /^(all|now|it|this)$/.test(last1) || JOB.test(last1)
+        : !/^1$/.test(v) || !(nouns1.some((x) => ISSUES.test(x) || /^(issue|comment|article|news?|post|blog|story|bug|sprint|milestone|edition|archive)$/.test(x)) || query.some(([x]) => /^(vol|volume|journal|magazine|year)$/i.test(x))))) return w;
+      if (which && word === 'purchase' && isSaidYes(v)) return w;
+      /* the paper of that one, and what became of it */
+      if (steps.at(-2)?.id && /^(pdf|print|download|label|הורדה|הדפסה)$/i.test(steps.at(-1)?.t ?? '') && (/^(sent|printed|issued|e?mailed|exported)$/.test(word) || (word === 'done' && /^print$/i.test(steps.at(-1).t))) && isSaidYes(v)) return w;
       if (itsOwn && isSaidYes(v) && w.length < 3 && (/(ed|paid|done|sent|read)$/.test(word) || /^(active|visible|hidden|public|default|primary)$/.test(word)) && !isFiled.test(word)) return w;
       if (!v && itsOwn && new RegExp(`[?&]${k.replace(/[^\p{L}\d]/gu, '.')}(&|$)`, 'u').test(plain(url.search)) && acts1(w, true, true, true)) return w;
       if (itsOwn && /^(true|yes|on|כן)$/i.test(v) && !isFiled.test(word) && !(SEES.has(first) || HOW.has(w.at(-1)) || isThing(w.at(-1)) || isMany(w.at(-1)) || /^(ajax|iframe|highlight|autoplay|refresh|nocache|fullscreen|download|nav|header|footer|sidebar)$/.test(word))) return w;
@@ -1662,18 +1891,106 @@ export function judge(asked, place) {
       return which && /^(set|change|mark|move|toggle|take|switch|swap|add|pay|put|hold|lock|skip|clear|drop|charge|ship|transfer)$/.test(first) && k !== 'pay_for_order' ? w : null;
     };
     /* and by what it says: ?action=delete, ?r=call/delete, ?q=closeCall. What names the act itself has to be known, once it is said which one */
-    const NAMES = /^(_?action\d?|act|do|op|oper|operation|cmd|command|task|intent|_?method|handler|func|function|fn|f|a|exec|proc|mode|todo|opt|ac|req|wc-ajax|פעולה)$/i, FREE = /^(s|title|\w*name|text|notes?|comment|description|subject|message|body|content|reason|source|channel|model|doctype|\w+_type|url|path_info|variables|extensions|operationName|input|params)$/i;
+    const NAMES = /^(_?action\d?|act|do|op|oper|operation|cmd|command|task|intent|_?method|handler|func|function|fn|f|a|exec|proc|mode|todo|opt|ac|req|wc-ajax|entryPoint|פעולה|peula|pe)$/i, FREE = /^(s|title|\w*name|text|notes?|comment|description|subject|message|body|content|reason|source|channel|model|doctype|\w+_type|url|path_info|variables|extensions|operationName|input|params)$/i;
     const byValue = ([k, v]) => {
       /* ?action=21 of that one: an act that is told by its number */
       if (/^(_?action\d?|act|op|oper|operation|cmd|command)$/i.test(k) && /^\d+$/.test(v) && v !== '0' && itsOwn) return ['do', 'number'];
       if (!v || isView(k) && !/^(page|p)$/i.test(k) || FREE.test(k) || WHO.test(k) || isWhich(v) || /^(get|post|put|patch|head|-1)$/i.test(v) || v.length > 80) return null;
       const says1 = NAMES.test(k), w = wordsIn(v);
+      if (which && /^event$/i.test(k) && /^(after ?)?print(ed)?$/.test(w.join(' '))) return w;
       if (!w.length || w.length > 6 || /(^|[-_ ])(cart|basket)$/i.test(v) || (k === 'q' && /\s/.test(v))) return null;
       if (/^[^\s]+[/.][^\s]+$/.test(v) && /^(r|route|q|page|p|path|view|section|c|m|mod|module|controller|call|do|task|action|method|handler|cmd|f|fn|func)$/i.test(k)) return actOn(stepsOf(v.split('/').filter(Boolean)), byQuery1, true);
       if (says1) return which ? (acts1(w, true, true, /^(mode|opt)$/i.test(k)) ? w : null) : w.some((x) => isFirm(x)) || (w.length === 1 ? DIRECT.has(w[0]) && w[0] !== 'add' : DIRECT.has(w[0]) || SOFT.has(w[0])) ? w : null;
       if (!which || (/^(type|kind|category|tag|label|group)$/i.test(k) && !itsOwn)) return null;
       return w.some((x) => isFirm(x)) || LOUD.test(w.join(' ')) || (w.length > 1 && (DIRECT.has(w[0]) || SOFT.has(w[0])) && !isMany(w.at(-1))) ? w : null;
     };
+
+    /* WHAT NO SINGLE WORD SAYS, but two that stand together: a name and the one before it, or a thing and what is asked of it. The ways of the address: its own, and one that stands in the question */
+    const ways = [steps, ...query.filter(([k, v]) => v && v.length < 80 && /^(r|route|q|page|main_page|p|path|view|section|screen|c|m|mod|module|controller|do|act|action|task|cmd|op)$/i.test(k)).map(([, v]) => stepsOf(v.split('/').filter(Boolean)))].map((list) => list.map((s) => (s.t ? s.t.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean).join(' ') : '#')));
+    const wordsAt = new Set([...steps.flatMap((s) => (s.t ? wordsIn(s.t) : [])), ...ways.flat().flatMap((n) => n.split(' '))]), at1 = (list) => new RegExp(`^(${list})$`), isAt = (list) => [...wordsAt].some((w) => at1(list).test(w)), asksWith = (names1) => pairs.some(([k, v]) => v && at1(names1).test(wordsIn(k).join(' ') || k.toLowerCase())), asksFor = (names1, values) => pairs.some(([k, v]) => at1(names1).test(wordsIn(k).join(' ') || k.toLowerCase()) && (values ? at1(values).test(v.toLowerCase()) : isSaidYes(v)));
+    /* the last name of a way with the one before it, where no article and no help stands before them */
+    const isTold = (list) => list.slice(0, -1).some((n) => /^(blog|news|post|article|help|faq|doc|guide|support|kb|wiki|legal|topic|story|press|magazine|product|item|collection|category|brand|recipe|tag|author|עזרה|בלוג|מאמר|מאמרים|מדריך|מדריכים|חדשות)s?$/.test(n)), lastTwo = (test) => ways.some((list) => list.length > 0 && !isTold(list) && test(list.at(-1), list.at(-2) ?? ''));
+    /* places the order, in the shops that do it by a plain visit */
+    const buys = lastTwo((n, before1) => /^(checkout ?process|process checkout|do checkout|checkout (submit|execute|place order)|place (the |my |your )?order)$/.test(n) || (/^(checkout|onepage|one ?(step|page) ?checkout)$/.test(before1) && /^(process|submit|execute|place|(save|process) order)$/.test(n)))
+      || ways[0].some((n, i) => /^modules?$/.test(n) && (n === 'module' || ways[0][i + 1] !== '#') && ways[0][i + 2] === 'validation') || (query.some(([k]) => k === 'module') && asksFor('controller', 'validation'));
+    /* the one original of an invoice is spent */
+    const isOriginal = which && isAt('invoices?|receipts?|bills?|print|pdf|docs?|documents?|חשבונית|חשבוניות|קבלה|קבלות|מסמך|מסמכים|הדפסה') && !isAt('photos?|images?|pictures?|pics?|media|videos?|gallery|תמונה|תמונות')
+      && (asksFor('(is |as )?(original|makor|מקור)') || asksFor('type|copy|version|mode|kind|print|doc type|סוג|עותק', 'original|makor|מקור'));
+    /* an export that marks what it took, and one that takes what waits */
+    const isTaking = (isAt('export|payroll|masav|extract|edi|ייצוא|יצוא|מסב') && asksFor('(is |as |and |set )?(final|finali[sz]e|flag|mark|commit|lock|close|סופי|סמן|נעל)')) || lastTwo((n, before1) => n === 'pull' && !!before1);
+    /* the report by which a till closes its day. Of a day, or by its number, it is one that is over */
+    const isZ = !byQuery1 && !query.some(([k, v]) => /\d/.test(v) && /date|day|month|year|from|to$|since|until|start|end|^page$|תאריך|יום|חודש/i.test(k)) && (lastTwo((n, before1) => /^(z ?(report|out|tape|reading)|דוח ?z)$/.test(n) || (n === 'z' && /^(pos|reports?|till|registers?|cash|cashier|drawer|kupa|דוחות|דוח|קופה)$/.test(before1)))
+      || (ways[0].at(-1) === 'report' && asksFor('type|kind|name|report', 'z')));
+    /* rings at somebody: a name that says so, or "call" of one, with a phone in the address */
+    const isPhone = (v) => /^[+*]?[\d ().-]{8,18}$/.test(v) && /^\d{8,15}$/.test(digits(v)), atPhone = parts.some(isPhone) || query.some(([k, v]) => !/^(_|t|ts)$/.test(k) && (isPhone(v) || (/^(phone|tel|mobile|ext|extension|callee|msisdn|טלפון|נייד|שלוחה)$/i.test(k) && /\d{3}/.test(v))));
+    const rings = ways.some((list) => { const n = list.filter((x) => x !== '#').at(-1) ?? ''; return !isTold(list) && (/^(click ?(2|to) ?call|c2c|(auto|power)? ?dial(er| out)?|originate|(make|start|place) ?(a )?(phone )?call|call (now|out)|חייג|חיוג|התקשר|התקשרי|להתקשר)$/.test(n) ? atPhone || /^(click ?(2|to) ?call|c2c)$/.test(n) : /^(call|ring|phone ?call)$/.test(n) && atPhone); })
+      || (atPhone && asksFor('a|act|action|do|op|cmd|command|method|task|פעולה', 'call|dial|ring|click2call|click-to-call|originate|חייג|התקשר'));
+    /* opens a gate, a door or a drawer: one, and not the list of those that are open */
+    const DOOR = '(gate|door|barrier|drawer|lock|shutter|turnstile|relay|שער|דלת|מגירה|מחסום|תריס|מנעול)', OPENS = '(open|up|unlock|release|raise|lift|trigger|pulse|buzz|פתח|פתחי|פתיחה|פתיחת|לפתוח)', isDoor = (n) => new RegExp(`^([^ ]+ )?${DOOR}$`).test(n);
+    const opensDoor = lastTwo((n, before1) => new RegExp(`^${OPENS} (the )?([^ ]+ )?${DOOR}$|^([^ ]+ )?${DOOR} ${OPENS}$`).test(n) || (at1(OPENS).test(n) && isDoor(before1)))
+      || (lastTwo(isDoor) && (asksFor(OPENS) || query.some(([k, v]) => !v && at1(OPENS).test(k)) || asksFor('a|act|action|do|op|cmd|command|turn|set|פעולה', `${OPENS}|on|off|toggle`)))
+      || pairs.some(([k, v]) => /^(cmnd|cmd|command)$/i.test(k) && /^(backlog )?(power|relay|light|lamp|switch|pump|valve|output|gate|door|barrier|siren|alarm|heater|fan)\d* (on|off|toggle|open|up|down|[0-2])\b/i.test(v));
+    /* WHAT BECOMES OF THAT ONE, said in the question: a script, the number of one record, and a field of it with a value. The same beside a page, an order or a view is a filter, and so is a field that
+       the thing in the name has not itself: the calls of a customer are open, and the customer is not. A clean address of a list ("/calls?id=18&status=closed") filters */
+    const script = /\.(php\d?|phtml|aspx?|ashx|jspx?|jspa|do|action|cgi|pl|py|cfm|cfc|jsf|xhtml|mvc|dll|exe)$/i.test(end1), subject = ways.map((list) => list.filter((n) => !/^(#|index|main|default|ajax|edit|update|page|admin|api|app)$/.test(n)).at(-1)).filter(Boolean).at(-1) ?? '', thing1 = one(subject.split(' ').at(-1)), fieldOf = (k) => wordsIn(k).filter((x) => !/^(ids?|new|set|to|קוד|מזהה)$/.test(x)).join(' ');
+    const namesIt = ([k, v]) => !!v && (/^_?(id|ids|pk|cid|uid|no|num|מזהה|מספר|מס|קוד)$/i.test(k) || (isWhich(v) && !!thing1 && (fieldOf(k) === thing1 || k.toLowerCase() === `${thing1[0]}id` || (/^(stock|inventory|מלאי)$/.test(thing1) && /^(item|product|sku|part|פריט|מוצר)$/i.test(fieldOf(k))))));
+    const isFiltered = query.some(([k, v]) => v && (/^(tab|view|limit|offset|per_?page|sort\w*|order|order_?(by|dir)|from|to|since|until|q|search|query|filters?|month|year|week|לשונית|תצוגה|מיון|חיפוש|סינון|עמוד|חודש|שנה)$/i.test(k) || (/^dir$/i.test(k) && /^(asc|desc)$/i.test(v)) || (/^(page|p|pg)$/i.test(k) && /^\d+$/.test(v))));
+    /* people and places that have much under them, what only shows, and what is sold by its price or stands on its days */
+    const HOLDS = /^(customer|client|patient|supplier|vendor|worker|employee|doctor|therapist|teacher|student|pupil|branch|store|shop|project|department|team|warehouse|company|user|member|contact|driver|courier|agent|technician|class|group|room|account|vehicle|car|calendar|diary|schedule|agenda|slot|availability|hour|time|report|list|board|dashboard|log|history|archive|search|export|print|pdf|statement|profile|detail|info|summary|stat|statistic|movement|attendance|timesheet|לקוח|לקוחות|מטופל|מטופלים|ספק|ספקים|עובד|עובדים|סניף|סניפים|פרויקט|פרויקטים|מחסן|יומן|דוח|דוחות|רכב|רכבים|תלמיד|תלמידים|משתמש|משתמשים)$/, SOLD = /^(category|brand|collection|shop|store|catalog|search|קטגוריה|קטגוריות)$/;
+    const isHolder = HOLDS.test(thing1), isShowing = /^(view|show|print|list|search|find|get|fetch|export|download|report|preview|הצג|צפייה|הדפסה|הדפסת|ייצוא)( |$)/.test(subject), DATES = /^(order|call|ticket|case|task|job|appointment|visit|treatment|meeting|shipment|delivery|repair|invoice|lead|deal|request|הזמנה|הזמנות|קריאה|קריאות|תור|תורים|משימה|משימות|ביקור|טיפול|משלוח)$/;
+    const becomes = ([k, v]) => {
+      const f = fieldOf(k).replace(new RegExp(`^${thing1} (?=.)`), ''), value = v.trim().toLowerCase();
+      if (!value || /^(success|succeeded|ok|error|saved|created|updated|added)$/.test(value) || (isNumber(value) && !/^\d{1,12}$/.test(value))) return false;
+      if (/^(status|state|stage|phase|st|מצב|סטטוס|שלב)$/.test(f)) return isHolder ? /^(blocked|banned|suspended|disabled|inactive|vip|חסום|לא פעיל|מושעה)$/.test(value) || (isMany(subject) && /^(active|enabled|0|1|פעיל)$/.test(value)) : true;
+      if (/^(role|enabled|disabled|blocked|banned|visible|published|priority|פעיל|פעילה|חסום|תפקיד|עדיפות)$/.test(f)) return !isHolder || !/^(priority|עדיפות)$/.test(f);
+      if (/^(price|cost|qty|quantity|stock|discount|points|credit|balance|מחיר|כמות|מלאי|הנחה|יתרה)$/.test(f)) return !SOLD.test(thing1) && /^-?\d+([.,]\d+)?$/.test(value);
+      if (/^(assignee|assigned|worker|tech|technician|courier|driver|owner|agent|employee|עובד|טכנאי|שליח|נהג|מטפל)$/.test(f)) return !isHolder;
+      return /^(date|time|due date|תאריך|שעה)$/.test(k.toLowerCase().replaceAll('_', ' ')) && DATES.test(thing1);
+    };
+    const isInline = itsOwn && asksWith('field|col|column|name|attr|attribute|prop|property|שדה') && asksWith('value|val|new value|ערך'), isMoved = which && pairs.some(([k, v]) => (/^(qty|quantity|stock|points|balance|count|כמות|מלאי|נקודות)$/.test(fieldOf(k)) && /^-\d/.test(v)) || (/^(delta|minus|plus|inc|dec)$/i.test(k) && /^-?\d/.test(v)));
+    const written1 = isInline || isMoved || ((script || (ways.length > 1 && !steps.at(-1)?.id)) && pairs.some(namesIt) && !isFiltered && !isShowing && pairs.some((pair) => !namesIt(pair) && becomes(pair)));
+    /* A LETTER THAT SOMEBODY GOT: the long number by which the product knows them, or the number of what they are asked, and an answer beside it. A mark beside a product filters what others wrote of it */
+    const isLong = (v) => /^[\w-]{10,}$/.test(v) && /\d[a-z]/i.test(v) && isWhich(v), inLetter = /^(survey|poll|quiz|feedback|nps|questionnaire|rsvp|invitation|invite|סקר|משוב|הזמנה|שאלון)$/.test(thing1) && (steps.at(-1)?.id || pairs.some(namesIt));
+    /* a yes or a no, given to one, needs no letter */
+    const isYesNo = itsOwn && pairs.some(([k, v]) => /^(answer|response|decision|rsvp|agree|consent|coming|attending|תשובה|החלטה|מגיע|מגיעה|מגיעים)$/i.test(k) && /^(yes|no|y|n|ok|כן|לא|approved?|accept(ed)?|agree)$/i.test(v));
+    const isAnswered = isYesNo || (inLetter || pairs.some(([k, v]) => !VIEW.test(k) && isLong(v)) || (steps.at(-1)?.id && isLong(parts.at(-1)))) && !SECTION.test(thing1) && !/^(review|rating|ביקורות|ביקורת)$/.test(thing1)
+      && (asksWith('answer|response|rating|score|stars?|vote|decision|choice|coming|attending|attend|newsletter|opt ?(in|out)|rsvp|agree|consent|satisfaction|תשובה|דירוג|ציון|מגיע|מגיעה|מגיעים|החלטה|בחירה') || pairs.some(([k, v]) => /^(r|a|re)$/i.test(k) && /^(yes|no|y|n|1|0|ok|כן|לא)$/i.test(v)));
+    /* WHO CAME, who did not, who is next and when. A state that somebody reached, given to one or with the number of that one as its value; a new time for that one, or a beginning and an end within one
+       day, where a longer stretch only says what is shown; the next person of those who wait */
+    const REACHED = 'arrived|arrival|came|no ?show|seen|served|done|ready|collected|returned|delivered|picked up|הגיע|הגיעה|לא הגיע|לא הגיעה|טופל|טופלה|נאסף|נמסר|מוכן|איחר|איחרה|(תאריך|שעה|מועד) חדשה?';
+    const [from1, to1] = ['start|start ?time|start ?at|from|התחלה', 'end|end ?time|end ?at|to|סיום'].map((names1) => query.find(([k]) => at1(names1).test(k.toLowerCase().replaceAll('_', ' ')))?.[1] ?? '').map((v) => /^(\d{4}-\d\d-\d\d)?[T ]?(\d\d):(\d\d)/.exec(v));
+    const isShort = !!from1 && !!to1 && from1[1] === to1[1] && to1[2] - from1[2] >= 0 && to1[2] - from1[2] < 7 && `${from1[2]}${from1[3]}` !== '0000';
+    const isComing = pairs.some(([k, v]) => at1(REACHED).test(wordsIn(k).join(' ')) && ((isWhich(v) && !/^[01]$/.test(v)) || (pairs.some(namesIt) && isSaidYes(v)))) || (which && query.some(([k, v]) => v && /^(new[-_ ]?(date|time|start|end|day|hour|slot)|(תאריך|שעה|מועד)[-_ ]?חדשה?)$/i.test(k))) || asksFor('reserve|reserve now|שריין|לשריין')
+      || (isShort && pairs.some((pair) => namesIt(pair) || /^(event|appointment|booking|lesson|task|job)(_?id)?$/i.test(pair[0])) && !/^(slot|availability|report|log|export|hour|free|busy)$/.test(thing1));
+    const isNext = lastTwo((n) => /^(next (patient|customer|client|visitor|guest|number|ticket|turn|person|in line)|(call|serve) next|(מטופל|לקוח|תור|מספר)[ -]?ה?בא|ה(מטופל|לקוח|תור|מספר) הבא|הבאה? בתור)$/.test(n)) || (lastTwo((n) => /^(queue|line|waiting (room|list)|תור|תורים)$/.test(n)) && query.some(([k, v]) => /^(next|הבא)$/i.test(k) && (!v || isSaidYes(v))))
+      || ways.some((list) => list.at(-1) === '#' && list.at(-2) === 'call' && /^(display|screen|monitor|lobby|tv|מסך)$/.test(list.at(-3) ?? ''));
+    /* the clock of whoever is signed in: a record of pay */
+    const ENDS = 'in|out|start|end|begin|finish|כניסה|יציאה|התחל|התחלה|סיים|סיום', isClock = (n) => /^(clock|time ?clock|punch|punch clock|attendance|presence|shift|work ?day|break|נוכחות|משמרת|הפסקה|שעון|שעון נוכחות)$/.test(n);
+    const isClocked = lastTwo((n, before1) => at1(ENDS).test(n) && isClock(before1)) || (!isFiltered && lastTwo(isClock) && (asksFor(ENDS) || query.some(([k, v]) => !v && at1(ENDS).test(k)) || asksFor('a|act|action|do|op|cmd|dir|direction|type|kind|mode|event|סוג|פעולה|כיוון', ENDS)));
+    /* AN ACT IN ONE LETTER OR A NUMBER, on that one: only the letters by which something is shown go. "m" is a month beside a year, and with somebody and in a report */
+    const isLetter = pairs.some(namesIt) && (pairs.some(([k, v]) => /^(a|act|action|do|op|oper|cmd|command|mode|m|פעולה)$/i.test(k) && /^\p{L}{1,2}$/u.test(v) && !/^(v|vw|vi|e|ed|s|sh|l|li|ls|p|pr|n|nw|i|f|h|q|en|he|ar|ru|צ|ע|ה)$/i.test(v)) || pairs.some(([k, v]) => /^(a|do|m)$/i.test(k) && /^\d{1,2}$/.test(v) && v !== '0' && !isHolder && !query.some(([x]) => /^(y|year|d|day)$/i.test(x)))
+      || (DATES.test(thing1) && thing1 !== 'invoice' && pairs.some(([k, v]) => /^[dx]$/i.test(k) && isSaidYes(v)))) || (script && DATES.test(thing1) && query.length === 1 && /^[dx]$/i.test(query[0][0]) && /^\d{1,12}$/.test(query[0][1]));
+    /* what a frame of work names as its act, in a place of its own: "_eventId", the part after the dot in "fuseaction", the fourth part of "f?p=" */
+    const isLooked = (w) => !w.length || /^(back|continue|select|choose|filter|sort|page|help|home|main|refresh|go|htmld|pdf|xlsx)$/.test(w[0]) || !acts1(w, true, true, false);
+    const byFrame = query.some(([k, v]) => {
+      const flow = /^_eventId(_(\w+))?$/.exec(k);
+      if (flow) return !isLooked(wordsIn(flow[2] ?? v));
+      if (/^f$/i.test(end1) && k === 'p') return !isLooked(wordsIn(v.split(':')[3] ?? ''));
+      return !!v && (/^(fuseaction|actionMethod)$/i.test(k) || (k === 'event' && /\.cfm$/i.test(end1))) && !!actOn(stepsOf(v.split(':').at(-1).replace(/\(.*$/, '').split(/[./]/).filter(Boolean)), byQuery1, true);
+    });
+    /* "statusproduct", with nothing given: the state of that one is turned over */
+    const isTurned = which && query.some(([k, v]) => !v && /^stat(us|e)[a-z]{3,}$/i.test(k) && isThing(k.toLowerCase().replace(/^stat(us|e)/, '')));
+    /* the acts of Hebrew in Latin letters, as small systems here write them */
+    const LATIN = /^(mechika|mchika|mehika|mchak|bitul|batel|sgor|sgira|shlach|shlicha|ishur|asher|dche|dchiya|idkun|adken|shmor|shmira|hosef|hosafa|hazmen|tashlum|zikui)$/, isLatin = which && (LATIN.test(wordsIn(steps.filter((x) => x.t).at(-1)?.t ?? '')[0] ?? '') || pairs.some(([k, v]) => LATIN.test(k.toLowerCase()) && isSaidYes(v)));
+    /* What a pen drew, by its form: twenty numbers and more, in pairs or one after the other, beside the number of one record. A map and a chart draw by the same numbers, and a list of numbers
+       under the name of a list says which ones */
+    const isPen = ([k, v]) => /^[\d.,;:_|/()[\]{}\s+MLQCZ-]+$/i.test(v) && (v.match(/\d+(\.\d+)?/g) ?? []).length >= 20 && !/^(polyline|polygon|bbox|bounds)$/i.test(k) && !has('map|route|chart|graph|geo|tile|zone|area|plot|spark|sparkline|direction|distance|track|מפה|מפות|מסלול|תרשים|גרף|אזור', path)
+      && (new Set(v.match(/(?<=\d)[^\d.]+(?=\d)/g)).size > 1 || (!(isView(k) && k.length > 1) && !IDS.test(k) && !isMany(wordsIn(k).at(-1) ?? '')));
+    const isDrawn = pairs.some((pair) => isPen(pair) && (parts.some((p) => isWhich(p.replace(/\.\w+$/, ''))) || pairs.some((other) => other[0] !== pair[0] && picks(other))));
+    /* That a paper was printed, and how often. "print=1" opens it for printing, and beside the page for printing "copies" says how many are shown there */
+    const ofOne = itsOwn || (isPicture && isWhich(end1.replace(/\.\w+$/, ''))) || (steps.at(-2)?.id && !isMany(wordsIn(steps.at(-1).t ?? '').at(-1) ?? '')), isSheet = /^(print|pdf|preview|label|download|הדפסה|להדפסה)$/.test(wordsIn(end1).at(-1) ?? '');
+    const isPrintSaid = ofOne && pairs.some(([k, v]) => v && !isOff(v) && ((/^(prints|printed|printed at|print count|printcount|print counter|reprint|reprinted|הודפס|הודפסה|הדפסות)$/.test(wordsOf(k).join(' ')) && !isSheet) || (/^(copies|עותקים)$/i.test(k) && !isSheet) || (/^print$/i.test(k) && /^([2-9]|\d{2,}|done|ok|\d{4}-\d\d.*)$/i.test(v))));
+    const together = [(byFrame || isTurned || isLatin || isComing || isNext || isClocked || isLetter) && ['set', 'state'], isDrawn && ['set', 'signature'], isPrintSaid && ['set', 'printed'], written1 && ['set', 'field'], isAnswered && ['set', 'answer'], rings && ['send', 'call'], opensDoor && ['set', 'open'], buys && ['pay', 'order'], isOriginal && ['set', 'original'], isTaking && ['set', 'taken'], isZ && ['set', 'day']].filter(Boolean);
 
     /* what a form writes of the one that is meant, and what the dress of a request makes of it, and an order to the store of data itself */
     const wrote = itsOwn && pairs.some(([k, v]) => /^(notes?|remarks?|comment|description|address|phone|mobile|content|body|text|amount|sum)$/i.test(k) && v && (!isWhich(v) || /^(amount|sum)$/i.test(k)));
@@ -1684,10 +2001,23 @@ export function judge(asked, place) {
     const inBasket = has('cart|basket', path) && !has('admin|manage|manager|management|backoffice|dashboard|staff|crm|erp|abandoned', path), sells = (w) => w.some((x) => /^(place|buy|pay|submit|complete|confirm|finalize|send|resend|mail|email|sms|whatsapp|notify|cancel|convert|do)$/.test(x));
     const all1 = leaving ? [] : [
       ...(inBasket ? parts.map(wordsIn).filter(sells) : [actOn(steps, byQuery1, false)]),
+      ...(isPicture && steps.at(-1)?.id && !inBasket ? [wordsIn(end1.replace(/\.\w+$/, ''))].filter((w) => w.length > 1 && actsAsFile(w, steps, true)) : []),
+      /* and the picture of one point, by which a page or a mail tells what became of it */
+      ...(isPicture && which && !inBasket ? [wordsIn(end1.replace(/\.\w+$/, ''))].filter((w) => isPrinted(w, steps.length) || (/\.gif$/i.test(end1) && /^(printed|opened|viewed|read|seen|downloaded)$/.test(w.join(' ')))) : []),
       ...pairs.flatMap((pair) => [byName(pair), byValue(pair)]).filter((w) => w && (!inBasket || sells(w) || has('order', line(w)))),
-      ...(wrote && !inBasket ? [['update']] : []), ...[dressed, orders].filter(Boolean).map((w) => [w]),
+      ...(wrote && !inBasket ? [['update']] : []), ...together, ...[dressed, orders].filter(Boolean).map((w) => [w]),
     ].filter(Boolean);
     const kindOf1 = (w) => (has(`${ERASE}|del|rm|cancel|discard|spam|kill|מחקי|מחיקת|הסרת|להסיר|בטל|ביטול|לבטל|eliminar|borrar|supprimer|annuler|löschen|stornieren|удалить|отменить|حذف|إلغاء`, line(w)) ? 'erase' : has(`${PAY}|buy|שלם|לשלם|חייב|לחייב|זכה|לזכות|הפק|הפקה|הפקת|להפיק`, line(w)) ? 'pay' : has(`${SEND}|לשלוח|שליחת|פרסם|לפרסם|enviar|envoyer|senden|отправить|إرسال`, line(w)) ? 'send' : 'write');
+    /* WHAT IS NAMED BY AN ACT AND ONLY LOOKS, where nothing else in the address acts: whether something may be done (can-cancel, is-paid, refundable), whether a code is good, the thanks after an
+       order. And the page on which one signs, as it stands: the signature comes from it later, as a request of its own. Nobody can say by its address whether it opens that page or signs, so it
+       goes as the page itself, and never as what a page asks for by the way: a script, a picture, a frame. In a business of the check it goes by the number that was shown there */
+    const end3 = wordsIn(steps.filter((x) => x.t).at(-1)?.t ?? ''), said3 = end3.join(' '), byCode = pairs.filter(([k, v]) => v && !/^(lang|language|locale|ref|referrer|utm_\w+|gclid|fbclid)$/i.test(k));
+    if (all1.length && all1.every((w) => w.join(' ') === said3) && !byCode.some(([k]) => has('status|state|stage|answer|result|value|set|done|name|note|סטטוס|מצב|תשובה|שם', ` ${wordsOf(k).join(' ')} `))) {
+      if (/^(can|may|is|has) ./.test(said3) || /^(refund|cancel+|edit|return|delet|remov|ship+|pay|book|sign|chang|clos|renew|transfer|redeem)e?able$/.test(said3) || (/^(thank you|thankyou|thanks|תודה)$/.test(said3) && !steps.some((x) => x.id))) return say(true, 'read');
+      if (/^(check|בדיקה)$/.test(said3) && !steps.some((s) => s.id) && byCode.length === 1 && /^(serial\w*|code|coupon|voucher|sku|barcode|imei|vin|plate|zip|zip_?code|postcode|postal_?code|slug|domain|קוד|מיקוד|מספר_סידורי)$/i.test(byCode[0][0])) return say(true, 'read');
+      if (asked.page && !place.space && /^(sign|signature|חתימה|לחתימה)$/.test(said3) && !has('api|rest|ajax|rpc|webhook|action', path)
+        && byCode.every(([k, v]) => /^(return\w*|redirect\w*|next|back|callback)$/i.test(k) || ((IDS.test(k) || /^(\w*token|hash|key|k|t|no|num)$/i.test(k)) && /^[\w.~-]+$/.test(v)))) return say(true, 'read');
+    }
     /* the link that was mailed to the person of the check, in a window of their own */
     if (all1.length && place.window && !numbers.length && has('auth|login|signin|magic|otp|sso', path) && all1.flat().every((w) => /^(verify|confirm|activate|e?mail|account|login)$/.test(w))) return say(true, 'entry');
     if (all1.length) {
@@ -1707,7 +2037,32 @@ export function judge(asked, place) {
     return say(true, 'read');
   }
 
-  if (asked.beacon || has('collect|beacon|analytic|metric|telemetry|monorail|pixel|csp|rum|vital|insight|envelope|sentry|otlp|fec|consent', path) || /\/_log$/.test(here)) return say(false, 'counts');
+  /* COUNTING OF VISITORS. Nobody is told of it, so what may be a saving is none: it is an address of counting that names no record, and what is sent names something that happened in a page.
+     Nothing at all is enough only where the address says nothing but that it counts. By a beacon a page saves as well, so that alone says nothing */
+  const TALLY = 'beacon|analytic|telemetry|monorail|csp|rum|sentry|otlp|fec|metric|pixel|insight|collect', ROADS = 'api|web|public|g|j|e|x|cdn|cgi|vercel|speed|shopify|well|known|unstable|produce|batch|view|monitoring|report|script|js|log|tunnel|ingest';
+  const RECORDS = 'visit|call|order|invoice|receipt|payment|customer|client|patient|appointment|contract|ticket|task|job|lead|document|booking|case|student|worker|employee|parcel|delivery|project|vehicle|envelope|consent|record|card';
+  const onlyRoads = (i) => i > 0 && only(ROADS, wordsOf(parts[i - 1])), numbered = ([k, v]) => /^\d{1,12}$/.test(v) && (/^id$/i.test(k) || has(RECORDS, line(wordsOf(k))));
+  const isCounting = () => {
+    if (/^text\/ping|^application\/(csp-report|reports\+json)/i.test(asked.type ?? '')) return true;
+    /* An address that says nothing but that it counts is enough, whatever is sent there: a purchase and a customer are named in it as well. The usual tools by their addresses, and one whose words are all such */
+    if (/^\/(\.well-known\/shopify|_vercel\/(speed-)?insights|cdn-cgi\/(rum|beacon|zaraz))(\/|$)|\/([gj]\/collect|csp-?reports?|ingest\/(e|s|i\/v0\/e|batch|decide|flags)|api\/\d+\/(envelope|store))$|\/(otlp|umami|matomo|piwik|plausible|posthog|newrelic|wp-statistics|com\.snowplowanalytics\.snowplow)[/.]/i.test(here)) return true;
+    if (/\/tr$/.test(here) && [...query, ...fields].some(([k, v]) => k === 'ev' && v)) return true;
+    if (parts.some((p, i) => isNumber(p) && !onlyRoads(i)) || query.some(numbered)) return false;
+    const bareOnes = parts.filter((p) => !isNumber(p)).flatMap(wordsOf), ALONE = 'beacon|analytic|telemetry|monorail|csp|rum|sentry|fec';
+    if (has(ALONE, path) && only(`${ALONE}|api|web|public|js|event|track|batch|page|pageview|hit|log|t|e|collect|metric`, bareOnes)) return true;
+    const sure = has(TALLY, path) || /\/_log$/.test(here) || (/\/envelope$/.test(here) && (has('monitoring|tunnel', path) || numbers.length > 0));
+    if (!String(body ?? '').trim() || /^\s*(\{\s*\}|\[\s*\])\s*$/.test(body)) return sure && only(`${TALLY}|${ROADS}|envelope`, bareOnes);
+    if (!sure && !has('event|track|tracking|hit|stat|log|count|counter|ingest|monitoring|matomo|piwik|trace|tr|ping|pageview|vital|consent', path)) return false;
+    if (/^\s*\{\s*"(event_id|sent_at|dsn|resource(Spans|Metrics|Logs)|csp-report)"/.test(body)) return true;
+    const sent = leaves.map((l) => [l.name, String(l.value ?? '').trim(), l.way ?? []]), isCode = (v) => /^[\w$.:/-]{2,60}$/.test(v) && !/^\d+$/.test(v);
+    /* which cookies a visitor agreed to */
+    const cookies = sent.filter(([k]) => /^(necessary|essential|functional|analytics?|statistics?|marketing|preferences?|advertising|ads|performance|targeting|personali[sz]ation)$/i.test(k));
+    if (has('consent', path) && cookies.length > 1 && sent.every((x) => cookies.includes(x) || /^(version|timestamp|date|policy|action|accepted|url|page)$/i.test(x[0]))) return true;
+    if (sent.some(([k, v]) => numbered([k, v]) || has(`${RECORDS}|start|end|attendee|guest|signature|signed`, line(wordsOf(k))) || isPicture1(v) || isStrokes(v))) return false;
+    return sent.some(([k, v, way]) => (/^(event|event_?name|event_?type|ev)$/i.test(k) && isCode(v)) || (/^(name|type)$/i.test(k) && way.includes('events') && isCode(v)) || /^(anonymous_?id|visitor_?id|id_?site|schema_id|site_?token|navigation_?type|referr?er|document-uri)$/i.test(k) || [k, v].some((x) => /^\$?(page|screen)_?view$|^(LCP|CLS|FID|INP|TTFB|FCP)$/i.test(x)))
+      || (sure && sent.every(([k]) => /^(url|path|page|pathname|host|hostname|title|width|height|screen|lang|language|ts|time|timestamp)$/i.test(k)));
+  };
+  if (isCounting()) return say(false, 'counts');
 
   /* the basket of a buyer, up to the first page of the checkout: each word of it is known, and it is nobody's settings */
   const BASKET = 'cart|basket|minicart|mini|shopping|bag|guest|my|mine|me|to|from|add|update|remove|delete|change|create|clear|empty|get|refreshed|fragment|line|item|product|simple|configurable|virtual|bundle|variant|quantity|qty|coupon|discount|promo|code|note|attribute|apply|gift|card|buyer|identity|selected|delivery|option|estimate|shipping|method|rate|total|undo|select|customer|js|json|php|aspx?|index';
@@ -1769,10 +2124,12 @@ export function judge(asked, place) {
   /* At a door that is known as one (/login, /api/auth/sign-out) nobody has to say more. Elsewhere, and when a card, a room or a number stands beside, it may be a clock, a key that is taken
      or a day of work that ends: there only whoever shows a secret comes in, and going out names nothing */
   const atDoor = /^(|api|rest|json|web|site|public|v ?\d+|auth|oauth\d?|identity|security|account|user|customer|member|admin|session|method|portal|my|me|app|client|staff|store|shop|employee|worker|student|patient|teacher|parent|driver|agent|manager|owner|partner|supplier|buyer|seller|[a-z]{2}( [a-z]{2})?)$/.test(before);
-  const shows = !!secret || saysWho.some((w) => /(^| )(pass(word|wd|phrase|code)?|pwd|pin|otp|code|token|credential|assertion|signature)$/.test(w) && !/^(refresh|csrf)/.test(w));
+  /* A signature shows who comes in when a key made it. One that is drawn or typed is what somebody leaves at a desk, for a parcel or under a paper, whatever stands beside it */
+  const signs = fields.filter(([k, v], i) => /(^| )signature$/.test(keyWords[i]) && String(v).trim()).map(([, v]) => v), isLeft = () => (!secret && !keyWords.some((w) => /^(authenticator data|client data json)$/.test(w)) && !signs.every(isKeyed)) || fields.some(([, v], i) => isPicture1(v) || ((!secret || /(^| )(signature|sign|sig)( |$)/.test(keyWords[i])) && isStrokes(v)));
+  const shows = !!secret || signs.length > 0 || saysWho.some((w) => /(^| )(pass(word|wd|phrase|code)?|pwd|pin|otp|code|token|credential|assertion)$/.test(w) && !/^(refresh|csrf)/.test(w));
   const isIn = shows || (atDoor && saysWho.every((w) => new RegExp(`^(${WHO}|${WITH})$`).test(w)));
   const isOut = saysWho.every((w) => new RegExp(`^(${WITH}|refresh ?token|id token( hint)?|device( id| token)?|all( devices| sessions)?|everywhere|global|logout|post logout redirect uri|state)$`).test(w)) && (atDoor || (/log ?out$/.test(end) && !saysWho.length));
-  if (!asked.action && !setting && comesTold && !newWord && !ofOthers) {
+  if (!asked.action && !setting && comesTold && !newWord && !ofOthers && !isLeft()) {
     if (new RegExp(`^(${OUT})$`).test(end) && ['POST', 'DELETE'].includes(method) && !numbers.length && isOut) return say(true, 'entry');
     if (method === 'DELETE' && !query.length && /^(session|session current|session me)$/.test(`${end}`) && !numbers.length && /^(auth|api|v\d+|)$/.test(before) && /session$/.test(here)) return say(true, 'entry');
     if (method === 'POST' && !numbers.length) {
@@ -1787,7 +2144,7 @@ export function judge(asked, place) {
     }
   }
   /* the person themselves, in a window of their own: a code that is sent to them is theirs */
-  if (place.window && method === 'POST' && !numbers.length && !setting && !has(`${ERASE}|${PAY}|register|sign up|signup|disable|enable|change|reset|user`, all) && has('auth|log ?in|sign ?in|signin|otp|mfa|2fa|two factor|challenge|passkey|webauthn|sso|saml|oidc|oauth|verify code', all)) return say(true, 'entry');
+  if (place.window && method === 'POST' && !numbers.length && !setting && !isLeft() && !has(`${ERASE}|${PAY}|register|sign up|signup|disable|enable|change|reset|user`, all) && has('auth|log ?in|sign ?in|signin|otp|mfa|2fa|two factor|challenge|passkey|webauthn|sso|saml|oidc|oauth|verify code', all)) return say(true, 'entry');
 
   /* what only reads, and has to send its question */
   /* unless a field of the question makes what it does not find, or the name says that it takes one or counts one */

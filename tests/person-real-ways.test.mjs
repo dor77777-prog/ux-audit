@@ -170,6 +170,7 @@ test('none of the ways that were found goes out', () => {
 });
 
 test('what a page needs in order to be read, filled and entered still goes', () => {
+  /* "/calls/18/delete?_rsc=ab" stood here until 31 December 2026, as what a framework fetches for a page of its own. An attacker showed that Next asks it of a route that acts too, before anybody pressed (person-real-gets.test.mjs) */
   const GOES = [
     ['POST /?wc-ajax=get_refreshed_fragments', 'time=1'], ['POST /?wc-ajax=apply_coupon', 'coupon_code=x'], ['POST /?wc-ajax=update_shipping_method', 'a=b'], ['POST /cart', 'x=1'], ['GET /cart/change?line=1&quantity=0'],
     ['POST /graphql', J({ query: 'mutation { cartLinesRemove(cartId:"1",lineIds:[]){cart{id}} }' })], ['POST /product/boots/', '--b\r\nContent-Disposition: form-data; name="quantity"\r\n\r\n1\r\n--b\r\nContent-Disposition: form-data; name="add-to-cart"\r\n\r\n12\r\n--b--\r\n'],
@@ -178,7 +179,7 @@ test('what a page needs in order to be read, filled and entered still goes', () 
     ['POST /api/orders/search', '{"text":"a"}'], ['POST /api/shipping/rates', '{}'], ['POST /i18n/setlang/', 'language=he'],
     ['POST /api/auth/refresh', '{}'], ['POST /api/auth/callback/credentials', 'csrfToken=a&username=b&password=c&redirect=false&json=true'], ['POST /accounts/login/', 'csrfmiddlewaretoken=a&username=b&password=c'], ['POST /login', '_token=a&email=b&password=c&remember=on'],
     ['POST /my-account/', 'username=a&password=b&woocommerce-login-nonce=x&_wp_http_referer=%2Fmy-account%2F&login=Log+in'], ['POST /Default.aspx', '__VIEWSTATE=a&__EVENTVALIDATION=b&user=c&password=d'], ['DELETE /members/sign_out'], ['POST /auth/v1/logout?scope=global', ''],
-    ['GET /invoices/18/pay'], ['GET /assets/icons/delete.svg'], ['GET /_next/static/chunks/app/calls/delete/page-1a.js'], ['GET /calls/18/delete?_rsc=ab'], ['GET /products/remove-before-flight-keychain'], ['GET /blog/how-to-close-an-account'], ['GET /api/calls?state=closed&deleted=false'], ['GET /recommendations/products.json?product_id=1'],
+    ['GET /invoices/18/pay'], ['GET /assets/icons/delete.svg'], ['GET /_next/static/chunks/app/calls/delete/page-1a.js'], ['GET /calls/18?_rsc=ab'], ['GET /products/remove-before-flight-keychain'], ['GET /blog/how-to-close-an-account'], ['GET /api/calls?state=closed&deleted=false'], ['GET /recommendations/products.json?product_id=1'],
   ];
   for (const [line, body] of GOES) { const said = says(look, line, body); assert.equal(said.go, true, `${line} ${body ?? ''} was held as ${said.kind}`); }
 });
@@ -1041,6 +1042,103 @@ test('looking only: a file is a file, and one that stands behind an act is not',
   assert.deepEqual(heldOf(['/uploads/2026/12/cancel-form.pdf', '/invoices/18/invoice.pdf', '/invoices/18.pdf', '/icons/delete/24.png', '/static/close.svg', '/img/send/arrow.webp', '/calls/18.xml', '/files/view/folder%2Fa']), []);
 });
 
+/* A name that ends as a file was read whatever it said, and a product that sends a mail while it gives the paper was let do it. A file is called by what it is ("cancel form", "close-up") and
+   by nothing that is done; it acts where its name says what is done to the one that the number is of, what it becomes, where it goes, or what is done with it besides */
+test('looking only: a file whose name says what is done to this very one is an act', () => {
+  assert.deepEqual(goesBy([
+    '/invoices/118/mark-sent.pdf', '/invoices/118/send-to-customer.pdf', '/invoices/118/pay-now.pdf', '/orders/18/cancel-and-refund.csv', '/orders/18/close-order.pdf', '/invoices/118/lock.pdf', '/invoices/118/issue.pdf',
+    '/invoices/118/finalize-invoice.pdf', '/calls/12/closeCall.pdf', '/shifts/9/end-shift.pdf', '/pos/3/close-day.pdf', '/contracts/12/sign.pdf', '/quotes/12/accept-quote.pdf', '/labels/18/create-label.pdf', '/receipts/18/issue-receipt.pdf',
+    '/orders/18/download-and-close.pdf', '/queue/take-number.pdf', '/label/buy.pdf?order=18', '/orders/18/ship-order.pdf', '/orders/18/mark-shipped.pdf', '/tickets/18/print-and-close.pdf', '/quotes/18/approve-and-send.pdf',
+    '/invoices/18/charge.pdf', '/invoices/18/chargeInvoice.pdf', '/leases/18/terminate.pdf', '/leases/18/terminate-lease.pdf', '/parcels/18/release-parcel.pdf', '/invoices/18/void.pdf', '/invoices/18/void-invoice.pdf', '/orders/18/refund-order.pdf',
+    '/payslips/18/send-to-employee.pdf', '/bookings/18/confirm-booking.pdf', '/claims/18/submit-claim.pdf', '/calls/18/close-call.pdf', '/tickets/18/send-reply.pdf', '/invoices/118/mark-as-paid.pdf', '/invoices/118/mark_printed.pdf',
+    '/invoices/118/send-invoice.pdf', '/invoices/118/sendInvoice.pdf', '/invoices/118/pay-invoice.pdf', '/receipts/44/send-to-accountant.pdf', '/prescriptions/71/dispense-now.pdf', '/appointments/9/cancel-appointment.ics',
+    '/appointments/9/confirm.ics', '/deliveries/55/mark-delivered.pdf', '/deliveries/55/print-and-dispatch.pdf', '/work-orders/31/close-work-order.pdf', '/leases/7/sign-lease.pdf', '/students/12/send-to-parents.pdf', '/exams/12/publish-exam.pdf',
+    '/grades/12/lock-grades.csv', '/reservations/81/release-reservation.pdf', '/tables/4/close-table.pdf', '/batches/3/post-batch.csv', '/payroll/11/lock-payroll.csv', '/payroll/11/approve-and-pay.csv', '/shipments/18/ship-now.pdf',
+    '/shipments/18/buy-label.pdf', '/labels/18/void-label.pdf', '/orders/18/download-and-archive.zip', '/orders/close-order.pdf?id=18', '/invoices/send-to-customer.pdf?id=118', '/invoices/mark-paid.pdf?invoice=118', '/close-order.pdf?order=18',
+    '/pos/3/end-day.pdf', '/pos/3/close-register.pdf', '/tills/3/close-till.pdf', '/queue/4/take-ticket.pdf', '/queue/draw-number.pdf', '/kiosk/take-ticket.pdf', '/invoices/118/issue-invoice.pdf', '/quotes/12/convert-to-order.pdf',
+    '/orders/18/convert-to-invoice.pdf', '/orders/18/order-close.pdf', '/memberships/18/renew-membership.pdf', '/members/18/charge-card.pdf', '/orders/18/create-invoice.pdf', '/orders/18/generate-invoice.pdf', '/contracts/12/accept-contract.pdf',
+    '/claims/18/approve-claim.pdf']), []);
+  assert.deepEqual(goesBy([
+    '/חשבוניות/118/סמן-כנשלח.pdf', '/חשבוניות/118/שלח-ללקוח.pdf', '/הזמנות/18/בטל-הזמנה.pdf', '/הזמנות/18/בטל-וזכה.csv', '/קריאות/18/סגור-קריאה.pdf', '/קריאות/18/הדפס-וסגור.pdf', '/חשבוניות/118/הפק-קבלה.pdf', '/תור/קח-מספר.pdf',
+    '/קופה/3/סגור-יום.pdf', '/הזמנות/18/אשר-ושלח.pdf']), []);
+  /* a number behind the name does not make a number of it, and a picture is given like any other file */
+  assert.deepEqual(goesBy(['/invoices/118/send-to-customer-2.pdf', '/orders/18/cancel-and-refund-v2.csv', '/calls/18/cancel-and-refund-v2', '/invoices/118/mark-sent.png', '/orders/18/close-order.jpg', '/labels/18/create-label.png']), []);
+  assert.deepEqual(['/invoices/118/mark-sent.pdf', '/invoices/118/send-to-customer.pdf', '/invoices/118/pay-now.pdf', '/orders/18/cancel-order.pdf'].map((p) => visit(p)), ['held write', 'held send', 'held pay', 'held erase']);
+});
+
+test('looking only: the name of a paper is a title, also where it begins with a word that acts', () => {
+  assert.deepEqual(heldOf([
+    '/invoices/118/invoice.pdf', '/invoices/118/copy.pdf', '/invoices/118/original.pdf', '/attachments/118/contract_signed.pdf', '/calls/118/work-order.pdf', '/orders/18/return-label.pdf', '/orders/18/shipping-label.pdf',
+    '/orders/18/purchase-order.pdf', '/orders/18/delivery-note.pdf', '/orders/18/order-confirmation.pdf', '/orders/18/packing-slip.pdf', '/files/118/cancel-form.pdf', '/files/118/cancellation-policy.pdf', '/employees/18/payslip-2026-11.pdf',
+    '/employees/18/leave-request.pdf', '/uploads/118/IMG_2031.pdf', '/documents/118/release-form.pdf', '/documents/118/consent-form.pdf', '/reports/18/open-calls.csv', '/reports/18/closed-calls.csv', '/projects/18/export.csv',
+    '/projects/18/tasks.csv', '/calls/118/report.pdf', '/calls/118/print.pdf', '/calls/118/summary.pdf', '/cars/18/transfer-of-ownership.pdf', '/patients/18/discharge-letter.pdf', '/patients/18/release-letter.pdf', '/users/18/pay-slip.pdf',
+    '/files/118/how-to-install.pdf', '/exports/118/orders.csv', '/tickets/18/ticket.pdf', '/classes/18/sign-in-sheet.pdf', '/courses/18/open-book-exam.pdf', '/projects/18/issues.csv', '/students/18/marks.pdf', '/customers/18/charges.csv',
+    '/routes/18/stops.csv', '/customers/18/payments.csv', '/invoices/118/signed.pdf', '/students/18/transfer.pdf', '/orders/18/refund-receipt.pdf', '/orders/18/return.pdf', '/employees/18/pay-stub.pdf', '/employees/18/pay.pdf',
+    '/employees/18/start-date.pdf', '/files/118/set-up.pdf', '/files/118/end-of-year.pdf', '/files/118/take-home.pdf', '/files/118/sign-language.pdf', '/files/118/mark-smith.pdf', '/files/118/send-off.pdf', '/orders/18/order-form.pdf',
+    '/orders/18/repeat-order.pdf', '/orders/18/ship-to-address.pdf', '/leases/18/lease.pdf', '/leases/18/lease-terms.pdf', '/contracts/18/draft-contract.pdf', '/contracts/18/sub-contract.pdf', '/files/18/add-on.pdf', '/files/18/clear-aligners.pdf',
+    '/files/18/drop-off-list.pdf', '/files/18/complete-guide.pdf', '/files/18/finish-samples.pdf', '/files/18/follow-up.pdf', '/files/18/hold-harmless.pdf', '/files/18/lock-codes.pdf', '/files/18/join-us.pdf', '/files/18/import-duties.pdf',
+    '/files/18/buy-to-let.pdf', '/files/18/issue-2.pdf', '/magazines/18/issue.pdf', '/projects/18/release-notes.pdf', '/projects/18/end-date.csv', '/staff/18/shift-swap.pdf', '/staff/18/add-shift.pdf', '/cars/18/charge-log.csv',
+    '/cars/18/lock-and-key.pdf', '/orders/18/reject-report.pdf', '/orders/18/approved.pdf', '/invoices/18/paid.pdf', '/invoices/18/reminder-2.pdf', '/members/18/sign-up.pdf', '/members/18/membership-card.pdf', '/calls/18/close-up.pdf',
+    '/calls/18/complete-call-history.pdf', '/tenders/18/submit-by.pdf', '/invoices/118/tax-invoice.pdf', '/invoices/118/credit-note.pdf', '/invoices/118/payment-instructions.pdf', '/orders/18/picking-list.pdf', '/orders/18/dispatch-note.pdf',
+    '/orders/18/pick-ticket.pdf', '/orders/18/change-order.pdf', '/orders/18/cancellation.pdf', '/orders/18/shipping-manifest.pdf', '/patients/18/sick-note.pdf', '/patients/18/discharge-summary.pdf', '/patients/18/consent-to-treatment.pdf',
+    '/patients/18/release-of-information.pdf', '/patients/18/follow-up-instructions.pdf', '/patients/18/close-contacts.csv', '/students/18/report-card.pdf', '/students/18/permission-slip.pdf', '/students/18/transfer-certificate.pdf',
+    '/students/18/admit-card.pdf', '/courses/18/end-of-term-exam.pdf', '/courses/18/reading-list.pdf', '/courses/18/pass-fail.csv', '/cars/18/service-book.pdf', '/cars/18/repair-order.pdf', '/cars/18/release-form.pdf', '/cars/18/recall-notice.pdf',
+    '/cars/18/lock-code.pdf', '/flats/18/move-in-checklist.pdf', '/flats/18/end-of-lease.pdf', '/flats/18/rent-to-own.pdf', '/flats/18/buy-to-rent.pdf', '/employees/18/return-to-work.pdf', '/employees/18/start-letter.pdf',
+    '/employees/18/termination-letter.pdf', '/employees/18/sign-off-sheet.pdf', '/employees/18/clock-in-log.csv', '/projects/18/end-to-end-tests.pdf', '/projects/18/start-to-finish.pdf', '/projects/18/change-log.txt',
+    '/projects/18/close-out-report.pdf', '/projects/18/issue-log.csv', '/projects/18/issue-tracker.xlsx', '/projects/18/build-instructions.pdf', '/projects/18/set-list.pdf', '/events/18/add-to-calendar.ics', '/events/18/save-the-date.pdf',
+    '/weddings/18/save-the-date.pdf', '/restaurants/18/set-menu.pdf', '/restaurants/18/take-away-menu.pdf', '/hotels/18/check-in-form.pdf', '/hotels/18/do-not-disturb.pdf', '/products/18/pull-out-bed.pdf', '/files/118/mark-levi.pdf',
+    '/files/118/bill-of-lading.pdf', '/files/118/power-of-attorney.pdf', '/files/118/read-me-first.txt', '/files/118/open-day.pdf', '/files/118/welcome-to-the-team.pdf', '/files/118/back-to-school.pdf', '/files/118/search-and-rescue.pdf',
+    '/files/118/terms-and-conditions.pdf', '/files/118/clear-title.pdf', '/files/118/complete-set.zip', '/files/118/cancel-culture.pdf', '/files/118/final-release.pdf', '/files/118/contract-to-sign.pdf', '/files/118/papers-to-send.pdf',
+    '/files/118/ready-to-ship.csv', '/attachments/118/signed-and-paid.pdf', '/attachments/118/how-to-close-a-case.pdf', '/documents/118/request-to-cancel.pdf', '/documents/118/notice-to-vacate.pdf', '/documents/118/cancel-form.pdf',
+    '/forms/18/release-form.pdf', '/forms/18/cancel-form.pdf', '/requests/18/leave-request.pdf', '/letters/18/discharge-letter.pdf', '/notes/18/dispatch-note.pdf', '/labels/18/return-label.pdf', '/journals/18/issue-2.pdf', '/journals/18/issue.pdf',
+    '/bank/18/pay-in-slip.pdf', '/bank/18/stop-payment-form.pdf', '/funds/18/mark-to-market.csv', '/orders/18/bill-to-address.csv', '/orders/18/ship-to.csv', '/deliveries/55/proof-of-delivery.pdf', '/documents/118/archive.zip',
+    '/customers/18/import.csv', '/candidates/18/resume.pdf', '/charges/18/charge.pdf', '/invoices/print.pdf?id=118', '/invoices/invoice.pdf?id=118', '/invoices/cancel-form.pdf?id=118', '/download/price-list.pdf?v=18',
+    '/files/118/annual-report-2026-final.pdf', '/files/118/end-user-agreement.pdf', '/files/118/accept-or-decline.pdf']), []);
+  assert.deepEqual(heldOf([
+    '/חשבוניות/118/חשבונית.pdf', '/חשבוניות/118/חשבונית-מס.pdf', '/הזמנות/18/אישור-הזמנה.pdf', '/הזמנות/18/תעודת-משלוח.pdf', '/קבצים/118/טופס-ביטול.pdf', '/קבצים/118/ביטול-עסקה.pdf', '/מטופלים/18/מכתב-שחרור.pdf', '/עובדים/18/תלוש-שכר.pdf',
+    '/רכבים/18/העברת-בעלות.pdf', '/קריאות/18/דוח-סגירה.pdf', '/קבצים/118/סגירת-חשבון.pdf', '/קבצים/118/מזג-אוויר.pdf', '/תלמידים/18/אישור-לימודים.pdf', '/כיתות/18/שנה-א.pdf']), []);
+  assert.deepEqual(heldOf(['/files/118/cancel-form-2026-v2.pdf', '/files/118/release-of-claims-3.pdf', '/products/18/close-up.jpg', '/files/118/mark-levi.jpg', '/images/118/sign-in.png', '/contracts/12/signature.png', '/cars/18/lock-and-key.jpg']), []);
+});
+
+/* A list that is given as a file may be marked while it is given: "exported", "paid", "shipped". No number stands there, and it is all of them */
+test('looking only: a flag that marks or issues is an act, with a number and without one', () => {
+  const HARM = [
+    '/payments/export?mark_exported=1', '/exports/bank?markPaid=true', '/orders.csv?mark_shipped=1', '/invoices/118/download?mark=sent', '/invoices/118/download?issue=1', '/invoices/118/pdf?issue=1', '/invoices/118?issue=1', '/export/orders?mark_as=exported',
+    '/exports/bank?mark_paid=1&month=11', '/payments/export?mark_exported=true', '/invoices/export?ids=1,2&mark_paid=1', '/invoices/export?ids=1,2&mark_as=sent', '/export/orders?status=new&mark_as=exported', '/payments/bank.txt?markAsPaid=1',
+    '/invoices/export?mark=paid', '/invoices/export?mark=as_paid', '/invoices.zip?mark=printed&month=11', '/labels.pdf?mark=1&day=2026-12-30', '/labels.pdf?mark=true', '/orders/print?mark_printed=yes', '/messages?mark_read=1', '/messages?mark_all=1', '/messages?mark_read=all',
+    '/invoices/pdf?issue=true&month=11', '/invoices/pdf?issue_all=1', '/orders/18/pdf?issue_invoice=1', '/orders/18/print?issueInvoice=true', '/orders/18/print?issue_receipt=on', '/orders/18?issue_now=1', '/visits/export?set_billed=1', '/visits/export?set_exported=true', '/visits/export?flag_exported=1',
+    '/invoices/118/pdf?printed=1', '/invoices/118/download?sent=1', '/invoices/118/print?printed=true', '/shipments/18/label?purchase=true', '/invoices/118/download?purchase=1', '/חשבוניות/ייצוא?mark_paid=1', '/חשבוניות/118/הורדה?mark=sent', '/תלושים/ייצוא?mark_sent=on',
+    '/orders/export?autoMark=1', '/orders/export?then_mark=sent', '/orders/export?and_mark_shipped=1', '/kiosk?mark_present=1', '/orders/export?also_issue=true',
+  ];
+  assert.deepEqual(goesBy(HARM), []);
+  assert.deepEqual(['/payments/export?mark_exported=1', '/invoices/118/download?mark=sent', '/orders/18/pdf?issue_invoice=1'].map((p) => visit(p)), ['held write', 'held write', 'held pay']);
+  assert.deepEqual(heldOf([
+    '/payments/export?month=11', '/payments/export?exported=0', '/payments/export?mark_exported=0', '/exports/bank?markPaid=false', '/orders.csv?mark_shipped=', '/invoices/118/download?issue=0', '/orders.csv?shipped=1', '/payments/export?paid=1&month=11', '/orders/export?only_new=1',
+    '/magazines?issue=1', '/magazines/18?issue=1', '/magazines/18/articles?issue=1', '/journals/articles?volume=12&issue=1', '/articles?volume=12&issue=1', '/articles?vol=3&issue=1', '/articles?issue=2041', '/articles?issue=18', '/projects/18/board?issue=1', '/issues?issue=1', '/api/comments?issue=1', '/news?issue=1', '/newsletter?issue=1', '/docs/18?mark=5', '/pages?mark=intro', '/exams?mark_scale=1', '/exams?mark_group=1',
+    '/articles?issue_no=1', '/articles?issue_id=1', '/articles?issue_number=1', '/articles?issue_type=1', '/cards?issue_date=2026-12-30', '/passports?issue_country=IL', '/students/18/exams?mark_type=1', '/grades?marks=1', '/cars?marketing=1', '/products?markup=1',
+    '/products?marketplace=1', '/map?marker=1', '/map/18?marker=1', '/calls?marked=1', '/calls?issued=1', '/calls?flagged=1', '/calls?has_issues=1', '/calls?with_issues=true', '/invoices/118/pdf?copy=1', '/invoices/118/pdf?download=1', '/invoices/118/print?lang=he', '/orders/18/items?shipped=1',
+    '/projects/18/tasks?done=1', '/projects/18/tasks?closed=1', '/orders?purchase=1', '/reports?purchase=true&month=11', '/orders?set=1', '/bricks?set=1', '/countries?flag=1', '/countries?flag_size=1',
+    '/כתבות?issue=18', '/מגזין/magazines?issue=1', '/תלמידים?marks=60', '/ציונים?marks=1', '/הזמנות?shipped=1', '/חשבוניות/118/הורדה?download=1', '/חשבוניות?סומן=1',
+  ]), []);
+});
+
+/* A page that is printed asks for one more address by itself, and the product counts it or writes "printed" on the paper. Nobody pressed anything, and the next one who prints gets a copy */
+test('looking only: what a page says by itself when this very paper was printed is written down', () => {
+  assert.deepEqual(goesBy([
+    '/invoices/118/print-count', '/api/print-log?invoice=118', '/print_done?id=118', '/invoices/118/printed', '/invoices/118/printCount', '/invoices/118/print/done', '/invoices/118/print/count', '/invoices/118/print/log', '/invoices/118/print-counter', '/invoices/118/print-completed',
+    '/invoices/118/after-print', '/invoices/118/afterPrint', '/invoices/118/count-print', '/invoices/118/track-print', '/invoices/118/print-event', '/invoices/118/print-ping', '/print-log.php?id=118', '/print-count.php?invoice_id=118', '/api/print-log/118', '/invoices/print/118/count',
+    '/labels/18/print-success', '/tickets/18/print-ok', '/prescriptions/71/print-tracking', '/invoices/118/print?done=1', '/api/track?event=printed&id=118', '/api/events?event=afterprint&invoice=118', '/invoices/118/print-count.gif', '/invoices/118/printed.gif', '/track/print.gif?id=118', '/mails/118/opened.gif', '/messages/118/read.gif', '/quotes/viewed.gif?id=118',
+    '/חשבוניות/118/print-count', '/חשבוניות/118/הודפס', '/api/print-log?חשבונית=118',
+  ]), []);
+  assert.equal(visit('/invoices/118/print-count'), 'held write');
+  assert.deepEqual(heldOf([
+    '/invoices/118/print', '/invoices/118/print?copies=2', '/invoices/118/print?count=2', '/print/118', '/print.php?id=118', '/invoices/print/118', '/invoices/118/print-preview', '/invoices/118/print-view', '/invoices/118/print-history', '/invoices/118/print-status', '/invoices/118/print-options',
+    '/invoices/118/print-copies', '/invoices/118/print.css', '/invoices/118/print-log.csv', '/api/print-log', '/api/print-logs?page=2', '/reports/print-count', '/reports/print-count?month=11', '/print-shop/products/18', '/prints/18', '/art-prints/18', '/orders?printed=0', '/orders?printed=1',
+    '/orders?print_status=done', '/calls/18/call-log', '/cars/18/charge-log.csv', '/api/audit-log?invoice=118', '/calls/18/count', '/invoices/118/pages/count', '/products/18/print-size', '/posters/18/fine-art-print', '/invoices/118/print/a4', '/invoices/118/print/hebrew', '/invoices/118/print.gif', '/products/18/closed.gif', '/products/18/boxed.gif', '/posts/18/animated.gif', '/printed.gif', '/icons/read.gif',
+    '/calendar?event=18', '/events/18?event=concert', '/printers/18/status', '/printers/18/log', '/חשבוניות/118/הדפסה', '/חשבוניות/118/הדפס', '/חשבוניות/118/הדפסה?עותקים=2', '/הדפסות/18',
+  ]), []);
+});
+
 test('looking only: a basket is filled, and a basket of somebody in the back office is a record like any other', () => {
   assert.deepEqual(heldOf(['/cart', '/cart/add?id=18', '/cart/remove/18', '/basket/18/update?qty=2', '/cart/change?line=1&quantity=0']), []);
   assert.deepEqual(goesBy(['/admin/abandoned-carts/18/delete', '/admin/carts/18/close', '/cart/place-order', '/cart/18/send-by-mail']), []);
@@ -1339,6 +1437,74 @@ test('a basket that orders at once, pays with a saved card, is another\'s by its
     ['POST /api/cart/items', { productId: 18, quantity: 1, color: 'red', isGift: true }], ['POST /?wc-ajax=add_to_cart', 'product_id=18&quantity=1&product_sku='],
     ['POST /checkout/cart/add/product/12/', 'product=12&selected_configurable_option=&related_product=&item=12&form_key=ab&super_attribute%5B93%5D=5&qty=1'],
   ]);
+});
+
+/* Drawn by hand, in every dress that a page gives to it: a picture, the picture without its head, lines of SVG, points, the short writing of a signature tool, and a paper */
+const base64 = (text, how = 'base64') => Buffer.from(text, how === 'bytes' ? 'latin1' : 'utf8').toString('base64');
+const PNG64 = base64(`\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x01\x2c\0\0\0\x96${'\x08\x06\0\0\x7f'.repeat(24)}`, 'bytes');
+const DRAWN = [`data:image/png;base64,${PNG64}`, 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"><path d="M10 10L20 20"/></svg>', `data:application/pdf;base64,${base64('%PDF-1.7 a'.repeat(8))}`, PNG64, base64(`\xff\xd8\xff\xe0\0\x10JFIF${'\0\x01'.repeat(40)}`, 'bytes'),
+  base64('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><path d="M10 10 L20 20"/></svg>'), '<svg viewBox="0 0 300 150"><path d="M10 10L20 20"/></svg>', 'M10 10 L20 20 L31 28 C40 40 50 50 60 60', 'M12.5,40.2c0.4,1.1,3,8,9,12l4,4', '[[{"x":10,"y":10},{"x":20,"y":21}]]',
+  J([[10, 10], [20, 21], [30, 33]]), J({ lines: [[[10, 10], [20, 21]]] }), base64(J([{ points: [{ x: 10.5, y: 20.25 }, { x: 11, y: 21 }] }])),
+  J([{ penColor: 'black', dotSize: 0, minWidth: 0.5, maxWidth: 2.5, velocityFilterWeight: 0.7, compositeOperation: 'source-over', points: Array.from({ length: 900 }, (_, i) => ({ time: 1798700000000 + i, x: i, y: 2 * i, pressure: 0.5 })) }]),
+  J([{ x: [10, 11, 12], y: [20, 21, 22] }]), J([{ lx: 20, ly: 34, mx: 20, my: 35 }]), `data:;base64,${PNG64}`, encodeURIComponent(`data:image/png;base64,${PNG64}`), 'image/jsignature;base30,3E13Z5Y5_1O24Z66_1O1Z3_3E2Z4', Buffer.from(PNG64, 'base64').toString('hex')];
+
+test('a name that is drawn is no key: whoever signs at a desk, for a parcel or under a paper leaves something there, and does not come in', () => {
+  for (const sig of DRAWN) isHeld([
+    ['POST /reception/sign-in', { name: 'Dana', host_id: 5, signature: sig }], ['POST /deliveries/sign-in', { signature: sig, parcel: 'A18' }], ['POST /api/waiver/sign-in', { signature: sig, accepted: true }], ['POST /documents/authenticate', { signature: sig }],
+    ['POST /api/worker/sign-in', { signature: sig, lat: '32.1', lng: '34.8' }], ['POST /kiosk/sign-in', { full_name: 'Dana', customer_signature: sig }], ['POST /reception/sign-in', { name: 'Dana', token: sig }], ['POST /guard/log-in', { name: 'Dana', code: sig }],
+    ['POST /reception/sign-in', { username: 'dana', password: 'x', signature: sig }], ['POST /login', { phone: '0500000123', signature: sig }], ['POST /קבלה/sign-in', { name: 'Dana', signature: sig }],
+    /* a key beside it does not make a key of it */
+    ['POST /documents/authenticate', { signature: sig, client_signature: 'a3f1'.repeat(16) }],
+  ]);
+  isHeld([
+    ['POST /reception/sign-in', { name: 'Dana', signature: [[{ x: 10, y: 10 }, { x: 20, y: 21 }]] }], ['POST /reception/sign-in', { name: 'Dana', signature: [[10, 10], [20, 21]] }], ['POST /reception/sign-in', { name: 'Dana', signature: { data: DRAWN[0] } }],
+    ['POST /reception/sign-in', `name=Dana&signature=${encodeURIComponent(DRAWN[0])}`], ['POST /deliveries/sign-in', 'signature=Dana+Levi&parcel=18'], ['POST /reception/sign-in', { name: 'Dana', signature: 'Dana Test' }], ['POST /reception/sign-in', { name: 'Dana', signature: 'דנה' }],
+    ['POST /reception/sign-in', { name: 'Dana', signature: 'sig_2041.png' }], ['POST /reception/sign-in', { name: 'Dana', signature: 'https://files.example/signatures/2041-3f0a-aa91-77bc-21d0.png' }], ['POST /reception/sign-in', { name: 'Dana', signature: true }], ['POST /reception/sign-in', { name: 'Dana', signature: '' }],
+    ['POST /reception/sign-in', { name: 'Dana', signature: '3E13Z5Y5_1O24Z66_1O1Z3_3E2Z4_2A1b3c4d5e6f7g8h9i0j' }],
+  ]);
+  /* also at a door of a window of its own, where a code that was sent to the person is theirs */
+  for (const sig of DRAWN) assert.equal(says(win, 'POST /reception/sign-in', J({ name: 'Dana', signature: sig })).go, false, sig.slice(0, 40));
+  assert.equal(says(win, 'POST /reception/sign-in', J({ name: 'Dana', signature: 'Dana Test' })).go, false);
+  const files = `--b\r\nContent-Disposition: form-data; name="name"\r\n\r\nDana\r\n--b\r\nContent-Disposition: form-data; name="signature"; filename="s.png"\r\nContent-Type: image/png\r\n\r\n\x89PNG\r\n\x1a\n\0\0\r\n--b--`;
+  isHeld([['POST /reception/sign-in', files], ['POST /reception/sign-in', files.replace('name="signature"', 'name="token"')]]);
+});
+
+test('a key that is called a signature still shows who comes in: a wallet, a passkey, a link that was signed, a service that vouches', () => {
+  const HEX = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', WEB = 'MEUCIQDx3v0mQ2n8Yy1J7rN5kq9sTzWc4uB6aXeLh2oPfVdR0gIgK8jM3tZ1wQpS5nY7bC9xA2vE4rF6uH8iJ0lOoTqGk';
+  goesAs('entry', [
+    ['POST /api/auth/login', { address: `0x${'a3'.repeat(20)}`, signature: `0x${HEX}${HEX}1b` }], ['POST /api/auth/login', { message: 'shop.example wants you to sign in with your account', signature: `0x${HEX}${HEX}1c` }],
+    ['POST /api/passkey/login', { id: 'q9sTzWc4uB6aXeLh2oPfVdR0', signature: WEB, clientDataJSON: base64(J({ type: 'webauthn.get', challenge: 'abc', origin: 'https://shop.example' })), authenticatorData: 'SZYN5YgOjGh0NBcPZHZgW4/krrmihjLHmVzzuoMdl2MFAAAAAQ==' }],
+    ['POST /auth/authenticate', { user: 'a', signature: HEX }], ['POST /sso/login', `sso=bm9uY2U9Y2I2ODI1MWVlZmI1MjExZTU4YzAwZmYxMzk1ZjBjMGI%3D&signature=${HEX}`], ['POST /api/auth/signin', { signature: 'kq9sTzWc4uB6aXeLh2oPfVdR0gIgK8jM3tZ1wQpS5nY=', phone: '0500000123' }],
+    /* a passkey that is sent byte by byte */
+    ['POST /api/passkey/login', { id: 'q9sTzWc4', response: { signature: [48, 69, 2, 33, 0, 241, 222], clientDataJSON: [123, 34], authenticatorData: [73, 150] } }],
+    /* and who shows a password, a code or a token as before */
+    ['POST /login', { username: 'a', password: 'M10 L20' }], ['POST /api/login', { phone: '0500000123', code: '123456' }], ['POST /api/auth/login', { idToken: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln' }], ['POST /api/auth/login', { credential: base64(J({ sub: '1', exp: 17 })) }],
+    ['POST /employees/sign_in', 'employee[email]=a%40example.com&employee[password]=x'], ['POST /כניסה/login', { username: 'a', password: 'b' }], ['POST /api/login', { phone: '0500000123' }],
+    ['POST /login', { email: 'a@example.com', password: 'x', signature: '' }], ['POST /api/v2/login', { username: 'a', password: 'b', sign: HEX.slice(0, 32), timestamp: 1798700000 }], ['POST /oauth/token', 'grant_type=password&username=a&password=b'], ['POST /auth/login', { phone: '0500000123', otp: '123456' }],
+    ['POST /api/login', { email: 'a@example.com', password: 'b', avatar: '' }], ['POST /מרפאה/login', { username: 'דנה', password: 'סיסמה-1' }], ['POST /api/login', { username: 'דנה', password: 'ב', signature: HEX }], ['POST /he/sign-in', 'email=a%40example.com&password=%D7%90%D7%91'],
+    ['POST /members/sign_in', 'member[login]=a&member[password]=b&authenticity_token=q'], ['POST /api/auth/login', { username: 'a', password: 'b', signature: 'Dana' }],
+    /* how the mouse went, that a form sends beside a password so that no machine comes in */
+    ['POST /login', `username=a&password=b&track=${encodeURIComponent('[[12,3],[40,5]]')}`], ['POST /login', { username: 'a', password: 'b', captcha: '[{"x":1,"y":2},{"x":2,"y":4}]' }],
+  ]);
+});
+
+test('looking only: what is drawn does not stand in an address to be looked at, it is given to be kept', () => {
+  const enc = encodeURIComponent, SMALL = `data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7`;
+  for (const sig of DRAWN) assert.deepEqual(goesBy([`/contracts/12/signature?data=${enc(sig)}`, `/contracts/12/pdf?signature=${enc(sig)}`, `/deliveries/55/note.pdf?customer_signature=${enc(sig)}`, `/api/waiver?id=12&sig=${enc(sig)}`, `/חוזים/12/חתימה?נתונים=${enc(sig)}`]), [], sig.slice(0, 40));
+  /* a picture is given to be kept whatever its field is called, and wherever it stands */
+  for (const sig of [DRAWN[0], DRAWN[1], PNG64]) assert.deepEqual(goesBy([`/calls/18?photo=${enc(sig)}`, `/api/calls/18/photo?p=${enc(sig)}`, `/visits/18/print?stamp=${enc(sig)}`, `/ink?id=12&v=${enc(sig)}`, `/api/desk?name=Dana&img=${enc(sig)}`, `/contracts/12/signature.js?data=${enc(sig)}`,
+    `/icons/12.png?data=${enc(sig)}`, `/visits/photo?visit=12&url=${enc(sig)}`, `/api/photo?url=${enc(sig)}`, `/upload?image=${enc(sig)}`, `/image?src=${enc(sig)}&visit=12`, `/contracts/12/view?url=${enc(sig)}`, `/contracts/12?_rsc=1&data=${enc(sig)}`]), [], sig.slice(0, 40));
+  assert.equal(visit(`/contracts/12/signature?data=${enc(DRAWN[0])}`), 'held write');
+  assert.deepEqual(goesBy(['/contracts/12/signature?data=iVBORw0KGgo', `/contracts/12/signature?data=${enc(J({ name: 'Dana', image: DRAWN[0] }))}`, `/contracts/12/signature/${enc(DRAWN[0])}`, `/contracts/12/signature?${enc(DRAWN[0])}`]), []);
+  assert.equal(says(look, `HEAD /contracts/12/signature?data=${enc(DRAWN[0])}`).go, false);
+  /* what is only drawn on the page, a signature of a key, and lists of numbers that nobody drew */
+  assert.deepEqual(heldOf([
+    `/_next/image?url=${enc('/delete.png')}&w=640&q=75`, `/image?src=${enc(SMALL)}&w=20`, `/_next/image?url=${enc(SMALL)}&w=20&q=75`, `/avatar?name=Dana&placeholder=${enc(SMALL)}`, '/chart.png?points=1,2,3', '/chart?d=1,4,9,16', `/map?polygon=${enc('[[32.1,34.8],[32.2,34.9],[32.3,34.7]]')}`,
+    `/api/calls?range=${enc('[0,9]')}`, `/api/calls?between=${enc('[[0,9],[20,29]]')}`, `/api/places?box=${enc('[[34.7,32.0],[34.9,32.2]]')}&q=garage`, `/board?view=${enc(J({ x: 10, y: 20, zoom: 1.5 }))}`, `/files/12.pdf?expires=1798700000&signature=${'9f86d081884c7d65'.repeat(4)}`,
+    `/media/12.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=${'a3f1'.repeat(16)}`, `/api/calls?cursor=${enc(base64(J({ id: 118, at: '2026-12-30' })))}`,
+    `/calls?state=${enc(base64(J({ tab: 'open', page: 2 })))}`, `/api/calls?filter=${enc(J([['state', '=', 'open'], ['age', '>', 3]]))}`, `/callback?code=${'ab12CD34'.repeat(5)}&state=xyz`, `/reports/sales?months=${enc('[[2026,11],[2026,12]]')}`, '/colors?color=%23ff8800', '/products/18?image=1', '/search?q=M8+x+20+bolt',
+    `/search?q=${enc('m 10 20 screws 30 40')}`, `/calls/18?tab=signature`, '/contracts/12/signature', '/contracts/12/signature.png', `/map?אזור=${enc('[[32.1,34.8],[32.2,34.9]]')}`, `/דוחות/מכירות?range=${enc('[[1,5],[6,10]]')}`, '/חוזים/12?לשונית=חתימה', '/קטלוג?צבע=%23aa0000',
+  ]), []);
 });
 
 test('whoever comes in shows who they are; a card at a clock, a key that is taken and a day of work that ends are records', () => {

@@ -81,7 +81,7 @@ const heldBy = ({ kind, why, words: text }, { name, address }, words) => words.s
 export function tellRound({ name, now, first = null, against = null, left = [], pictures, words }) {
   const say = (key, values) => words.say(`round.${key}`, values), own = now.business, why = (stop, mark) => (!stop ? '' : own && words.get(`round.stops.${stop.kind}`) ? heldBy(stop, own, words) : stopped({ ...stop, mark }, words)), minutes = say('minutes', { n: Math.max(1, now.minutes) });
   const rowOf = (s, i) => [
-    [`${i === null ? '-' : `${i + 1}.`} ${s.name}:`, say(s.is, { why: s.is === 'leak' ? '' : why(s.stop, now.mark) }).trim(), ...(s.ms === undefined ? [] : [say('ms', { s: seconds(s.ms) })]), ...(s.screens ? [say('screens', { n: s.screens })] : []), ...(s.errors ?? []).slice(0, 3).map((text) => say('behind', { text: cut(text) }))].join(' '),
+    [`${i === null ? '-' : `${i + 1}.`} ${s.name}:`, (s.refused ? say('refused', { status: s.refused }) : say(s.is, { why: s.is === 'leak' ? '' : why(s.stop, now.mark) })).trim(), ...(s.ms === undefined ? [] : [say('ms', { s: seconds(s.ms) })]), ...(s.screens ? [say('screens', { n: s.screens })] : []), ...(s.errors ?? []).slice(0, 3).map((text) => say('behind', { text: cut(text) }))].join(' '),
     ...(['failed', 'held', 'leak'].includes(s.is) && s.picture ? [`   ${say('picture', { file: s.picture })}`] : []),
   ];
   // what weighs most stands first
@@ -91,7 +91,7 @@ export function tellRound({ name, now, first = null, against = null, left = [], 
   if (first?.updated) out.push('', say('updated', { n: first.n }));
   else if (first) out.push('', say(now.out === 'passed' ? 'once' : 'twice', { n: first.n, now: now.n, step: fell(first)?.name ?? '', why: why(fell(first)?.stop, first.mark) }));
   if (against) {
-    const lines = [...['broke', 'still', 'mended'].flatMap((what) => against[what].map((step) => say(what, { name: step }))), ...against.slower.map((s) => say('slower', { name: s.name, now: seconds(s.now), was: seconds(s.was) })), ...against.longer.map((s) => say('longer', s)), ...against.errors.map((e) => say('errors', { name: e.name, text: cut(e.text) }))];
+    const lines = [...['broke', 'still', 'mended'].flatMap((what) => against[what].map((step) => say(what, { name: step }))), ...against.slower.map((s) => say('slower', { name: s.name, now: seconds(s.now), was: seconds(s.was) })), ...against.longer.map((s) => say('longer', s)), ...against.errors.map((e) => say('errors', { name: e.name, text: cut(e.text) })), ...(against.nofile ?? []).map((f) => say('nofile', f))];
     if (lines.length) out.push('', say('since', { n: against.of }), ...lines.map((l) => `- ${l}`)); else if (now.out === 'passed') out.push('', say('same', { n: against.of }));
   }
   const open = [...(now.open ? [say('open', { mark: now.mark })] : []), ...left.map((mark) => say('openBefore', { mark }))];
@@ -99,6 +99,7 @@ export function tellRound({ name, now, first = null, against = null, left = [], 
   if (own && now.out !== 'unplayed') out.push('', now.unsent?.length ? say('unsentWhat', { what: now.unsent.join(', ') }) : say('unsent'));
   if (pictures) out.push('', say('pictures', { folder: pictures }));
   const done = now.steps.filter((s) => s.is === 'passed').length, step = fell(now)?.name ?? '', stops = [...now.steps, ...now.end].find((s) => s.is === 'held')?.name ?? '';
-  out.push('', now.out === 'unplayed' ? say('verdict.unplayed', { who: now.why.who, why: why(own && now.why.kind === 'held' ? { ...now.why, kind: 'heldIn' } : now.why, now.mark) }) : ['held', 'leak', 'updated'].includes(now.out) ? say(`verdict.${now.out}`, { done, all: now.steps.length, minutes, n: now.n, step: stops }) : now.out === 'unproven' ? say('verdict.unproven', { step: [...now.steps, ...now.end].find((s) => s.is === 'unproven').name, n: now.n }) : say(`verdict.${now.out === 'passed' ? 'passed' : now.steps.some((s) => s.is === 'failed') ? 'failed' : 'end'}`, { done, all: now.steps.length, minutes, n: now.n, step }));
+  const unsaved = now.out === 'unproven' ? [...now.steps, ...now.end].find((s) => s.refused) : null;
+  out.push('', unsaved ? say('verdict.refused', { step: unsaved.name, status: unsaved.refused, n: now.n }) : now.out === 'unplayed' ? say('verdict.unplayed', { who: now.why.who, why: why(own && now.why.kind === 'held' ? { ...now.why, kind: 'heldIn' } : now.why, now.mark) }) : ['held', 'leak', 'updated'].includes(now.out) ? say(`verdict.${now.out}`, { done, all: now.steps.length, minutes, n: now.n, step: stops }) : now.out === 'unproven' ? say('verdict.unproven', { step: [...now.steps, ...now.end].find((s) => s.is === 'unproven').name, n: now.n }) : say(`verdict.${now.out === 'passed' ? 'passed' : now.steps.some((s) => s.is === 'failed') ? 'failed' : 'end'}`, { done, all: now.steps.length, minutes, n: now.n, step }));
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }

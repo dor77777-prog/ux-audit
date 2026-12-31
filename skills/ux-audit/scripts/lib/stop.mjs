@@ -4,6 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pause, readJson } from './base.mjs';
+import { idleOf, members, sleepers } from './person/store.mjs';
 import { run as call } from './programs.mjs';
 import { wordsOf } from './words.mjs';
 
@@ -149,6 +150,18 @@ function servers(run, say) {
   // Git Bash on Windows gives numbers of its own for `$!`, which the system does not know
   if (windows && plan.gone.length) lines.push(say('stop.windows'));
   return { lines, failed };
+}
+
+/** When the report is built: who of this run did not move for five minutes is closed, and who moved since is named. Whatever happens here, the report stands. */
+export function closeIdle(run) {
+  try {
+    const mine = [...members(), ...sleepers()].filter((m) => m.run === path.resolve(run));
+    const idle = mine.filter((m) => m.asleep || (!m.opening && !m.window && idleOf(m) > 5 * 60_000));
+    const closed = idle.filter((m) => call(process.execPath, [PERSON, 'close', '--run', m.run, m.member], { timeout: 60_000 }).ok).map((m) => m.member);
+    const stay = mine.map((m) => m.member).filter((name) => !closed.includes(name));
+    return [...(closed.length ? [`people of this run who did not move for five minutes were closed: ${closed.join(', ')}`] : []),
+      ...(stay.length ? [`people of this run are still in: ${stay.join(', ')}. Whoever is done is closed with: node "${PERSON}" close --all --run "${run}"`] : [])];
+  } catch { return []; }
 }
 
 /** Closes the people of the run by the hands' own command, then stops its servers: {text, code}. */

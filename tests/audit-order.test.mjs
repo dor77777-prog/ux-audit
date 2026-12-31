@@ -76,6 +76,24 @@ test('one step is one mend: a dozen findings in one is a subject', (t) => {
   assert.match(b.refused('check', at), /next\.order\[0\]: 11 findings in one step/);
 });
 
+test('ten things are for now, and whoever puts more in the order says why the rest can wait', (t) => {
+  const rows = many(...Array.from({ length: 12 }, () => ['P2'])), order = (n) => rows.slice(0, n).map((f, i) => step({ title: `צעד ${i}`, why: `סיבה ${i}`, findings: [f.id] }));
+  const { b, at } = run(t, rows, { order: order(12), small: [] });
+  assert.match(b.refused('check', at), /next\.until: 12 steps, and ten are for now\./);
+  b.fill(at, audit({ findings: rows, next: { order: order(12), small: [], until: 'אחרי אלה אף קריאה לא הולכת לאיבוד. מה שנשאר מאט, ולא עוצר.' } }));
+  assert.match(b.tool('check', at), /^ok/);
+  b.fill(at, audit({ findings: rows, next: { order: order(12), small: [], until: 'סיבה 3' } }));
+  assert.match(b.refused('check', at), /next\.until: the same words as in next\.order\[3\]\.why/);
+  b.fill(at, audit({ findings: rows.slice(0, 10), next: { order: order(10), small: [], until: 'השאר יכול לחכות' } }));
+  assert.match(b.refused('check', at), /next\.until: nothing waits after ten steps/);
+});
+
+test('a run that was opened before the ten is not asked why the rest can wait', (t) => {
+  const rows = many(...Array.from({ length: 12 }, () => ['P2']));
+  const { b, at } = run(t, rows, { order: rows.map((f, i) => step({ title: `צעד ${i}`, why: `סיבה ${i}`, findings: [f.id] })), small: [] }, { asks: 3 });
+  assert.match(b.tool('check', at), /^ok/);
+});
+
 test('the lists that the order took the place of are not written beside it', (t) => {
   const { b, at } = run(t, FOUR(), { order: [step(), step({ why: 'אחר', findings: ['U2', 'U3'] })], small: ['U4'], now: ['U1: לתקן'], later: [] });
   assert.match(b.refused('check', at), /next\.now: /);

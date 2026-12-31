@@ -22,7 +22,7 @@
   "at": "{way}, step {step}, {act}",
   "also": "(also in {ways})",
   "acts": {
-    "press": "pressing \"{words}\"", "pressBlank": "pressing on a place in the picture", "type": "typing \"{text}\"", "typeHidden": "typing a word that is not kept", "key": "the key {key}", "open": "coming in",
+    "sign": "signing by \"{words}\"", "press": "pressing \"{words}\"", "pressBlank": "pressing on a place in the picture", "type": "typing \"{text}\"", "typeHidden": "typing a word that is not kept", "key": "the key {key}", "open": "coming in",
     "choose": "choosing \"{what}\"", "answer": "answering the window", "fill-secret": "filling in a password", "scroll": "scrolling", "wait": "waiting", "net": "the net going or coming back", "back": "going back", "reload": "opening the page anew", "turn": "turning the phone", "other": "{act}"
   },
   "stops": {
@@ -32,7 +32,9 @@
     "off": "\"{words}\" is there, but it is switched off.",
     "asks": "a window asks now, and did not before: {words}",
     "quiet": "a window that asked before does not ask any more: {words}",
+    "nobox": "there is no box to sign in by \"{words}\" any more.",
     "nofield": "after \"{words}\" no field is open to type into.",
+    "nopad": "the code in {words} could not be written on the pad of buttons any more.",
     "nochoice": "\"{words}\" cannot be chosen any more.",
     "focus": "with the keyboard alone \"{words}\" cannot be reached any more.",
     "late": "the page did not answer in time. {words}",
@@ -49,12 +51,14 @@
   "stopGuess": "The way went on by \"{guess}\", which stands there instead.",
   "faults": {
     "error": "the product answered with an error behind the screen: {text}",
+    "nofile": "no file is made here any more ({text}).",
     "lost": "\"{text}\" was typed and does not stay. When {at} is opened again, it is not there.",
     "undone": "what was done leaves nothing. When {at} is opened again, this does not come any more: {text}",
     "empty": "the screen is empty: {at}"
   },
   "mended": {
     "error": "this error does not come any more: {text}",
+    "nofile": "a file is made here again, or now ({text}).",
     "lost": "\"{text}\" that is typed stays now. It did not before.",
     "undone": "what is done stays now, and did not before: {text}"
   },
@@ -92,6 +96,7 @@
     "ms": "{s} seconds until it stood there.",
     "screens": {"one": "One has to scroll a whole screen to get to it.", "other": "One has to scroll {n} screens to get to it."},
     "unproven": "not known. The words that should prove it stood there before it, so they prove nothing.",
+    "refused": "not known. its words came up, but the server refused to save: {status}.",
     "behind": "Behind the screen: {text}.",
     "picture": "picture: {file}",
     "pictures": "A picture of each step: {folder}",
@@ -101,6 +106,7 @@
     "twice": "It was played twice. In round {n} it stopped at \"{step}\" ({why})",
     "since": "Since round {n}",
     "same": "As in round {n}.",
+    "nofile": "no file any more: {name} ({kind})",
     "broke": "broke: {name}",
     "still": "does not go through, as before: {name}",
     "mended": "goes through again: {name}",
@@ -136,6 +142,6 @@
       "outside": "Until the product shows the name \"{name}\" to whoever is signed in, they only look.",
       "unread": "The check cannot read what it is, and what it cannot read does not go out."
     },
-    "verdict": {"updated": "Not known: the system was updated while the round worked, so what went through and what did not may be of the version before. Play it again when no update is on its way ({done} of {all} steps went through, {minutes}, round {n}).", "passed": "Passed: {done} of {all} steps, {minutes}, round {n}.", "failed": "Did not pass: it stopped at \"{step}\", {done} of {all} steps went through, {minutes}, round {n}.", "end": "Did not pass: all the steps went through, but what the round opened was not closed (\"{step}\"), {minutes}, round {n}.", "unplayed": "Not played: {who} could not come in. {why}", "unproven": "Not known: the words that should prove \"{step}\" stood there before it. The step needs other words (round {n}).", "held": "Not known: the check itself held \"{step}\", and the product is not to blame. {done} of {all} steps went through, {minutes}, round {n}.", "leak": "Did not pass: one business was seen in another. {done} of {all} steps went through, {minutes}, round {n}."}
+    "verdict": {"refused": "Not known: the words of \"{step}\" came up, but the server refused to save: {status} (round {n}).", "updated": "Not known: the system was updated while the round worked, so what went through and what did not may be of the version before. Play it again when no update is on its way ({done} of {all} steps went through, {minutes}, round {n}).", "passed": "Passed: {done} of {all} steps, {minutes}, round {n}.", "failed": "Did not pass: it stopped at \"{step}\", {done} of {all} steps went through, {minutes}, round {n}.", "end": "Did not pass: all the steps went through, but what the round opened was not closed (\"{step}\"), {minutes}, round {n}.", "unplayed": "Not played: {who} could not come in. {why}", "unproven": "Not known: the words that should prove \"{step}\" stood there before it. The step needs other words (round {n}).", "held": "Not known: the check itself held \"{step}\", and the product is not to blame. {done} of {all} steps went through, {minutes}, round {n}.", "leak": "Did not pass: one business was seen in another. {done} of {all} steps went through, {minutes}, round {n}."}
   }
 }

@@ -21,7 +21,8 @@ export function besideReal(data) {
     return MARKS.includes(mark?.is) ? ` · <span>${plain(`${w(mark.is, { n: mark.saw })}${mark.is === 'seen' && mark.tried > mark.saw ? w('out_of', { all: mark.tried }) : ''}`)}</span>` : '';
   };
 
-  const section = (id, title, lede, body, esc) => ({ id, title, html: `<section id="${id}" aria-labelledby="${id}-title">\n<header><h2 id="${id}-title">${esc(title)}</h2><p class="lede">${esc(lede)}</p></header>\n${body.filter(Boolean).join('\n')}\n</section>` });
+  /** The page draws it, open or closed, as it draws every other part. */
+  const section = (id, title, lede, body, esc) => ({ id, title, lede: esc(lede), body: body.filter(Boolean).join('\n') });
 
   function people({ esc, text, tag, named, table, cell, head }) {
     const sub = (key) => `<h3 class="sub">${esc(w(key))}</h3>`, list = (key, is) => (of(is).length ? `${sub(key)}\n${named(of(is).map((f) => f.id))}` : ''), news = rows(told.only_they), untried = of('not_tried').length;

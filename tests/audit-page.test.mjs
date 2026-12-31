@@ -25,6 +25,23 @@ function made(t, data = audit(), before = () => {}) {
 const bodyOf = (html) => html.replace(/<script[^]*?<\/script>/g, '').replace(/<style[^]*?<\/style>/g, '');
 const textOf = (html) => bodyOf(html).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
+/** One part of the page, from its opening to its end. */
+const partOf = (html, id) => { const at = html.indexOf(`<section id="${id}"`); return at < 0 ? '' : html.slice(at).split('</section>')[0]; };
+/** What somebody sees who opened the page and pressed nothing: the inside of every closed row is taken out, and its own line stays. */
+function atFirst(html) {
+  let out = '', closed = 0;
+  const inside = [];
+  for (const piece of bodyOf(html).split(/(<details[^>]*>|<\/details>|<\/summary>)/)) {
+    if (/^<details/.test(piece)) { inside.push(!/ open[ >]/.test(piece)); if (!closed) out += piece; } else if (piece === '</summary>') { if (!closed) out += piece; if (inside[inside.length - 1]) closed += 1; } else if (piece === '</details>') { if (inside.pop()) closed -= 1; if (!closed) out += piece; } else if (!closed) out += piece;
+  }
+  return out;
+}
+/** A report with so many steps, each over one finding of its own: as many of them as `blocks` stop somebody, and they come first. */
+function stepped(count, blocks = 2, more = {}) {
+  const findings = Array.from({ length: count }, (_, i) => finding({ id: `U${i + 1}`, title: `דבר ${i + 1}`, priority: i < blocks ? 'P1' : 'P2' }));
+  return audit({ findings, next: { order: findings.map((f, i) => ({ title: `צעד ${i + 1}`, why: `סיבה ${i + 1}`, effort: 'S', findings: [f.id] })), small: [] }, ...more });
+}
+
 /** The report of the sample, in one of its two languages, made in a folder of its own. */
 let samples = {};
 function sample(t, language) {
@@ -154,7 +171,7 @@ test('every word of the audit is read without a script', (t) => {
     const { html, data } = sample(t, language), said = textOf(html).replace(/\s+/g, ' '), codes = new Set(data.scenarios.map((s) => s.id));
     const see = (value, at) => {
       if (codes.has(value)) assert.ok(!new RegExp(`(?<![\\w-])${value}(?![\\w-])`).test(said), `${language} ${at}: ${value} is a code of the check`);
-      else if (typeof value === 'string') assert.ok(said.includes(value.replace(/\s+/g, ' ').trim()), `${language} ${at}: ${value}`);
+      else if (typeof value === 'string') for (const line of value.split(/\n+/)) assert.ok(said.includes(line.replace(/\s+/g, ' ').trim()), `${language} ${at}: ${line}`);
       else if (Array.isArray(value)) value.forEach((v, i) => see(v, `${at}[${i}]`));
       else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (!['mode', 'date', 'commit', 'language', 'status', 'kind', 'priority', 'state', 'proof', 'result', 'effort', 'evidence', 'between', 'areas', 'tried', 'look', 'from', 'claims', 'came', 'lessons'].includes(k)) see(v, `${at}.${k}`);
     };
@@ -165,8 +182,8 @@ test('every word of the audit is read without a script', (t) => {
 
 test('what comes next is one row of steps: what to do, why there, how much work, and which findings go away', (t) => {
   for (const language of ['he', 'en']) {
-    const { html, data } = sample(t, language), { say } = wordsOf(language), plan = html.slice(html.indexOf('<section id="plan"')).split('</section>')[0];
-    const rows = [...plan.matchAll(/<details class="step [^]*?<\/details>/g)].map((m) => m[0]);
+    const { html, data } = sample(t, language), { say } = wordsOf(language), first = partOf(html, 'first'), plan = partOf(html, 'plan');
+    const rows = [...first.matchAll(/<details class="step [^]*?<\/details>/g)].map((m) => m[0]);
     assert.equal(rows.length, data.next.order.length);
     rows.forEach((row, i) => {
       const step = data.next.order[i], summary = row.split('</summary>')[0];
@@ -177,14 +194,55 @@ test('what comes next is one row of steps: what to do, why there, how much work,
     // the small ones are apart and closed, and none of them is among the steps
     const small = plan.match(/<details class="missed small">[^]*?<\/details>/)[0];
     assert.deepEqual([...small.matchAll(/href="#(U\d+)"/g)].map((m) => m[1]), data.next.small);
-    // the top of the page says how much there is and leads there, and each finding says its step
-    const short = html.slice(html.indexOf('<section id="short"')).split('</section>')[0];
-    assert.match(short, /<a href="#plan">[^<]+<\/a>/);
-    assert.ok(textOf(short).includes(say('report.in_steps', { n: data.next.order.length })));
+    // the title says how many there are, and each finding says its step
+    assert.ok(textOf(first).includes(say('report.part.first', { n: data.next.order.length })));
     const of = (id) => textOf(html.slice(html.indexOf(`<details id="${id}"`)).split('</summary>')[0]);
     assert.ok(of(data.next.order[1].findings[0]).includes(say('report.step', { n: 2 })));
     assert.ok(!of(data.next.small[0]).includes(say('report.step', { n: 1 }).replace(/\d+/, '')));
   }
+});
+
+test('what does not work stands apart from what is not there at all, and each says how many', () => {
+  const { say } = wordsOf('he'), data = stepped(6, 1), draw = () => makePage(data, { picture: () => ({ width: 1, height: 1, data: '' }) });
+  const ids = (html) => [...html.matchAll(/<details id="(U\d+)"/g)].map((m) => m[1]);
+  // nothing is missing: one list, with no title over it
+  assert.doesNotMatch(partOf(draw(), 'found'), /class="sort"/);
+  for (const n of [0, 1, 3, 4]) data.findings[n].kind = 'missing';
+  data.findings[2].suggestion = true;
+  const found = partOf(draw(), 'found'), sorts = found.split('<div class="sort">').slice(1);
+  assert.equal(sorts.length, 2);
+  assert.deepEqual(sorts.map(ids), [['U1', 'U3', 'U6'], ['U2', 'U4', 'U5']], 'each in the order that it had. What stops somebody is no wish, and a suggestion about what is there is not a missing thing');
+  assert.ok(textOf(sorts[0]).includes(`${say('report.broken')} 3`));
+  assert.ok(textOf(sorts[1]).includes(`${say('report.absent')} 3`) && textOf(sorts[1]).includes(say('report.absent_says')));
+  // all of them missing: no empty list before them
+  for (const f of data.findings) Object.assign(f, { kind: 'missing', priority: 'P2' });
+  assert.equal(partOf(draw(), 'found').split('<div class="sort">').length, 2);
+});
+
+test('ten things stand first, then a line that says that this is enough for now, and how much of what waits stops somebody', () => {
+  const { say } = wordsOf('he'), page = (count, blocks) => makePage(stepped(count, blocks), { picture: () => ({ width: 1, height: 1, data: '' }) });
+  const steps = (html) => [...html.matchAll(/<details class="step [^]*?<b class="n">(\d+)<\/b>/g)].map((m) => Number(m[1]));
+  const html = page(14, 12), first = partOf(html, 'first'), plan = partOf(html, 'plan');
+  assert.ok(html.indexOf('<section id="first"') < html.indexOf('<section id="short"'), 'before everything else');
+  assert.deepEqual(steps(first), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(steps(plan), [11, 12, 13, 14], 'the numbers go on, and nothing is lost');
+  const line = textOf(first.split('<div class="until">')[1]);
+  for (const words of [say('report.until'), say('report.until_says'), say('report.waiting', { n: 4 }), say('report.waiting_stop', { n: 2 })]) assert.ok(line.includes(words), `${words}\n${line}`);
+  assert.match(first, /<a href="#plan">[^<]+<\/a>/);
+  // and why it can wait, in the words of whoever wrote the report. A report from before has none
+  const why = 'אחרי אלה אף קריאה לא הולכת לאיבוד.', told = stepped(14, 12);
+  told.next.until = why;
+  assert.ok(textOf(partOf(makePage(told, { picture: () => ({ width: 1, height: 1, data: '' }) }), 'first').split('<div class="until">')[1]).includes(why));
+  // whatever waits and stops nobody is not said to stop somebody
+  const none = textOf(partOf(page(14, 3), 'first'));
+  assert.ok(none.includes(say('report.waiting_none', { n: 4 })), 'and that nobody is stopped there is the reason that it can wait');
+  assert.ok(!none.includes(say('report.waiting_stop', { n: 1 }).split(' ').slice(1).join(' ')));
+  assert.ok(textOf(partOf(page(11, 3), 'first')).includes(say('report.waiting_none', { n: 1 })), 'one is said as one');
+  // ten or less: nothing waits, so there is no line, and no part for the rest
+  const few = page(10, 1);
+  assert.equal(steps(partOf(few, 'first')).length, 10);
+  assert.doesNotMatch(few, /class="until"/);
+  assert.deepEqual(steps(partOf(few, 'plan')), [], 'only the proposals');
 });
 
 test('a report from before there was one order opens as it did: what to do now, what to decide, and later', () => {
@@ -192,6 +250,8 @@ test('a report from before there was one order opens as it did: what to do now, 
   const html = makePage(audit({ next, findings: [finding(), finding({ id: 'U2', priority: 'P0' })] }), { picture: () => ({ width: 1, height: 1, data: '' }) });
   for (const words of ['לתקן את', 'מי מאשר', 'לבדוק חשבוניות', he.say('report.to_decide')]) assert.ok(textOf(html).includes(words), words);
   assert.doesNotMatch(html, /class="step /);
+  assert.doesNotMatch(html, /<section id="first"/);
+  assert.ok(textOf(atFirst(partOf(html, 'plan'))).includes('לבדוק חשבוניות'), 'what to do stands open there too');
   assert.doesNotMatch(textOf(html), new RegExp(he.say('report.step', { n: 1 }).replace(/\d+/, '')));
   assert.ok(html.indexOf('<details id="U2"') < html.indexOf('<details id="U1"'), 'the heaviest first');
   const bare = makePage(audit({ next: undefined }), { picture: () => ({ width: 1, height: 1, data: '' }) });
@@ -199,12 +259,48 @@ test('a report from before there was one order opens as it did: what to do now, 
 });
 
 test('the parts stand in their order, and one with nothing in it is not there', (t) => {
-  const order = ['short', 'conclusions', 'plan', 'found', 'decide', 'flow', 'hands', 'covered', 'tried', 'runs', 'method'];
+  const order = ['first', 'decide', 'short', 'plan', 'conclusions', 'found', 'flow', 'hands', 'covered', 'tried', 'runs', 'method'];
   const at = order.map((id) => sample(t, 'he').html.indexOf(`<section id="${id}"`));
   assert.ok(at.every((n) => n > 0), String(at));
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   const { html } = made(t, audit({ mode: 'quick', conclusions: [], coverage: [] }));
   for (const id of ['conclusions', 'flow', 'decide', 'hands', 'covered', 'runs']) assert.ok(!html.includes(`<section id="${id}"`), id);
+});
+
+test('open stand the first ten, what to decide and the whole picture; everything else is closed, and its line says what it is and how much is in it', (t) => {
+  for (const language of ['he', 'en']) {
+    const { html, data } = sample(t, language), { say } = wordsOf(language), ids = [...html.matchAll(/<section id="(\w+)"/g)].map((m) => m[1]).filter((id) => id !== 'pictures');
+    const shut = ids.filter((id) => /^<section[^>]*>\s*<details class="part">/.test(partOf(html, id)));
+    assert.deepEqual(ids.filter((id) => !shut.includes(id)), ['first', 'decide', 'short']);
+    assert.ok(shut.length > 6, shut.join());
+    for (const id of shut) assert.match(partOf(html, id), new RegExp(`^<section[^>]*aria-labelledby="${id}-title"[^>]*>\\s*<details class="part"><summary><h2 id="${id}-title">[^<]+</h2>`), id);
+    const count = (id) => /<\/h2><small>(\d+)<\/small>/.exec(partOf(html, id))?.[1];
+    assert.deepEqual(['found', 'conclusions', 'tried'].map(count), [data.findings.length, data.conclusions.length, data.scenarios.length].map(String));
+    // one word above them all says what they are
+    assert.equal(html.split(`<p class="rest">${say('report.rest')}</p>`).length, 2);
+    assert.ok(html.indexOf('<p class="rest">') > html.indexOf('<section id="short"') && html.indexOf('<p class="rest">') < html.indexOf(`<section id="${shut[0]}"`));
+  }
+});
+
+test('what is read before anything is pressed is a page or two, also when seventy things were found', () => {
+  const html = makePage(stepped(70, 9), { picture: () => ({ width: 1, height: 1, data: '' }) }), words = (h) => textOf(h).split(/\s+/).filter(Boolean).length;
+  assert.ok(words(atFirst(html)) < 400, `${words(atFirst(html))} words`);
+  assert.ok(words(html) > 4000, 'and nothing of the rest is lost');
+});
+
+test('the cover says what came out, in one sentence; what was checked and where stands with how it was checked', (t) => {
+  for (const language of ['he', 'en']) {
+    const { html, data } = sample(t, language), cover = html.split('<header class="cover">')[1].split('</header>')[0], method = textOf(partOf(html, 'method'));
+    const [lead] = data.summary.split('\n');
+    assert.ok(textOf(cover).includes(lead), textOf(cover));
+    assert.equal(textOf(html).split(lead).length, 2, 'and it is said once');
+    for (const fact of [data.area, data.scope, data.environment, data.build].filter(Boolean)) {
+      assert.ok(!textOf(cover).includes(fact), fact);
+      assert.ok(method.includes(fact), fact);
+    }
+    // how far one record came is a line of the whole picture, and leads to its way
+    assert.match(partOf(html, 'short'), /<a href="#flow">[^<]+<\/a>/);
+  }
 });
 
 test('people stand in the page by their names: a code of the check is nowhere that somebody reads', (t) => {
@@ -260,9 +356,11 @@ test('one is said as one', (t) => {
 });
 
 test('the findings stand in the order of the steps, the small ones after them, and what was fixed comes last', (t) => {
-  const { html } = sample(t, 'he');
-  const ids = [...html.matchAll(/<details[^>]*\sid="(U\d+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['U3', 'U7', 'U8', 'U11', 'U2', 'U9', 'U10', 'U12', 'U4', 'U6', 'U13', 'U5']);
+  const { html, data } = sample(t, 'he'), order = ['U3', 'U7', 'U8', 'U11', 'U2', 'U9', 'U10', 'U12', 'U4', 'U6', 'U13', 'U5'];
+  const ids = [...html.matchAll(/<details[^>]*\sid="(U\d+)"/g)].map((m) => m[1]), light = (id) => data.findings.some((f) => f.id === id && f.kind === 'missing' && ['P2', 'P3'].includes(f.priority));
+  // two lists, and the order holds in each of them
+  assert.ok(order.some(light));
+  assert.deepEqual(ids, [...order.filter((id) => !light(id)), ...order.filter(light)]);
 });
 
 test('what changed since the last run is said', (t) => {
@@ -349,9 +447,9 @@ test('the way of a record is a line of stations, and between them what passed an
   assert.match(textOf(flow), /An approved order, with its menu/);
 });
 
-test('the first way stands open, and each of the others is a row that says who and how much of it arrived', (t) => {
+test('in the part of the ways the first stands open, and each of the others is a row that says who and how much of it arrived', (t) => {
   const { html, data } = sample(t, 'en'), flow = html.split('<section id="flow"')[1].split('</section>')[0];
-  const [first, ...rows] = flow.split(/<details\b/);
+  const [, first, ...rows] = flow.split(/<details\b/);
   assert.match(first, /<ol class="line/);
   assert.equal(rows.length, 1);
   const summary = rows[0].split('</summary>')[0], others = data.scenarios.filter((s) => s.id.startsWith('FLOW2'));
@@ -410,6 +508,45 @@ test('findings of a product with parts are sifted by the part too', (t) => {
   assert.match(html, /<select name="area">/);
   assert.match(html, /<details id="U1"[^>]* data-area="פניות"/);
   assert.ok(!sample(t, 'he').html.includes('<select name="area">'), 'without parts there is nothing to choose');
+});
+
+/* what somebody who knew nothing of the package did not understand when they read a real report (31 December 2026) */
+test('the head of the page says who did this: simulated people', (t) => {
+  const head = (html) => textOf(html.split('<header class="cover">')[1].split('</header>')[0]);
+  assert.match(head(made(t).html), /אנשים מדומים ניסו את המוצר/);
+  assert.match(head(sample(t, 'en').html), /Simulated people tried the product/);
+  const nobody = makePage(audit({ scenarios: [scenario({ status: 'untested' })] }), { picture: () => ({ width: 1, height: 1, data: '' }) });
+  assert.doesNotMatch(head(nobody), /אנשים מדומים/, 'where nobody played it is not said');
+});
+
+test('whoever stops at the line that says "enough for now" is told that decisions wait under it', (t) => {
+  const decisions = [1, 2].map((n) => ({ question: `שאלה ${n}`, recommend: `המלצה ${n}`, why: `נימוק ${n}`, otherwise: `אחרת ${n}` }));
+  const enough = { ...stepped(12).next, until: 'אחרי אלה אף קריאה לא הולכת לאיבוד. מה שנשאר מאט, ולא עוצר.' };
+  const line = made(t, stepped(12, 2, { decisions, next: enough })).html.split('<div class="until">')[1].split('</section>')[0];
+  assert.match(line, /<a href="#decide">[^<]*2 שאלות/);
+  assert.doesNotMatch(made(t, stepped(12, 2, { next: enough })).html.split('<div class="until">')[1].split('</section>')[0], /#decide/);
+});
+
+test('a decision does not say once more under each that it is a judgement: the line above them says it for all', (t) => {
+  const part = partOf(made(t, audit({ decisions: [{ question: 'שאלה', recommend: 'המלצה', why: 'נימוק', otherwise: 'אחרת' }] })).html, 'decide');
+  assert.equal(textOf(part).split('שיקול דעת').length - 1, 1);
+});
+
+test('the line about work that passes from hand to hand counts every job that was followed, not the first alone', () => {
+  const at = (id, role) => scenario({ id, role }), passed = (from, to, result) => ({ between: [from, to], from: 'א', to: 'ב', passed: 'קריאה', result, proof: 'המסך השני', why: 'כך הוחלט' });
+  const people = [at('FLOW1-A', 'א'), at('FLOW1-B', 'ב'), at('FLOW2-A', 'א'), at('FLOW2-B', 'ב'), at('FLOW2-C', 'ג')];
+  const page = (scenarios, handoffs) => textOf(partOf(makePage(audit({ scenarios, handoffs }), { picture: () => ({ width: 1, height: 1, data: '' }) }), 'short'));
+  const both = page(people, [passed('FLOW1-A', 'FLOW1-B', 'gap'), passed('FLOW2-A', 'FLOW2-B', 'ok'), passed('FLOW2-B', 'FLOW2-C', 'silent')]);
+  assert.match(both, /2 עבודות, שעברו ביחד 3 פעמים מאדם לאדם. הגיעו עם כל הפרטים: 1 מתוך 3/);
+  assert.doesNotMatch(page(people.slice(0, 2), [passed('FLOW1-A', 'FLOW1-B', 'ok')]), /עבודות, שעברו ביחד/);
+});
+
+test('in a first check no finding is said to be found for the first time: all of them are', (t) => {
+  assert.doesNotMatch(textOf(made(t).html), /נמצא לראשונה/);
+  const first = made(t, audit({ findings: [finding(), finding({ id: 'U2', title: 'דבר אחר', state: 'known', known_ref: 'docs/todo.md' })] })).html;
+  assert.match(textOf(first), /ידוע מראש/, 'what says something else stays');
+  const again = made(t, audit({ findings: [finding({ state: 'open' }), finding({ id: 'U2', title: 'דבר אחר' })] }), (b) => b.whole(audit())).html;
+  assert.match(textOf(again.split('<details id="U2"')[1].split('</summary>')[0]), /נמצא לראשונה/, 'from the second check on it tells something');
 });
 
 test('runs stand beside each other from the second one on', (t) => {
@@ -518,7 +655,7 @@ test('both languages have the same words, every one of them is used, and none of
 test('the whole script of the page is small, and the page has a way in for a keyboard', (t) => {
   const { html } = made(t);
   assert.ok(/<script>([^]*?)<\/script>/.exec(html)[1].length < 5000);
-  assert.match(html, /class="skip" href="#short"/);
+  assert.match(html, /class="skip" href="#first"/);
   assert.match(html, /prefers-reduced-motion/);
   assert.match(html, /<meta name="viewport"/);
 });

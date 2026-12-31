@@ -72,7 +72,7 @@ test('a file that is taken down, and what is sent after its page was left: judge
   const run = it.runOf('unseen', { A: LOOK }), at = it.came.length;
   await it.enter('ma', run, '/quiet');
   for (const words of ['Take it down', 'Send later']) assert.match(await it.press('ma', words), HELD, words);
-  assert.match(await it.ok('press', 'ma', 'Take the list'), /a file was downloaded: list\.csv/);
+  assert.match(await it.ok('press', 'ma', 'Take the list'), /a file was made: list\.csv \(csv, /);
   // 'GET /' is the tool's own look at the front page when somebody comes in, to know which version is there (lib/served.mjs), and it is the only thing that nobody pressed
   assert.deepEqual([it.since(at), state(18)], [['GET /quiet', 'GET /', 'GET /list.csv'], 'open']);
 });

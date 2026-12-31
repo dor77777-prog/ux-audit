@@ -162,8 +162,8 @@ for (const L of ['he', 'en']) {
       [R.driver, 'seen', 'not', 'not', 'played', 'not', 'not', 'not'], [R.books, 'read', 'played', 'not', 'not', 'played', 'played', 'read'],
     ].map(([role, ...cells]) => ({ role, areas: Object.fromEntries(Object.values(A).map((a, i) => [a, cells[i]])) })),
     round: [
-      { screen: T('הזמנה חדשה', 'A new order'), role: R.desk, tried: { sight: 'ok', way: 'ok', empty: 'ok', wrong: ['U9'], twice: 'ok', left: 'ok', offline: ['U8'], again: 'ok', undo: 'ok', keyboard: 'ok', small: ['U8'] } },
-      { screen: T('הזמנות', 'Orders'), role: R.desk, tried: { sight: 'ok', way: ['U13'], none: 'ok', many: 'ok', twice: 'ok', two: 'ok', keyboard: 'ok' } },
+      { screen: T('הזמנה חדשה', 'A new order'), role: R.desk, tried: { sight: 'ok', way: 'ok', empty: 'ok', wrong: ['U9'], twice: 'ok', left: 'ok', offline: ['U8'], again: 'ok', undo: 'ok', both: 'ok', keyboard: 'ok', small: ['U8'] } },
+      { screen: T('הזמנות', 'Orders'), role: R.desk, tried: { sight: 'ok', way: ['U13'], none: 'ok', list: 'ok', many: 'ok', twice: 'ok', two: 'ok', keyboard: 'ok' } },
       { screen: T('הצעת מחיר', 'The quote'), role: R.customer, tried: { sight: 'ok', way: 'ok', twice: 'ok', left: 'ok', again: 'ok', small: 'ok', address: 'ok' } },
       { screen: T('לוח המטבח', 'The kitchen board'), role: R.kitchen, tried: { sight: 'ok', way: 'ok', again: ['U3'], none: 'ok', many: ['U10'], small: 'ok' } },
       { screen: T('משלוחים', 'Deliveries'), role: R.driver, tried: { sight: 'ok', way: 'ok', twice: 'ok', offline: 'ok', again: ['U7'], undo: 'ok', small: 'ok', address: ['U11'] } },

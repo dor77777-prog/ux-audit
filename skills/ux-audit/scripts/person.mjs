@@ -9,6 +9,8 @@ const argv = process.argv.slice(2);
 if (argv.length === 0 || ['--help', '-h', 'help'].includes(argv[0])) console.log(HELP);
 else {
   const late = setTimeout(() => { console.error('this took too long and was stopped: try "look"; if it stays, "close" and "open" again'); process.exit(1); }, 57_000);
+  // stopped from outside: it ends as a command ends, and takes its files with it
+  for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) process.once(signal, () => process.exit(code));
   try {
     console.log((await run(parse(argv))).join('\n'));
   } catch (error) {

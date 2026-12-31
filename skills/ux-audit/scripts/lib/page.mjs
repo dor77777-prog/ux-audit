@@ -5,12 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { outstanding } from './compare.mjs';
 import { calendarOf } from './calendar.mjs';
+import { circlesPart } from './circles-page.mjs';
 import { fits, isWork } from './work.mjs';
 import { flowsOf } from './flows.mjs';
 import { AGAIN, panelsOf } from './group.mjs';
 import { severalModels } from './models.mjs';
 import { numberOf } from './ledger.mjs';
-import { ordered, placesOf, smallOf, stepsOf } from './order.mjs';
+import { NOW, ordered, placesOf, smallOf, stepsOf } from './order.mjs';
 import { againIn } from './reading.mjs';
 import { risksOf } from './risk.mjs';
 import { ACTS, CAME, PRIORITIES, PROOFS, STATUSES, COVERED, EFFORTS, VALUES, coverageOf } from './rules.mjs';
@@ -77,8 +78,9 @@ const lines = (items, sep = '\n') => items.filter(Boolean).join(sep);
  * @param retried who tried what again, by the files of those who did (reading.mjs)
  * @param read what somebody who did not write the report held against it: {held, stayed}, or null when nobody read it
  * @param map     the parts of the product, or null where no map was made
+ * @param rounds  {table: what stands in circles.json or null}, or null for a run that was opened before there were circles
  */
-export function makePage(data, { picture, runs = { runs: [], findings: [], scenarios: [], stands_out: [] }, voices = new Map(), works = [], models = new Map(), retried = new Map(), read = null, map = null }) {
+export function makePage(data, { picture, runs = { runs: [], findings: [], scenarios: [], stands_out: [] }, voices = new Map(), works = [], models = new Map(), retried = new Map(), read = null, map = null, rounds = null }) {
   const words = wordsOf(data.language), { direction } = words;
   const say = (key, values) => words.say(key, values), r = (key, values) => say(`report.${key}`, values);
   // one order for the whole page: the findings stand as the steps do, then the small ones, and what was mended last. A report from before goes by weight
@@ -159,11 +161,14 @@ export function makePage(data, { picture, runs = { runs: [], findings: [], scena
   // ---- the parts
 
   const parts = [], real = besideReal(data);
-  function part(id, body, lede = '') {
-    if (!body) return;
-    const title = r(`part.${id}`);
-    parts.push({ id, title, html: `<section id="${id}" aria-labelledby="${id}-title">\n<header><h2 id="${id}-title">${esc(title)}</h2>${lede ? `<p class="lede">${esc(lede)}</p>` : ''}</header>\n${body}\n</section>` });
-  }
+  /** `n` is how much is in it, for a part that stands closed. */
+  const part = (id, body, lede = '', n = 0, title = r(`part.${id}`)) => { if (body) parts.push({ id, title, lede: esc(lede), body, n }); };
+  /** Open: its title, a line, and what it says. Closed: one row with its title and how much is in it. */
+  const drawn = ({ id, title, lede, body, n }, open) => {
+    const name = `<h2 id="${id}-title">${esc(title)}</h2>`, says = lede ? `<p class="lede">${lede}</p>` : '';
+    return open ? `<section id="${id}" aria-labelledby="${id}-title">\n<header>${name}${says}</header>\n${body}\n</section>`
+      : `<section id="${id}" aria-labelledby="${id}-title" class="fold">\n<details class="part"><summary>${name}${n ? `<small>${n}</small>` : ''}${mark('more')}</summary><div class="inside">${says}\n${body}</div></details>\n</section>`;
+  };
 
   /** How many of each kind, as one bar and as numbers with words. */
   function strip(title, rows) {
@@ -173,28 +178,14 @@ export function makePage(data, { picture, runs = { runs: [], findings: [], scena
 <ul>${lines(some.map((x) => `<li class="${tone(x.name)}">${mark(x.name)}<b>${x.n}</b> <span>${esc(x.said)}</span></li>`))}</ul></figure>`;
   }
 
-  // in short
-  const [first, ...others] = String(data.summary).split(/\n+/).filter((l) => l.trim());
-  const before = runs.runs.slice(0, -1).pop(), now = runs.runs[runs.runs.length - 1];
-  const since = before && ['back', 'new', 'part', 'open', 'known', 'fixed', 'unseen'].map((state) => [state, state === 'unseen' ? runs.findings.filter((f) => f.cells[now.run] === 'unseen' && f.cells[before.run] !== 'fixed').map((f) => f.id) : findings.filter((f) => stateOf(f) === state).map((f) => f.id)]).filter(([, ids]) => ids.length);
-  part('short', lines([
-    `<p class="lead">${text(first)}</p>`,
-    ...others.map((l) => `<p class="more">${text(l)}</p>`),
-    data.pretended?.length ? `<div class="pretended"><p><b>${esc(r('pretended'))}</b> ${esc(r('pretended_so'))}</p><ul>${lines(data.pretended.map((l) => `<li>${text(l)}</li>`))}</ul></div>` : '',
-    `<div class="counts">${strip(r('tasks', { n: data.scenarios.length }), STATUSES.map((s) => ({ name: s, n: data.scenarios.filter((x) => x.status === s).length, said: say(`status_of.${s}`) })))}
-${live.length ? strip(r('open', { n: live.length }), PRIORITIES.map((p) => ({ name: p, n: live.filter((f) => f.priority === p).length, said: say(`priority.${p}`) }))) : `<p class="strip">${esc(r('none_open'))}</p>`}</div>`,
-    steps.length ? `<p class="reach"><a href="#plan">${esc([r('in_steps', { n: steps.length }), small.length ? say('order.small', { n: small.length }) : ''].filter(Boolean).join(', '))}</a></p>` : '',
-    reach ? `<p class="reach"><a href="#covered">${esc(reach)}</a></p>` : '',
-    since?.length ? `<div class="since"><h3>${esc(r('since'))} <small>${esc(r('before', { mode: say(`mode.${before.mode}`), date: when(before.date, whole) }))}</small></h3>
-<dl>${lines(since.map(([state, ids]) => `<div class="${tone(state)}"><dt>${esc(big(say(`state.${state}`)))}</dt><dd>${CHANGED.includes(state) && (state !== 'new' || ids.length <= FEW) ? named(ids) : ids.map((id) => (byId.has(id) ? numbers([id]) : `<bdi>${esc(id)}</bdi>`)).join(' ')}</dd></div>`))}</dl></div>` : '',
-  ]));
+  const [lead, ...others] = String(data.summary).split(/\n+/).filter((l) => l.trim());
 
   // conclusions
   part('conclusions', data.conclusions.length ? `<ol class="pairs">${lines(data.conclusions.map((c) => {
     const proofs = c.findings.map((id) => byId.get(id)?.proof).filter(Boolean), met = metIn(c.findings.map((id) => byId.get(id)).filter(Boolean));
     return `<li><h3>${text(c.title)}</h3><div><p>${text(c.says)}</p>
 ${c.findings.length ? `<div class="leans"><p>${esc(r('stands_on'))}: ${stands(...proofs)}</p>${named(c.findings)}${met.length ? `<p>${esc(r('met'))}: ${esc(r('of_people', { n: met.length, all: everybody }))}</p>` : ''}</div>` : `<p>${stands('judgement')}</p>`}</div></li>`;
-  }))}</ol>` : '', r('about.conclusions'));
+  }))}</ol>` : '', r('about.conclusions'), data.conclusions.length);
 
   // what to do
   const proposals = data.proposals.map((p) => ({ ...p, work: EFFORTS.indexOf(p.effort) + 1 })).sort((a, b) => b.value / b.work - a.value / a.work || b.value - a.value || a.work - b.work);
@@ -207,10 +198,18 @@ ${c.findings.length ? `<div class="leans"><p>${esc(r('stands_on'))}: ${stands(..
 <span class="state">${esc(say(`effort.${s.effort}`))}</span>${mark('more')}</summary>
 <div class="body">${named(s.findings)}</div></details>`;
   };
+  // the first of them, and a line under them that says that this is enough for now
+  const waiting = steps.slice(NOW), stops = waiting.filter((s) => s.findings.some((id) => ['P0', 'P1'].includes(byId.get(id)?.priority))).length;
+  const until = waiting.length ? `
+<div class="until"><p class="stop"><strong>${esc(r('until'))}</strong></p>
+${data.next.until ? `<p>${text(data.next.until)}</p>\n` : ''}<p>${esc([r('until_says'), r('waiting', { n: waiting.length }), r(!stops ? 'waiting_none' : stops === waiting.length ? 'waiting_all' : 'waiting_stop', { n: stops || waiting.length })].join(' '))}</p>
+${data.decisions.length ? `<p class="reach"><a href="#decide">${esc(r('until_decide', { n: data.decisions.length }))}</a></p>
+` : ''}<p class="reach"><a href="#plan">${esc(r('to_waiting'))}</a></p></div>` : '';
+  part('first', steps.length ? `<div class="rows steps">${lines(steps.slice(0, NOW).map(stepRow))}</div>${until}` : '', r('about.first'), 0, r('part.first', { n: steps.length - waiting.length }));
   // two lists of numbers in one part, and "2" would be two things: beside steps the proposals go by letters
   const letters = steps.length ? r('letters') : '', nth = (n) => letters[n] ?? n + 1;
   part('plan', lines([
-    steps.length ? `<div class="rows steps">${lines(steps.map(stepRow))}</div>` : '',
+    waiting.length ? `<div class="rows steps">${lines(waiting.map(stepRow))}</div>` : '',
     small.length ? `<details class="missed small"><summary><h3>${esc(r('small'))} <small>${small.length}</small></h3>${mark('more')}</summary>${named(small)}</details>` : '',
     next.length ? `<div class="next n-${next.length}">${lines(next.map(([k, title]) => `<div class="${k}"><h3>${esc(r(title))}</h3><${k === 'now' ? 'ol' : 'ul'}>${lines(data.next[k].map((l) => `<li>${text(l)}</li>`))}</${k === 'now' ? 'ol' : 'ul'}></div>`))}</div>` : '',
     proposals.length ? `<h3 class="sub">${esc(r('proposals'))} ${stands('judgement')}</h3>
@@ -227,7 +226,7 @@ ${fact('first_step', p.first_step)}</dl>
 <ol class="real">${lines(data.real.map((x) => `<li><p class="title"><strong>${text(x.try)}</strong></p>
 <p><span>${esc(r('watch'))}</span> ${text(x.watch)}</p>
 <p class="about">${esc(r('settles'))} ${numbers(x.findings)}</p></li>`))}</ol>` : '',
-  ]), r(steps.length ? 'about.steps' : 'about.plan'));
+  ]), r(waiting.length ? 'about.steps' : 'about.plan'), waiting.length, r(steps.length ? 'part.more' : 'part.plan'));
 
   // the way of one record
   const flows = flowsOf(data).filter((f) => f.stations.length > 1);
@@ -247,6 +246,22 @@ ${fact('back', h.back)}</dl>${h.proof ? `<p>${stands(h.proof)}</p>` : ''}</div>`
   /** How many of its hand-overs arrived whole, and what became of the worst of them. */
   const arrived = (flow) => { const all = flow.passages.map(worst); return { said: r('way', { n: all.length, ok: all.filter((p) => p === 'ok').length }), worst: WORST.find((w) => all.includes(w)) ?? 'untested' }; };
   const [main, ...ways] = flows;
+  /* one sentence over all of them: two that say other numbers of the same thing are read as a contradiction */
+  const passed = flows.flatMap((f) => f.passages.map(worst)), followed = !main ? '' : ways.length ? r('ways', { jobs: flows.length, n: passed.length, ok: passed.filter((p) => p === 'ok').length }) : arrived(main).said;
+
+  // the whole picture
+  const before = runs.runs.slice(0, -1).pop(), now = runs.runs[runs.runs.length - 1];
+  const since = before && ['back', 'new', 'part', 'open', 'known', 'fixed', 'unseen'].map((state) => [state, state === 'unseen' ? runs.findings.filter((f) => f.cells[now.run] === 'unseen' && f.cells[before.run] !== 'fixed').map((f) => f.id) : findings.filter((f) => stateOf(f) === state).map((f) => f.id)]).filter(([, ids]) => ids.length);
+  part('short', lines([
+    ...others.map((l) => `<p class="more">${text(l)}</p>`),
+    data.pretended?.length ? `<div class="pretended"><p><b>${esc(r('pretended'))}</b> ${esc(r('pretended_so'))}</p><ul>${lines(data.pretended.map((l) => `<li>${text(l)}</li>`))}</ul></div>` : '',
+    `<div class="counts">${strip(r('tasks', { n: data.scenarios.length }), STATUSES.map((s) => ({ name: s, n: data.scenarios.filter((x) => x.status === s).length, said: say(`status_of.${s}`) })))}
+${live.length ? strip(r('open', { n: live.length }), PRIORITIES.map((p) => ({ name: p, n: live.filter((f) => f.priority === p).length, said: say(`priority.${p}`) }))) : `<p class="strip">${esc(r('none_open'))}</p>`}</div>`,
+    main ? `<p class="reach"><a href="#flow">${esc(followed)}</a></p>` : '',
+    reach ? `<p class="reach"><a href="#covered">${esc(reach)}</a></p>` : '',
+    since?.length ? `<div class="since"><h3>${esc(r('since'))} <small>${esc(r('before', { mode: say(`mode.${before.mode}`), date: when(before.date, whole) }))}</small></h3>
+<dl>${lines(since.map(([state, ids]) => `<div class="${tone(state)}"><dt>${esc(big(say(`state.${state}`)))}</dt><dd>${CHANGED.includes(state) && (state !== 'new' || ids.length <= FEW) ? named(ids) : ids.map((id) => (byId.has(id) ? numbers([id]) : `<bdi>${esc(id)}</bdi>`)).join(' ')}</dd></div>`))}</dl></div>` : '',
+  ]));
 
   // findings
   const choice = (name, title, rows) => `<label><span>${esc(title)}</span><select name="${name}"><option value="">${esc(r('all'))}</option>${rows.map(([v, said]) => `<option value="${esc(v)}">${esc(big(said))}</option>`).join('')}</select></label>`;
@@ -269,19 +284,23 @@ ${fact('back', h.back)}</dl>${h.proof ? `<p>${stands(h.proof)}</p>` : ''}</div>`
 <summary><span class="weight">${mark(f.priority)}${esc(big(say(`priority.${f.priority}`)))}</span>
 <span class="name"><strong>${text(f.title)}</strong>
 <small><bdi>${f.id}</bdi> · ${text(f.who)} · ${esc(say(`kind.${f.kind}`))}${f.suggestion ? ` · ${esc(r('suggestion'))}` : ''}${places.has(f.id) ? ` · ${esc(r('step', { n: places.get(f.id) }))}` : ''}${real.said(f)}</small></span>
-<span class="state ${tone(stateOf(f))}">${esc(big(say(`state.${stateOf(f)}`)))}</span>${mark('more')}</summary>
+${before || stateOf(f) !== 'new' ? `<span class="state ${tone(stateOf(f))}">${esc(big(say(`state.${stateOf(f)}`)))}</span>` : '<span></span>'}${mark('more')}</summary>
 <div class="body"><div class="told">
 <dl class="main">${lines(['happened', 'impact', 'fix', 'twins', 'stays', 'risk', 'check', 'elsewhere'].map((k) => (k === 'risk' ? risk(f) : fact(k, k === 'twins' ? f.twins?.join(' · ') : f[k], ` class="${k}"`))))}</dl>
 <dl class="side">${lines([metBy(f), ...['mended', 'where', 'repeated', 'rule', 'cost', 'known_ref', 'no_picture', 'cause'].map((k) => (k === 'repeated' ? again(f) : fact(k, f[k])))])}</dl>
 <p>${stands(f.proof)}</p></div>
 ${f.evidence?.length ? `<div class="pictures">${lines(f.evidence.map((e) => shot(e, 300, 420, f.look?.[e])))}</div>` : ''}</div></details>`;
+  // what does not work, and what is not there and would have helped: read as one list, a hundred findings look like a hundred faults. What stops somebody is no wish
+  const isWish = (f) => f.kind === 'missing' && ['P2', 'P3'].includes(f.priority), absent = findings.filter(isWish), broken = findings.filter((f) => !isWish(f));
+  const sort = (title, list, says) => (list.length ? `<div class="sort"><h3 class="sub">${esc(r(title))} <small>${list.length}</small></h3>${says ? `<p class="lede">${esc(r(says))}</p>` : ''}
+<div class="rows">${lines(list.map(detail))}</div></div>` : '');
   part('found', findings.length ? `${findings.length > 3 ? `<form class="filter" hidden data-shown="${esc(r('shown', { n: '{n}', all: findings.length }))}" data-none="${esc(r('nothing_shown'))}" data-open="${esc(r('open_all'))}" data-close="${esc(r('close_all'))}">
 ${choice('weight', r('weight'), PRIORITIES.filter((p) => kinds('priority').includes(p)).map((p) => [p, say(`priority.${p}`)]))}
 ${choice('who', r('who'), kinds('who').map((w) => [w, w]))}
 ${kinds('area').filter(Boolean).length > 1 ? `${choice('area', r('area'), kinds('area').filter(Boolean).map((a) => [a, a]))}
 ` : ''}${choice('kind', r('kind'), kinds('kind').map((k) => [k, say(`kind.${k}`)]))}
 <button type="button">${esc(r('open_all'))}</button><output></output></form>` : ''}
-<div class="rows">${lines(findings.map(detail))}</div>` : `<p>${esc(r('none_found'))}</p>`, findings.length ? r(steps.length ? 'about.found_steps' : 'about.found') : '');
+${absent.length ? lines([sort('broken', broken), sort('absent', absent, 'absent_says')]) : `<div class="rows">${lines(findings.map(detail))}</div>`}` : `<p>${esc(r('none_found'))}</p>`, findings.length ? r(steps.length ? 'about.found_steps' : 'about.found') : '', findings.length);
 
   // tables: on a phone every row is a block, and its cells carry the name of their column
   const cell = (label, inside, more = '') => `<td role="cell" data-label="${esc(label)}"${more}>${inside}</td>`;
@@ -343,7 +362,7 @@ ${table('seats', ['person', 'ended', 'effort', 'ease', 'said'].map((k) => esc(g(
   // decisions
   part('decide', data.decisions.length ? `<ol class="pairs">${lines(data.decisions.map((d) => `<li><h3>${text(d.question)}</h3><div><p class="recommend"><span>${esc(r('recommend'))}</span> ${text(d.recommend)}</p>
 <dl>${fact('why', d.why)}
-${fact('otherwise', d.otherwise)}</dl><p>${stands('judgement')}</p></div></li>`))}</ol>` : '', r('about.decide'));
+${fact('otherwise', d.otherwise)}</dl></div></li>`))}</ol>` : '', r('about.decide'));
 
   // from hand to hand: the story, and right after it the table
   part('flow', main ? lines([`<div class="flow"><h3>${roles(main)}</h3>
@@ -357,7 +376,7 @@ ${line(main)}</div>`, ways.length ? `<div class="rows ways">${lines(ways.map((fl
   part('hands', data.handoffs.length ? table('hands', ['between', 'from', 'to', 'sees', 'back', 'arrived'].map((k) => esc(r(k))), data.handoffs.map((h) => lines([
     head(text(h.what)), cell(r('from'), text(h.from)), cell(r('to'), text(h.to)), cell(r('sees'), text(h.sees)), cell(r('back'), text(h.back)),
     cell(r('arrived'), `<span>${tag(h.result, say(`result.${h.result}`))}${h.proof ? ` ${stands(h.proof)}` : ''}${h.findings?.length ? ` ${numbers(h.findings)}` : ''}${h.why ? ` <span class="why">${text(h.why)}</span>` : ''}</span>`),
-  ]))) : '', r('about.hands'));
+  ]))) : '', r('about.hands'), data.handoffs.length);
 
   // with few parts a row for each role; with a map a row for each part, and what was found in it
   const how = (c) => `<span>${mark(`c-${c}`)}<span class="word">${esc(say(`covered.${c}`))}</span></span>`, look = (c) => ` class="c-${c} ${tone(c)}"`;
@@ -394,6 +413,13 @@ ${table('covered', [esc(r('role')), ...covered.parts.map((p) => text(p.title))],
     ])))),
   ]), overTime]));
 
+  // the circles and their papers: nothing where the run has no circles.json and the map has no papers
+  const circled = circlesPart(data, map, rounds, { r, esc, text, mark, tag, numbers, called, tableOf: table, cell, head });
+  if (circled) {
+    parts.find((p) => p.id === 'short').body += circled.line ? `\n${circled.line}` : '';
+    part('circles', circled.body, r('about.circles'), circled.n);
+  }
+
   // who tried what
   const tried = (s) => `<details id="try-${s.id}" class="${tone(s.status)}"><summary><span class="weight">${mark(s.status)}${esc(big(say(`status_of.${s.status}`)))}</span>
 <span class="name"><strong>${text(s.goal)}</strong>
@@ -417,7 +443,7 @@ ${s.evidence?.length ? `<div class="pictures">${lines(s.evidence.map((e) => shot
 <small>${rows.length ? `${esc(r('screens', { n: where.length }))}${ids.length ? '' : `, ${esc(r('round_ok'))}`}` : `${esc(r('round_not'))}: ${text(data.round_not[name])}`}</small>${ids.length ? ` ${numbers(ids)}` : ''}</div></li>`;
   };
   const acts = ACTS.map(act).filter(Boolean), gone = [...new Set((data.round ?? []).map((x) => `${x.screen} (${x.role})`))];
-  part('tried', lines([`<div class="rows">${lines(data.scenarios.map(tried))}</div>`, acts.length ? `<h3 class="sub">${esc(r('round'))}</h3>${gone.length ? `<p class="lede">${esc(r('round_screens'))}: ${gone.map(text).join(', ')}.</p>` : ''}<ul class="acts">${lines(acts)}</ul>` : '']), r('about.tried'));
+  part('tried', lines([`<div class="rows">${lines(data.scenarios.map(tried))}</div>`, acts.length ? `<h3 class="sub">${esc(r('round'))}</h3>${gone.length ? `<p class="lede">${esc(r('round_screens'))}: ${gone.map(text).join(', ')}.</p>` : ''}<ul class="acts">${lines(acts)}</ul>` : '']), r('about.tried'), data.scenarios.length);
 
   // runs beside each other
   if (runs.runs.length > 1) {
@@ -437,7 +463,7 @@ ${s.evidence?.length ? `<div class="pictures">${lines(s.evidence.map((e) => shot
   }
 
   // what works, what was not looked at, and by whom
-  part('keep', data.keep.length ? `<ul class="keep">${lines(data.keep.map((k) => `<li><p>${text(k.says ?? k)}</p>${k.proof ? stands(k.proof) : ''}</li>`))}</ul>` : '', r('about.keep'));
+  part('keep', data.keep.length ? `<ul class="keep">${lines(data.keep.map((k) => `<li><p>${text(k.says ?? k)}</p>${k.proof ? stands(k.proof) : ''}</li>`))}</ul>` : '', r('about.keep'), data.keep.length);
   const limits = [...data.boundaries, ...(data.not_tried ?? []).map((l) => `${l.what}: ${l.why}`), ...calendarOf(data).filter((l) => l.clock && l.not).map((l) => `${l.what}: ${l.not}`), ...['panel_not', 'work_not', 'cast_not', 'reading_not'].filter((k) => data[k]).map((k) => r(k, { why: data[k] }))];
   // a real place: what was stopped there, what the check made and what of it stayed, and whose pictures these may be
   const at = data.place;
@@ -460,6 +486,7 @@ ${s.evidence?.length ? `<div class="pictures">${lines(s.evidence.map((e) => shot
   const stays = staying.length ? `<div><h3>${esc(r('place.stays'))}</h3><ul>${lines(staying.map((s) => `<li>${s}</li>`))}</ul></div>` : '';
   parts.push(...real.parts({ esc, text, tag, named, table, cell, head }));
   part('method', lines([
+    `<dl class="facts">${lines([fact('facts.area', data.area), fact('facts.scope', data.scope), fact('facts.environment', data.environment), fact('facts.build', data.build)])}</dl>`,
     onReal,
     ...updates,
     `<div class="columns">${unopened}${stopped}${stays}${limits.length ? `<div><h3>${esc(r('not_checked'))}</h3><ul>${lines(limits.map((l) => `<li>${text(l)}</li>`))}</ul></div>` : ''}
@@ -474,21 +501,28 @@ ${s.evidence?.length ? `<div class="pictures">${lines(s.evidence.map((e) => shot
   part('pictures', pictures.size ? `<div class="gallery">${lines([...pictures.values()].map((p) => `<figure id="view-${p.n}"><svg role="img" aria-label="${esc(p.what)}" width="${p.width}" height="${p.height}" viewBox="0 0 ${p.width} ${p.height}"><use href="#pic-${p.n}"/>${p.looks.map(ring).join('')}</svg>
 <figcaption>${text(p.what)} <span>${byId.has(p.used[0]) ? [...new Set(p.used)].map((id) => text(id)).join(' ') : ''}</span></figcaption></figure>`))}</div>` : '');
 
+  // ---- what stands open, and what is one press away
+
+  // the large pictures come last: they are there for a page without a script, which cannot open one over the page
+  const open = [...(steps.length ? ['first'] : next.length ? ['plan'] : []), 'decide', 'short'], turnOf = (p) => (open.includes(p.id) ? open.indexOf(p.id) : p.id === 'pictures' ? 99 : p.id === 'plan' ? 10 : 11);
+  parts.sort((a, b) => turnOf(a) - turnOf(b));
+  const folds = (p) => turnOf(p) > 9 && turnOf(p) < 99, below = parts.find(folds);
+  const body = lines(parts.map((p) => `${p === below ? `<p class="rest">${esc(r('rest'))}</p>\n` : ''}${drawn(p, !folds(p))}`), '\n\n');
+
   // ---- the head
 
-  const mode = big(say(`mode.${data.mode}`)), passed = main?.passages.map(worst) ?? [];
+  const mode = big(say(`mode.${data.mode}`));
   const cover = lines([
     `<p class="kicker"><strong>${esc(mode)}</strong> <span>${esc(when(data.date, whole))}</span>${data.place ? ` <span>${esc(r(own.length ? 'on_own' : 'on_real'))}</span>` : ''}</p>`,
     `<h1>${text(data.project)}</h1>`,
-    main ? `<figure class="way"><ol class="n-${Math.min(main.stations.length, 9)}">${lines(main.stations.map((s, i) => `<li class="${passed[i] ?? 'last'} ${tone(passed[i])}"><span class="${tone(s.status)}">${mark(s.status)}</span>${text(s.role)}</li>`))}</ol>
-<figcaption><a href="#flow">${esc(arrived(main).said)}</a></figcaption></figure>` : '',
-    `<dl class="facts">${lines([fact('facts.area', data.area), fact('facts.scope', data.scope), fact('facts.environment', data.environment), fact('facts.build', data.build)])}</dl>`,
+    lead ? `<p class="lead">${text(lead)}</p>` : '',
+    data.scenarios.some((s) => s.status !== 'untested') ? `<p class="by">${esc(r('by'))}</p>` : '',
   ]);
 
   const holes = {
     lang: esc(words.language), dir: direction, title: esc(r('title', { project: data.project, mode: say(`mode.${data.mode}`), date: when(data.date, whole) })),
     skip: esc(r('skip')), contents: esc(r('contents')), close: esc(r('close')), cover,
-    nav: lines(parts.map((p) => `<li><a href="#${p.id}">${esc(p.title)}</a></li>`)), body: lines(parts.map((p) => p.html), '\n\n'),
+    start: parts[0].id, nav: lines(parts.map((p) => `<li><a href="#${p.id}">${esc(p.title)}</a></li>`)), body,
     pictures: lines([...pictures.values()].map((p) => `<symbol id="pic-${p.n}" viewBox="0 0 ${p.width} ${p.height}"><image width="${p.width}" height="${p.height}" href="${p.data}"/></symbol>`)),
   };
   const template = readFileSync(TEMPLATE, 'utf8').replace(/\r\n/g, '\n');

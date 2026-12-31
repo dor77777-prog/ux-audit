@@ -90,7 +90,7 @@ test('whoever has a shell of their own is told that nothing is stopped by its na
 });
 
 /** Every line of a page is paid for each time it is read, so whoever wants more takes something out. In bytes. */
-const LONGEST = { 'SKILL.md': 18800, 'connect.md': 7200, 'own-business.md': 10500, 'people.md': 6100, 'real.md': 11900, 'testers.md': 12600 };
+const LONGEST = { 'SKILL.md': 18800, 'circles.md': 7600, 'connect.md': 7200, 'own-business.md': 11150, 'people.md': 6100, 'real.md': 11900, 'testers.md': 12600 };
 test('a page does not grow by itself, and what a living system alone needs stands in its own page', () => {
   const of = (name) => pages.find((p) => path.basename(p) === name);
   for (const [name, most] of Object.entries(LONGEST)) {
@@ -113,6 +113,11 @@ test('the page of a business of the check is reached from every place where some
 test('the examples of a business are of no single kind: what the package is for is every system that holds many', () => {
   assert.doesNotMatch(own(), /מוסך|garage|mechanic/i);
   for (const l of ['he', 'en']) assert.doesNotMatch(readFileSync(path.join(SKILL, 'words', `${l}.json`), 'utf8'), /מוסך|מוסכ|garage|mechanic|מכונא/i, l);
+});
+
+test('where businesses order from each other the check only looks: the hold does not know such an order, so the page says it and the commands ask', () => {
+  assert.match(own(), /order, book, bid or write to another\*\*[^\n]*The hold does not know such an order[^\n]*only look[^\n]*copy[^\n]*`--apart`/);
+  for (const command of ['open', 'given']) assert.match(own(), new RegExp(`T space ${command} URL[^\\n]*--apart`), command);
 });
 
 test('the page of a business of the check names every reason that the tool takes, and no other', () => {
