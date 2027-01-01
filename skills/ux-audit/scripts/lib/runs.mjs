@@ -2,6 +2,8 @@
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { Problem, clock, isObject, readJson, writeJson, writeWhole } from './base.mjs';
+import { movedOf } from './calendar.mjs';
+import { keepGiven } from './given.mjs';
 import { known } from './known.mjs';
 import { changeLedger, inState, ledgerOf, lineOf, nextNumber } from './ledger.mjs';
 import { mapOf, waiting } from './map.mjs';
@@ -12,6 +14,7 @@ import { commitOf, dirtyOf, filesOf } from './repo.mjs';
 import { DRAFT } from './rules.mjs';
 import { isScreen } from './screens.mjs';
 import { auditsOf, metInWords, useInWords } from './use.mjs';
+import { gatherWords, saidIn } from './word.mjs';
 import { wordsOf } from './words.mjs';
 
 function draft(root, about) {
@@ -30,7 +33,7 @@ export function start(root, { mode, area, language }) {
   const spoken = language ?? settings.language;
   if (!spoken) throw new Problem('in which language does the person read? The one in which they asked: start --language he (or --language en). The people, the plan and the report speak it, and the next runs remember it');
   const words = wordsOf(spoken);
-  const git = commitOf(root), files = filesOf(root);
+  const git = commitOf(root), files = filesOf(root), real = gatherWords(home);
   const { run, number } = changeLedger(home, (ledger) => {
     ledger.counter += 1;
     const plain = `${now.stamp}-${mode}`;
@@ -44,10 +47,15 @@ export function start(root, { mode, area, language }) {
   writeWhole(path.join(run, 'plan.md'), `${words.get('plan').join('\n')}\n`);
   writeJson(path.join(run, 'run.json'), { ...about, opened: now.iso, asks: ASKS, branch: git?.branch ?? null, dirty: git ? dirtyOf(root) : {}, screens: (files ?? []).filter(isScreen) });
   writeJson(path.join(run, 'audit.json'), draft(root, about));
+  // the names of what the project says beforehand stand from the opening of the run; a file that cannot be read now is said by "given"
+  let given = null;
+  try { given = keepGiven(run, root, mapOf(home)?.avoid ?? [], { mode, before: runsOf(home).map((r) => r.folder).filter((f) => f !== run) }); } catch (error) { if (!(error instanceof Problem)) throw error; }
   const profile = path.join(home, 'project.md');
   if (!existsSync(profile)) writeWhole(profile, `${words.get('profile').join('\n')}\n`);
 
   const out = [`run: ${run}`, `number: ${number}`, `project.md: ${profile}`, `language: ${spoken}`, `commit: ${about.commit ?? 'none, this folder is not in git'}`, `next id: U${nextNumber(ledgerOf(home))} (take it with: audit.mjs id RUN)`];
+  if (real.length) out.push('real people use these addresses of this computer, as was said in an earlier run, and it holds in this one too: there one only looks, unless more was opened:', ...real.map((r) => `  ${r.origin} (${saidIn(r)})`), 'a place for trying by now? Only an open word takes it back: audit.mjs place URL --is trial --says "who said so, and where it stands"');
+  if (given) out.push(`UX-AUDIT.md says ${given.lines.length} things beforehand, each with a name: audit.mjs given`);
   if (last) out.push(`last run: ${path.join(home, 'runs', last.run)}`);
   for (const [title, state] of [['open', 'open'], ['accepted for now', 'accepted'], ['said to be fixed, look that it is', 'fixed'], ['do not raise again unless something new was seen', 'refused']]) {
     const rows = inState(before, state);
@@ -103,5 +111,5 @@ export function runsOf(home) {
 export function auditOf(folder) {
   const data = readJson(path.join(folder, 'audit.json'));
   if (!isObject(data)) throw new Problem(`${path.join(folder, 'audit.json')} holds one object`);
-  return data;
+  return movedOf(folder, data);
 }

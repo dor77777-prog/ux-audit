@@ -115,7 +115,12 @@ export function printOf(folder) {
 export const finding = (more = {}) => ({
   id: 'U1', title: 'כתוב נשמר ולא נשמר', kind: 'fault', priority: 'P1', who: 'מוקדנית', where: 'כרטיס קריאה, טלפון',
   happened: 'הקלידה מספר חסר, כתוב "נשמר", ואחרי רענון המספר הישן.', impact: 'מתקשרים למספר לא נכון.', state: 'new', proof: 'seen',
-  repeated: '2 מתוך 2', evidence: ['shots/S1-01.png'], fix: 'להראות שהשמירה נכשלה.', check: 'מספר חסר, ורואים הודעה.', cause: '', ...more,
+  repeated: '2 מתוך 2', evidence: ['shots/S1-01.png'], fix: 'להראות שהשמירה נכשלה.', check: 'מספר חסר, ורואים הודעה.', cause: '',
+  // whoever joins several notes says of each what happened there (`cases: undefined` is one that does not)
+  ...(Array.isArray(more.from) && more.from.length > 1 ? { cases: more.from.map((of) => ({ of: [of], says: `כך זה היה במקרה ${of}` })) } : {}),
+  // what a finding says for whoever mends it (mending.mjs): a rule only where its lack does not make it a suggestion; and these samples are each a thing of its own
+  before: 'מוקדנית, קריאה פתוחה', expected: 'המספר החדש נשאר', kept: 'stored', harm: 'המוקד, כל יום', apart: 'דוגמה: תקלה אחרת',
+  ...((more.priority ?? 'P1') <= 'P1' || (more.priority === 'P2' && [undefined, 'fault', 'hollow'].includes(more.kind)) ? { rule: 'README.md' } : {}), ...more,
 });
 
 export const scenario = (more = {}) => ({
@@ -142,7 +147,7 @@ export const audit = (more = {}) => ({
   summary: 'שמירה אחת מטעה.', models: [{ who: 'הבודקים', did: 'שיחקו את האנשים', model: 'Opus 5.6' }],
   boundaries: ['חשבוניות: בגרסה הבאה'], pretended: [], scenarios: [scenario()], findings: [finding()], handoffs: [],
   coverage: [{ role: 'מוקדנית', areas: { קריאות: 'played', חשבוניות: 'not' } }],
-  panel_not: 'בדיקה קטנה של הכלי, בלי סוכנים',
+  panel_not: 'בדיקה קטנה של הכלי, בלי סוכנים', second_not: 'בדיקה קטנה של הכלי', story_not: 'בדיקה קטנה של הכלי',
   round: [{ screen: 'כרטיס קריאה', role: 'מוקדנית', tried: Object.fromEntries(ACTS.map((a) => [a, 'ok'])) }],
   conclusions: [{ title: 'המערכת אומרת "נשמר" לפני שנשמר', says: 'כל שמירה מאשרת את עצמה.', findings: ['U1'] }],
   proposals: [{ title: 'אישור רק אחרי שמירה', gives: 'סומכים על מה שכתוב', how: 'המסך מחכה לתשובה', value: 3, effort: 'S', findings: ['U1'], first_step: 'שדה הטלפון' }],

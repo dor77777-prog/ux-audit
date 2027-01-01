@@ -44,7 +44,7 @@ export function judge(asked, place) {
     walk(json, '');
   } else if (body && /form-data; name=/i.test(body)) {
     for (const part of body.split(/\r?\n?--[^\r\n]+\r?\n?/)) { const m = /^[\s\S]*?form-data; name="?([^"\r\n;]*)"?[\s\S]*?\r?\n\r?\n([\s\S]*)$/i.exec(part); if (m) fields.push([m[1], m[2].slice(0, 2000)]); }
-  } else if (body && json === undefined && /^[^\s{[<]*=/.test(body)) fields.push(...new URL(`http://x/?${body.replaceAll('#', '%23')}`).searchParams);
+  } else if (body && json === undefined && /^(?!\[)[^\s{<=]*=/.test(body)) fields.push(...new URL(`http://x/?${body.replaceAll('#', '%23')}`).searchParams);
   /* the words by which a page says which of its acts is meant, in the address and in what is sent */
   const TELLS = /^(_?action|act|do|op|operation|cmd|command|task|intent|_?method|handler|event|function|func|wc-ajax|operationName|__EVENTTARGET)$/i;
   const query = [...url.searchParams];
@@ -292,6 +292,49 @@ export function judge(asked, place) {
   const isOn = (v) => v !== null && v !== undefined && !/^(0+([.,]0+)?|false|no|off|n|none|null|undefined|לא|)$/i.test(String(v).trim()), isYes = (v) => /^(true|1|yes|on|y|כן)$/i.test(String(v ?? '').trim());
   const PAYS = new RegExp(`^(${PAY}|paid|invoiced|charged|refunded|billed|settled)$`), SENDS = new RegExp(`^(${SEND}|sent|published|notified|alert|inform)$`);
   const isForm = !json && fields.length > 0;
+  /* A FIELD WHOSE OWN NAME IS AN ACT, in what comes in and in what asks: a word that is nothing but an act does when anything stands in it ({ delete: [18] }, closeCall: 18), and one that is a thing
+     as well (book, set, order) only when it is ticked, or when what is changed hangs on it. What says how, when or which (order_by, start_date, close_reason) is no act */
+  const ACTS2 = /^(delete|remove|destroy|erase|purge|wipe|update|insert|upsert|create|cancel|reopen|approve|reject|decline|assign|unassign|archive|unarchive|restore|publish|unpublish|toggle|enable|disable|activate|deactivate|merge|rename|revoke|void|resend|notify|remind|subscribe|unsubscribe|unlock|unblock|generate|execute|dispatch|fulfill|fulfil|overwrite|modify|attach|detach|reset|renew|clone|התחל|התחלת|סיים|סיום|פתח|פתיחת|סגור|סגירת|שלח|שליחת|מחק|מחיקת|עדכן|עדכון|אשר|אישור|בטל|ביטול)$/;
+  const BOTH2 = /^(accept|refund|append|clear|convert|duplicate|purchase|begin|finish|complete|set|save|send|confirm|submit|open|close|start|stop|end|book|reserve|order|buy|pay|charge|mark|move|copy|import|sync|run|issue|claim|take|hold|release|block|ban|lock|link|join|leave|switch|change|edit|add|put|make|register|transfer|ship|deliver|call|print|invite|share|forward|reply|post|pause|resume|apply|swap|patch|write)$/;
+  const HOW2 = /^(by|at|on|from|to|after|before|since|until|date|time|day|month|year|type|kind|statu|status|state|name|id|number|no|code|token|url|uri|link|path|page|view|key|method|mode|count|total|price|amount|sum|size|limit|offset|dir|direction|column|field|sort|only|reason|hash|challenge|secret|index|text|label|title|format|language|locale|version|nonce|signature|address|phone|mail|email|level|range|min|max|percent|rate|button|currency|charset|encoding)$/;
+  const WORK2 = 'call|ticket|case|order|task|job|appointment|booking|visit|invoice|receipt|quote|lead|deal|claim|reservation|shipment|delivery|shift|meeting|treatment|refund|payment|contract|repair|parcel|document|reminder|draft', DAY2 = '(shift|day|work ?day|work|break|register|till|drawer|clock|duty|attendance|משמרת|יום|עבודה|קופה|הפסקה|נוכחות)', isWork = (w) => new RegExp(`^(${WORK2})$`).test(w);
+  const actIn = (name, value, isTicked) => {
+    const all2 = wordsOf(name), from = all2.findIndex((w) => !/^(is|do|auto|also|and|then|should|please|want|btn|chk|cb|p)$/.test(w)), w = from < 0 ? [] : all2.slice(from), [first = '', second = ''] = w, last2 = one(w.at(-1) ?? ''), said = w.join(' '), v = String(value ?? '').trim();
+    if (!first || !isOn(value)) return false;
+    /* the clock of whoever works there: shift=start, clockIn, on_duty, open_day */
+    if (new RegExp(`^(time ?)?${DAY2}$|^punch$|^presence$`).test(said)) return /^(in|out|start|end|begin|finish|stop|open|close|on|כניסה|יציאה|התחלה|סיום)$/i.test(v) && !(v === 'on' && /^(register|day)$/.test(said));
+    if (/^(clock|punch|check) (in|out)$|^on (duty|shift)$/.test(said) || new RegExp(`^(start|begin|end|finish|open|close) ${DAY2}$`).test(said)) return isTicked(v);
+    if (w.length === 1) return ACTS2.test(first) || (BOTH2.test(first) && isTicked(v));
+    if ((/^(set|mark|change|move|update)$/.test(first) && /^(status|state|stage|as)$/.test(second)) || /^save as$|^send (sms|whatsapp|push|fax|message|notification)$/.test(said)) return true;
+    if (ACTS2.test(first) || /^(accept|refund|duplicate|clear|convert|finish|complete|begin)$/.test(first)) return !HOW2.test(last2) || last2 === 'id';
+    return BOTH2.test(first) && !HOW2.test(last2) && (isTicked(v) || (/^(open|close|start|stop|end|take|hold|release|mark|move|pay|confirm|submit|send)$/.test(first) && isWork(last2)));
+  };
+  /* { set: { status: 'closed' } }, { update: { ... } }, { deleteOrder: { id: 18 } }: the changes hang on the act. From a day to a day is none */
+  const actOver = (l) => isOn(l.value) && l.way.slice(0, -1).some((n) => { const w = wordsOf(n.replace(/^p_/, '')), [first = ''] = w; return (w.length === 1 ? ACTS2.test(first) || /^(set|unset|change|changes|patch|edit|write|save|send)$/.test(first) || /^updates$/.test(first) : ACTS2.test(first) && !HOW2.test(one(w.at(-1)))) && !/^(from|to|gte?|lte?|min|max|after|before|start|end|since|until)$/.test(wordsOf(l.name).join(' ')); });
+  /* WHAT STANDS BESIDE A PASSWORD. What remembers, proves and lets somebody in is of the sign-in; "sign in" and the words that join cut a name or a button in its parts, and each part is asked
+     whether it does something: start_shift_on_login, "Sign in and clock in". Of a part with "to" nothing follows: it says what for, or where */
+  const COMES = /^(device|browser|session|cookie|login|logon|log|logout|signin|signed|logged|password|pass|pwd|username|credential|remember|captcha|recaptcha|csrf|token|term|tos|eula|policy|privacy|condition|agreement|consent|otp|mfa|2fa|totp|passkey|biometric|webauthn|sso|js|fingerprint|human|robot)$/, isCompanion = (w) => w.some((x) => COMES.test(x) || COMES.test(one(x)) || COMES.test(x.replace(/s$/, '')));
+  const plainOf1 = (text) => text.replace(/(^| )(clock|punch|check)(in|out)(?= |$)/g, '$1$2 $3').split(' ').filter((x) => x && !/^(my|your|our|the|a|an|new|next|now|today|this|auto|please|is|do|\d+)$/.test(x)), isShift = (said) => /^(clock|punch|stamp) (in|out)$/.test(said) || new RegExp(`^(start|begin|end|finish|stop|open|close|resume|take) (cash )?${DAY2}$|^(close|end|finish) (cash )?${DAY2} (id|no|number)$`).test(said);
+  const isDeed = (text) => {
+    const w = plainOf1(text), [first = ''] = w, last1 = one(w.at(-1) ?? ''), said = w.join(' ');
+    if (isShift(said) || /^check in$|^on (duty|shift)$|^send .*(report|summary|sms|message|notification)$/.test(said)) return true;
+    /* "approve 18": one word of an act, and the number says on what */
+    if (w.length === 1 && /(^| )\d+( |$)/.test(text) && (ACTS2.test(first) || /^(close|open|accept|confirm|decline|finish|complete|start|ship|book|pay|release|mark)$/.test(first))) return true;
+    return w.length > 1 && !isCompanion(w) && (ACTS2.test(first) ? !HOW2.test(last1) : (/^(sign|place)$/.test(first) || BOTH2.test(first)) && isWork(last1));
+  };
+  /* device_start_shift, tokenCloseOrder: without the words of signing in only the plainest acts are looked for, for "cancel other sessions" is of the sign-in */
+  const doesBare = (w) => { const rest = w.filter((x) => !isCompanion([x])), last1 = one(rest.at(-1) ?? ''); return rest.length > 1 && rest.length < w.length && (/^(clock|punch) (in|out)$/.test(rest.join(' ')) || new RegExp(`^(start|begin|end|finish|stop|open|close|resume|take) ${DAY2}$`).test(rest.join(' ')) || ((ACTS2.test(rest[0]) || BOTH2.test(rest[0])) && isWork(last1))); };
+  const doesIn = (w) => doesBare(w) || ` ${w.join(' ')} `.replace(/ (log ?(in|on|out)|sign ?(in|on|out)|(logg|sign)ing in)(?= )/g, ' |').replace(/^ (session|auth|user session|credentials?) (?=\S+ \S)/, ' | ').split('|').some((part) => isDeed(part.trim()) || part.split(/ (?:and|then|plus|also|with|after|before|at|on|when|upon|while)(?= )/).some((x) => isDeed(x.trim())));
+  /* the same in the languages in which the order of the words is another one: something that is done, and a thing of the work. Some words say both */
+  const ABROAD = [['התחל|התחלת|להתחיל|פתח|פתיחת|לפתוח|סגור|סגירת|לסגור|סיים|סיום|לסיים|קח|קבל|קבלת|אשר|אישור|בטל|ביטול|צא|יציאה|חתימה|חתום', 'משמרת|קופה|יום|עבודה|הפסקה|הזמנה|קריאה|תור|משלוח|הגעה|מסמך|חוזה|טופס'], ['beginn\\p{L}*|start\\p{L}*|(er)?öffn\\p{L}*|schließ\\p{L}*|beend\\p{L}*', 'schicht|kasse|pause|dienst|arbeit|arbeitstag'],
+    ['commencer|démarrer|débuter|ouvrir|fermer|terminer|prendre', 'service|poste|caisse|journée|pause|commande|équipe'], ['iniciar|empezar|comenzar|abrir|cerrar|terminar|começar|fechar|encerrar|inizi\\p{L}*|apri\\p{L}*|chiud\\p{L}*', 'turno|caja|caixa|cassa|jornada|pausa|pedido'],
+    ['начать|открыть|закрыть|завершить', 'смену|кассу|день|заказ'], ['بدء|ابدأ|فتح|إغلاق|إنهاء', 'الوردية|وردية|المناوبة|الدوام|الصندوق']].map((pair) => pair.map((list) => new RegExp(`(^|[^\\p{L}])[והלבو]?ה?(${list})(?![\\p{L}])`, 'iu')));
+  const doesAbroad = (text) => { const t = String(text).replace(/_/g, ' ').replace(/(iniciar|inicie|iniciar la) ses(i[oó]n|s[aã]o)/gi, ' '); return /(^|[^\p{L}])ו?ל?(החתמ\p{L}*|החתם|להחתים|כניסה למשמרת|einstempeln|ausstempeln|pointer|fichar|timbrare?)(?![\p{L}])/iu.test(t) || /(^|[^\p{L}])[והלב]{0,2}(אישור|אשר|ביטול|בטל|מחיקה|מחיקת|מחק|סגירה|סגירת|סגור|דחייה|דחיית|דחה|קבלה|קבלת)( (?!ה?(קוד|שלב|תנאים))\p{L}+)? ?[#(]?\d+/u.test(t) || ABROAD.some((pair) => pair.every((x) => x.test(t))); };
+  /* the words of a button, or of a field that says what comes next. An address and a token are none */
+  const saysDeed = (value) => {
+    const t = String(value ?? '').trim(), w = wordsOf(t.replace(/[&+,;]/g, ' and ').replace(/[/|]/g, ' or '));
+    return t.length > 2 && t.length < 80 && !/^(https?:|\/)|^\S{30,}$/i.test(t) && (doesIn(w) || ` ${w.join(' ')} `.split(/ or(?= )/).some((part) => isShift(plainOf1(part.trim()).join(' ')) || (/\d/.test(part) && isDeed(part.trim()))) || / (and|then) (pay|buy|order|purchase|approve|subscribe|book|reserve)( now)? $/.test(` ${w.join(' ')} `) || doesAbroad(t));
+  };
   const doesBeside = (l) => {
     const words = wordsOf(l.name).map(one), v = String(l.value ?? ''), of1 = (list) => (list.some((w) => PAYS.test(w)) ? 'pay' : list.some((w) => SENDS.test(w)) ? 'send' : null), kind = of1(words);
     if (isForm && !v.trim()) return kind && (words.length === 1 ? /^(send|notify|pay|publish|charge|refund|remind)$/.test(words[0]) : words.some((w) => /^(save|submit|create|add|update|btn|button)$/.test(w))) ? kind : null;
@@ -1613,6 +1656,10 @@ export function judge(asked, place) {
     const isInk = (k) => has('signature|sign|signed|sig|ink|stroke|autograph|חתימה|חתימת|חתום', `${path}${line(wordsOf(k))}`), isShown = (k) => /^(url|src|placeholder|icon|logo)$/i.test(k) && !isInk(k) && !parts.some(isNumber) && has('image|img|thumb|thumbnail|avatar|resize', last)
       && query.every(([x]) => x === k || /^(w|h|q|width|height|size|quality|dpr|format|fm|fit|blur|name|alt|v)$/i.test(x));
     if (parts.some(isPicture1) || query.some(([k, v]) => (isPicture1(v || k) && !isShown(k)) || (isStrokes(v || k) && isInk(k)))) return say(false, 'write');
+    /* No product answers an act as an icon, a font or a picture, but a picture of one point; one that stands right under the number of a piece of work and is called by an act is none of its pictures */
+    const isMasked = /^(delete|remove|destroy|cancel|close|reopen|approve|reject|decline|confirm|submit|send|archive|complete|finish)\.\w+$/i.test(end1) && isNumber(parts.at(-2) ?? '') && has('call|ticket|case|order|task|job|appointment|booking|visit|invoice|quote|lead|deal|request|claim|reservation|shipment|delivery', line(wordsOf(parts.at(-3) ?? ''))) && parts.length < 7
+      && !isUnder('_next|static|assets|img|images?|icons?|fonts?|media|uploads?|files?|public');
+    if (isMasked && !matches(place.reads) && /\.(ico|woff2?|ttf|otf|png|jpe?g|svg|webp|avif|gif)$/i.test(end1)) return { ...judge({ ...asked, url: `${url.origin}${url.pathname.replace(/\.\w+$/, '')}${url.search}` }, place), what };
     if (/\.(mjs|jsx|tsx?|vue|svelte|ico|woff2?|ttf|otf|wasm)$/i.test(end1)) return say(true, 'read');
     const isPicture = /\.(png|jpe?g|svg|webp|avif|gif|mp4|webm|mp3)$/i.test(end1), isPaper = /\.(pdf|txt|csv|docx?|xlsx?|pptx?|zip|ics)$/i.test(end1);
     if ((isPicture || isPaper) && isUnder('_next|static|img|icons?|fonts?|sprites?|svg')) return say(true, 'read');
@@ -1627,6 +1674,12 @@ export function judge(asked, place) {
        address what it does at the bare one, so the dress is taken off and what stands beneath it is judged */
     const isDress = (pair) => { const [k, v = ''] = pair.split('='); return /^(_rsc|x-sveltekit-(invalidated|trailing-slash))$/i.test(plain(k)) || (/^_(data|routes)$/i.test(plain(k)) && /^(root|routes?|app)([/._-]|$)/i.test(plain(v))); };
     const beneath = (way, asks1 = url.search.slice(1)) => ({ ...judge({ ...asked, url: `${url.origin}${way || '/'}${asks1 ? `?${asks1}` : ''}` }, place), what });
+    /* What stands after a ";" in a step of the address is asked for as what stands after the "?": /orders;close=18. The number of a session, a version and an alphabet are nobody's question */
+    const joined1 = url.pathname.replace(/%3b/gi, ';');
+    if (joined1.includes(';')) {
+      const asks2 = [], bare2 = joined1.split('/').map((p) => { const [name, ...rest] = p.split(';'); asks2.push(...rest.filter((x) => x && !/^(jsessionid|phpsessid|sid|v|ver|version|charset|codecs|q)(=|$)/i.test(x))); return name; }).join('/');
+      return beneath(bare2, [...asks2, url.search.slice(1)].filter(Boolean).join('&'));
+    }
     const bareWay = url.pathname.replace(/\/(__data\.json|_payload\.(json|js)|q-data\.json|_root\.data)$/, '').replace(/(?<=[^/])\.(data|rsc|turbo_stream)$/, ''), bareAsks = url.search.slice(1).split('&').filter((p) => p && !isDress(p)).join('&');
     if (bareWay !== url.pathname || url.search.slice(1).split('&').some(isDress)) return beneath(bareWay, bareAsks);
 
@@ -1967,6 +2020,49 @@ export function judge(asked, place) {
     /* the clock of whoever is signed in: a record of pay */
     const ENDS = 'in|out|start|end|begin|finish|כניסה|יציאה|התחל|התחלה|סיים|סיום', isClock = (n) => /^(clock|time ?clock|punch|punch clock|attendance|presence|shift|work ?day|break|נוכחות|משמרת|הפסקה|שעון|שעון נוכחות)$/.test(n);
     const isClocked = lastTwo((n, before1) => at1(ENDS).test(n) && isClock(before1)) || (!isFiltered && lastTwo(isClock) && (asksFor(ENDS) || query.some(([k, v]) => !v && at1(ENDS).test(k)) || asksFor('a|act|action|do|op|cmd|dir|direction|type|kind|mode|event|סוג|פעולה|כיוון', ENDS)));
+    /* THE SAME TWO IN ONE NAME: "clock-in" says what "clock/in" says, and "start-shift" what "shift/start" does. `inTwo` asks both, `inTurn` also the other way round */
+    const halves = (n) => n.split(' ').map((_, i, all2) => [all2.slice(0, i).join(' '), all2.slice(i).join(' ')]).slice(1);
+    const inTwo = (test) => lastTwo(test) || ways.some((list) => list.length > 0 && !isTold(list) && halves(list.at(-1)).some(([a, b]) => test(b, a))), inTurn = (test) => inTwo(test) || ways.some((list) => list.length > 0 && !isTold(list) && halves(list.at(-1)).some(([a, b]) => test(a, b)));
+    const lastOf1 = (n) => one(n.split(' ').at(-1) ?? '');
+    const isPunched = inTwo((n, before1) => at1(ENDS).test(n) && isClock(before1) && !(/^break$/.test(before1) && /^(in|out)$/.test(n))) || lastTwo((n, before1) => /^punch$/.test(n) && isClock(before1)) || inTurn((n, before1) => /^(start|end|begin|finish|התחלת|סיום)$/.test(n) && (isClock(before1) || before1 === 'work'))
+      || inTwo((n, before1) => /^(in|out|כניסה|יציאה)$/.test(n) && /^(gate|door|barrier|turnstile|entrance|parking|שער|חניה|חניון)$/.test(before1));
+    /* a thing that is switched: said of it alone, on and off are an act. A brand may be called so, and a day off is a day */
+    const SWITCHED = '(maintenance|alarm|siren|light|lamp|lighting|heating|heater|boiler|cooling|air ?conditioning|air ?conditioner|ac|fan|pump|valve|sprinkler|irrigation|camera|recorder|sensor|motor|engine|machine|power|relay|shabbat|holiday|vacation|away|dnd|do not disturb|bot|autopilot|auto ?reply|auto ?responder|reply|responder|2fa|mfa|totp|debug|kiosk|queue|service|server|notification|push|sms|wifi|guest|delivery|pickup|ordering|shop|store|site|website|register|till|תחזוקה|אזעקה|תאורה|אור|אורות|חימום|מזגן|דוד|מצלמה|שבת|חופשה|בוט)s?( mode)?';
+    const isSwitched = lastTwo((n, before1) => /^(on|off|הדלק|כבה|דלוק|כבוי)$/.test(n) && !!before1 && before1 !== '#' && !/^(designer|vendor|label|manufacturer|sale|band|artist|movie|show)s?$/.test(before1)) || inTwo((n, before1) => /^(on|off)$/.test(n) && at1(SWITCHED).test(before1))
+      || (lastTwo((n) => at1(SWITCHED).test(n)) && (asksFor('on|off') || query.some(([k, v]) => !v && /^(on|off)$/i.test(k)) || asksFor('turn|switch|power|set', 'on|off|toggle')))
+      || lastTwo((n, before1) => /^open$/.test(n) && /^(shop|store|branch|restaurant|kitchen|register|till|clinic|office|kiosk|bar|counter|חנות|מסעדה|קופה)$/.test(before1)) || lastTwo((n, before1) => /^(record|arm|disarm|dim|mute)$/.test(n) && at1(SWITCHED).test(before1))
+      || (lastTwo((n) => /^(open|closed|busy|away|available|unavailable|active|inactive|paused|live|hidden|visible|public|private|enabled|disabled|full)$/.test(n)) && asksFor('set|apply|sure|really'));
+    /* at once, for everybody, or from the beginning: what is done so is done. Alone each of them is a page, and a password is set anew on a page of its own */
+    const isAtOnce = inTwo((n, before1) => /^now$/.test(n) && (/^(backup|back up|sync|import|export|scan|crawl|billing|payroll|index|cron|job|reminder|campaign|update|refresh)s?$/.test(before1) || (lastTwo((n1, b1) => n1 === n && b1 === before1) && FIRM.has(before1)))) || lastTwo((n) => /^go live$/.test(n)) || lastTwo((n, before1) => /^live$/.test(n) && /^(site|website|theme|campaign|version|release|draft)$/.test(before1))
+      || inTwo((n, before1) => /^(everyone|everybody|all (user|device|session|client|customer|worker|employee|member|guest|tenant|patient|student|driver)s|כולם)$/.test(n) && (FIRM.has(before1) || /^(log ?out|sign ?out|log ?off|sign ?off|kick|clear|sync|stop|lock|pause|resume)$/.test(before1)))
+      || inTwo((n, before1) => /^(reset|איפוס)$/.test(n) && /^(demo|db|database|data|sandbox|counter|stat|statistic|cache|system|server|device|printer|router|stock|inventory|queue|board|game|score|balance|point|quota|usage|setting|trial|everything|all|נתון|נתונים|הגדרות|מונה)$/.test(lastOf1(before1)));
+    /* one paper that becomes another, by the number of the first: a list of what waits to be ordered, and a report of how many became one, only show */
+    const PAPER1 = '(quote|quotation|estimate|offer|proposal|order|lead|deal|request|ticket|call|draft|cart|booking|reservation|appointment|inquiry|enquiry|opportunity|contract|invoice|receipt|customer|client|project|job|task|shipment|delivery|case|subscription|bill|prospect|sales order|purchase order|work order)s?', TURNS = new RegExp(`^${PAPER1} (to|2|into) ${PAPER1}$`);
+    const isTurning = ways.some((list) => !isTold(list) && ((which && (TURNS.test(list.at(-1) ?? '') || (list.at(-1) === '#' && TURNS.test(list.at(-2) ?? '')) || (new RegExp(`^(to|into) ${PAPER1}$`).test(list.at(-1) ?? '') && list.slice(0, -1).some((n) => at1(PAPER1).test(n)))))
+      || (/^(to|into)$/.test(list.at(-2) ?? '') && list.at(-3) === '#' && at1(PAPER1).test(list.at(-1) ?? ''))));
+    /* gives out the next number of a line, or the next piece of work to whoever asks. Which one is meant is not said: that is why it takes one */
+    const WAITS = '(queue|line|ticket|turn|number|waiting (room|list)|תור|תורים)s?';
+    const isTaken = inTwo((n, before1) => /^(take|pull|grab|draw|pop|קח|קחי)$/.test(n) && at1(`${WAITS}|(lead|call|case|order|job|task|shift|parcel|delivery|visit)s?`).test(before1)) || inTwo((n, before1) => /^next$/.test(n) && /^(lead|call|case|patient|customer|client|visitor|candidate|applicant|turn|pick|picking)s?$/.test(before1))
+      || (!which && lastTwo((n) => /^(get|draw|issue|print|pull|take|grab)( me)?( a| the)?( next)? (number|ticket|turn)$/.test(n))) || ways.some((list) => list.at(-1) === 'new' && (/^(number|turn)$/.test(list.at(-2) ?? '') || (/^(ticket|number|turn)s?$/.test(list.at(-2) ?? '') && /^(queue|line|kiosk|waiting room)$/.test(list.at(-3) ?? ''))));
+    /* somebody by their name, where no number stands: a word that nobody knows as a page */
+    const isSomebody = (n) => n !== '#' && n.split(' ').length < 4 && n.split(' ').every((w) => w.length > 1 && !isKnown(w) && !HOW.has(w) && !isFirm(w) && !DIRECT.has(w) && !SOFT.has(w) && !DOUBTS.has(w) && !/^(us|me|everyone|instagram|facebook|twitter|tiktok|youtube|linkedin|pinterest|telegram|threads|header|footer|hero|banner|sidebar|nav|navigation|editor|builder|explorer|chain|quote|faq|friend|colleague|here|start|landing)$/.test(w));
+    const isOnPerson = ways.some((list) => list.length > 1 && list.length < 4 && !isTold(list) && /^(follow|block|ban|mute|invite|friend|befriend)$/.test(list.at(-2)) && isSomebody(list.at(-1)));
+    /* A TEST THAT GOES OUT by what carries messages: it arrives */
+    const CARRIES = '(sms|e ?mail|mail|whatsapp|push|webhook|hook|smtp|slack|telegram|printer|fax|notification|alarm|siren|bell|speaker|מייל|מסרון|מדפסת)';
+    const isTried = lastTwo((n, before1) => /^(test|ping)( (message|e?mail|sms|notification|page|print|event|call))?$/.test(n) && at1(`([^ ]+ )?${CARRIES}s?|messages?`).test(before1)) || inTwo((n, before1) => /^(test|ping)$/.test(n) && at1(`${CARRIES}s?`).test(before1)) || inTwo((n, before1) => at1(CARRIES).test(n) && before1 === 'test');
+    /* TO WHOM. An address of mail or a phone in the question looks for somebody in a list and says who asks at the door of a guest. Beside a word that sends, a paper of one number, a report or an
+       export it says where that goes, and so it does under a name that says "to" wherever one thing is meant */
+    const isReach = (v) => v.split(/[,;]\s*|\s+/).filter(Boolean).every((x) => /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(x) || (isPhone(x) && /^([+0*]|972)/.test(x) && !DAY.test(x))), nameOf1 = (k) => wordsOf(k).join(' '), ofName = ways[0].filter((n) => n !== '#'), endName = ofName.at(-1) ?? '', isOne1 = steps.some((s) => s.id) || pairs.some((pair) => picks(pair) && !isReach(pair[1]));
+    const SENDS1 = /^(re)?(share|send|forward|e?mail|sms|whatsapp|fax|invite|notify|deliver|שלח|שתף|שליחה|שיתוף)$/, sendsBy = endName.split(' ').some((w) => SENDS1.test(w)) && (isOne1 || !/^(e?mails?|sms|whatsapp|fax)$/.test(endName)), isGivenOut = ways[0].some((n) => /^(reports?|exports?|דוחות|דוח|ייצוא)$/.test(n)) && !/^(reports|exports|דוחות)$/.test(endName) || /^(export|print|pdf|statement|הדפסה|דף חשבון)$/.test(endName);
+    const isPaper1 = isOne1 && /^(invoice|receipt|document|doc|quote|quotation|estimate|proposal|contract|agreement|statement|bill|certificate|payslip|waybill|file|report|חשבונית|חשבוניות|קבלה|קבלות|מסמך|מסמכים|הצעה|הצעות|חוזה|חוזים)$/.test(one(ofName.filter((n) => !/^(pdf|print|preview|download|view|share|send|הדפסה)$/.test(n)).at(-1)?.split(' ').at(-1) ?? ''));
+    const isAddressed = !/(^| )(new|compose|create|write|draft|edit|חדש|חדשה)$/.test(endName) && pairs.some(([k, v]) => {
+      if (!v || !isReach(v)) return false;
+      const n = nameOf1(k);
+      if (/^(subscribe|notify|invite|share|send|resend|forward|remind)$/.test(n)) return true;
+      if (/^((e ?mail|send|share|forward|deliver|report) ?)?to( (e ?mail|mail|phone|address))?$|^(mail ?to|recipients?|cc|bcc|addressee|נמען|נמענים|אל)$|^(friend|recipient|receiver)s? (e ?mail|mail|phone)$/.test(n)) return isOne1 || sendsBy || isGivenOut;
+      /* a report of calls is looked through by a phone, and a letter to many carries the mail of each reader in its links to an article */
+      return /^(e ?mail|mail|phone|mobile|tel|whatsapp|sms|fax|מייל|דואל|טלפון|נייד|וואטסאפ)( (address|number))?$/.test(n) && (sendsBy ? !isTold(ways[0]) || (isOne1 && SENDS1.test(endName)) : !isTold(ways[0]) && (isPaper1 || (isGivenOut && !/^(phone|mobile|tel|טלפון|נייד)/.test(n)))) && !pairs.some(([x, y]) => y && WHO.test(x));
+    });
     /* AN ACT IN ONE LETTER OR A NUMBER, on that one: only the letters by which something is shown go. "m" is a month beside a year, and with somebody and in a report */
     const isLetter = pairs.some(namesIt) && (pairs.some(([k, v]) => /^(a|act|action|do|op|oper|cmd|command|mode|m|פעולה)$/i.test(k) && /^\p{L}{1,2}$/u.test(v) && !/^(v|vw|vi|e|ed|s|sh|l|li|ls|p|pr|n|nw|i|f|h|q|en|he|ar|ru|צ|ע|ה)$/i.test(v)) || pairs.some(([k, v]) => /^(a|do|m)$/i.test(k) && /^\d{1,2}$/.test(v) && v !== '0' && !isHolder && !query.some(([x]) => /^(y|year|d|day)$/i.test(x)))
       || (DATES.test(thing1) && thing1 !== 'invoice' && pairs.some(([k, v]) => /^[dx]$/i.test(k) && isSaidYes(v)))) || (script && DATES.test(thing1) && query.length === 1 && /^[dx]$/i.test(query[0][0]) && /^\d{1,12}$/.test(query[0][1]));
@@ -1990,7 +2086,9 @@ export function judge(asked, place) {
     /* That a paper was printed, and how often. "print=1" opens it for printing, and beside the page for printing "copies" says how many are shown there */
     const ofOne = itsOwn || (isPicture && isWhich(end1.replace(/\.\w+$/, ''))) || (steps.at(-2)?.id && !isMany(wordsIn(steps.at(-1).t ?? '').at(-1) ?? '')), isSheet = /^(print|pdf|preview|label|download|הדפסה|להדפסה)$/.test(wordsIn(end1).at(-1) ?? '');
     const isPrintSaid = ofOne && pairs.some(([k, v]) => v && !isOff(v) && ((/^(prints|printed|printed at|print count|printcount|print counter|reprint|reprinted|הודפס|הודפסה|הדפסות)$/.test(wordsOf(k).join(' ')) && !isSheet) || (/^(copies|עותקים)$/i.test(k) && !isSheet) || (/^print$/i.test(k) && /^([2-9]|\d{2,}|done|ok|\d{4}-\d\d.*)$/i.test(v))));
-    const together = [(byFrame || isTurned || isLatin || isComing || isNext || isClocked || isLetter) && ['set', 'state'], isDrawn && ['set', 'signature'], isPrintSaid && ['set', 'printed'], written1 && ['set', 'field'], isAnswered && ['set', 'answer'], rings && ['send', 'call'], opensDoor && ['set', 'open'], buys && ['pay', 'order'], isOriginal && ['set', 'original'], isTaking && ['set', 'taken'], isZ && ['set', 'day']].filter(Boolean);
+    /* an answer to what was sent to somebody, and a basket of theirs that is given up: /r/abc123/yes, /cart/18/abandon. "no" is a language as well, so it needs a word that asks */
+    const isReplied = parts.length > 1 && parts.length < 6 && (isNumber(parts.at(-2)) || /^(?=.*\d)(?=.*[a-z])[\w-]{5,}$/i.test(parts.at(-2))) && (/^(yes|maybe|כן|אולי|abandon)$/i.test(end1) || (/^(no|לא)$/i.test(end1) && has('r|rsvp|a|answer|reply|confirm|confirmation|invite|invitation|attend|attendance|appointment|booking|visit|survey|vote|feedback|approval|reservation', line(wordsOf(parts.at(-3) ?? '')))));
+    const together = [(isReplied || byFrame || isTurned || isLatin || isComing || isNext || isClocked || isPunched || isSwitched || isAtOnce || isTurning || isTaken || isOnPerson || isTried || isLetter) && ['set', 'state'], isDrawn && ['set', 'signature'], isPrintSaid && ['set', 'printed'], written1 && ['set', 'field'], isAnswered && ['set', 'answer'], rings && ['send', 'call'], isAddressed && ['send', 'to'], opensDoor && ['set', 'open'], buys && ['pay', 'order'], isOriginal && ['set', 'original'], isTaking && ['set', 'taken'], isZ && ['set', 'day']].filter(Boolean);
 
     /* what a form writes of the one that is meant, and what the dress of a request makes of it, and an order to the store of data itself */
     const wrote = itsOwn && pairs.some(([k, v]) => /^(notes?|remarks?|comment|description|address|phone|mobile|content|body|text|amount|sum)$/i.test(k) && v && (!isWhich(v) || /^(amount|sum)$/i.test(k)));
@@ -2108,12 +2206,18 @@ export function judge(asked, place) {
 
   /* coming in: by its exact form. The last part of the address says it, or the form asks for a name and a password and for nothing else */
   const keys = fields.map(([k]) => k), keyWords = keys.map((k) => wordsOf(k.replace(/^.*\$/, '')).filter((w) => !/^(txt|tb|input|ctl\d+|customer|x)$/.test(w)).join(' '));
-  const tail = parts.filter((p) => !/^\(.*\)$/.test(p)).slice(-2).map((p) => line(wordsOf(p.replace(/\.(php|aspx?|jsp|html?)$/i, ''))).trim()), end = tail.at(-1) ?? '', before = tail.length > 1 ? tail[0] : '';
-  const IN = 'log ?in|sign ?in|wp login|logon|sign ?on|authenticate|session new', OUT = 'log ?out|sign ?out|end session';
-  const newWord = keyWords.some((w) => /^(new|confirm|repeat|current|old) ?pass|^pass(word)?( |_)?(\d|confirm|confirmation|again|repeat)|^pass\d$|^new password|register/.test(w));
+  const tail = parts.filter((p) => !/^\(.*\)$/.test(p)).slice(-2).map((p) => line(wordsOf(p.replace(/\.(php|aspx?|jsp|html?|json)$/i, ''))).trim()), end = tail.at(-1) ?? '', before = tail.length > 1 ? tail[0] : '';
+  const IN = 'log ?in( post)?|sign ?in|wp login|logon|sign ?on|authenticate|session new', OUT = 'log ?out|sign ?out|end session';
+  /* "register" that is not ticked opens no account, and neither does a device that is kept */
+  const newWord = keyWords.some((w, i) => /^(new|confirm|repeat|current|old) ?pass|^pass(word)?( |_)?(\d|confirm|confirmation|again|repeat)|^pass\d$|^new password/.test(w) || (/register/.test(w) && !/device|browser|(open|close|cash) register|register ?(id|no|number)$/.test(w) && isOn(fields[i][1]) && !leaves.some((l) => /^register$/i.test(l.name) && /^(device|browser)$/i.test(l.way.at(-2) ?? ''))));
   const secret = keyWords.filter((w) => /^(pass(word|wd|phrase)?|pwd|storefront password)$/.test(w)).length;
+  const isToldIn = (t) => new RegExp(`^((user|account|customer|member|auth|ajax) )?(${IN})$`).test(line(wordsOf(t)).trim());
   /* a page may say "delete" of the session that ends: POST /sign_out with _method=delete */
-  const comesTold = told.every((t) => (/^delete$/i.test(t) && method === 'DELETE' && new RegExp(`^(${OUT})$`).test(end)) || new RegExp(`^(${IN}|${OUT}|password|storefront password)$`).test(line(wordsOf(t)).trim()));
+  const comesTold = told.every((t) => (/^delete$/i.test(t) && method === 'DELETE' && new RegExp(`^(${OUT})$`).test(end)) || new RegExp(`^(${IN}|${OUT}|password|storefront password)$`).test(line(wordsOf(t)).trim())
+    || (secret > 0 && new RegExp(`^(${IN})$`).test(end) && /^(default|submit|next|continue|proceed|validate)$/i.test(t))
+    /* the envelope of JSON-RPC names the calling itself, and a product that has one address for all says "user.login" */
+    || (secret > 0 && new RegExp(`^(${IN})$`).test(end) && /^((log|sign) ?in to (your|my|the) account|התחבר|התחברות|להתחבר|כניסה|היכנס|כניסה למערכת|anmelden|einloggen|connexion|se connecter|iniciar sesi[oó]n|iniciar sess[aã]o|entrar|acceder|ingresar|accedi|войти|вход|تسجيل الدخول|دخول|inloggen|logga in|log ind|logg inn|zaloguj( się)?|giriş( yap)?)$/i.test(t.trim()))
+    || (/^call$/i.test(t) && fields.some(([k]) => k === 'jsonrpc') && new RegExp(`^(${IN})$`).test(end) && keyWords.some((w) => /(^| )(pass(word|wd|phrase)?|pwd)$/.test(w))) || (secret === 1 && isToldIn(t)));
   const setting = has('setting|config|configuration', path);
   /* A visitor who signs in at the gate, a worker at the clock, a thing that is signed out: a record of the product, and not the person of the check coming in.
      Whoever sends a password is that person, whatever the address calls them, and so is whoever goes out and names nobody */
@@ -2123,28 +2227,107 @@ export function judge(asked, place) {
   const WHO = '(user|user ?name|login|log|usr|email|mail|e ?mail|phone|mobile|identifier|id number|tz|user (name|email|login|phone))', WITH = '(remember( ?me)?|csrf( token)?|csrfmiddlewaretoken|token|authenticity token|request verification token|redirect( to| url)?|return( to| url)?|next|callback ?url|json|grant type|client id|scope|submit|commit|lang|locale|form type|utf8|viewstate( generator)?|eventvalidation|eventtarget|eventargument|lastfocus|woocommerce login nonce|wp http referer|testcookie|btn( \\w+)?|button|rememberme)';
   /* At a door that is known as one (/login, /api/auth/sign-out) nobody has to say more. Elsewhere, and when a card, a room or a number stands beside, it may be a clock, a key that is taken
      or a day of work that ends: there only whoever shows a secret comes in, and going out names nothing */
-  const atDoor = /^(|api|rest|json|web|site|public|v ?\d+|auth|oauth\d?|identity|security|account|user|customer|member|admin|session|method|portal|my|me|app|client|staff|store|shop|employee|worker|student|patient|teacher|parent|driver|agent|manager|owner|partner|supplier|buyer|seller|[a-z]{2}( [a-z]{2})?)$/.test(before);
+  const DOOR = /^(|api|rest|json|web|site|public|v ?\d+|auth|oauth\d?|identity|security|account|user|customer|member|admin|session|method|portal|my|me|app|client|staff|store|shop|employee|worker|student|patient|teacher|parent|driver|agent|manager|owner|partner|supplier|buyer|seller|[a-z]{2}( [a-z]{2})?)$/, ROAD = /^(courier|rider|technician|operator|cashier)$/, atDoor = DOOR.test(before);
   /* A signature shows who comes in when a key made it. One that is drawn or typed is what somebody leaves at a desk, for a parcel or under a paper, whatever stands beside it */
   const signs = fields.filter(([k, v], i) => /(^| )signature$/.test(keyWords[i]) && String(v).trim()).map(([, v]) => v), isLeft = () => (!secret && !keyWords.some((w) => /^(authenticator data|client data json)$/.test(w)) && !signs.every(isKeyed)) || fields.some(([, v], i) => isPicture1(v) || ((!secret || /(^| )(signature|sign|sig)( |$)/.test(keyWords[i])) && isStrokes(v)));
-  const shows = !!secret || signs.length > 0 || saysWho.some((w) => /(^| )(pass(word|wd|phrase|code)?|pwd|pin|otp|code|token|credential|assertion)$/.test(w) && !/^(refresh|csrf)/.test(w));
+  const shows = !!secret || signs.length > 0 || fields.some(([k, v]) => k === 'type' && v === 'PasswordCallback') || saysWho.some((w) => /(^| )(pass(word|wd|phrase|code)?|pwd|pin|otp|code|token|credential|assertion)$/.test(w) && !/^(refresh|csrf)/.test(w));
   const isIn = shows || (atDoor && saysWho.every((w) => new RegExp(`^(${WHO}|${WITH})$`).test(w)));
   const isOut = saysWho.every((w) => new RegExp(`^(${WITH}|refresh ?token|id token( hint)?|device( id| token)?|all( devices| sessions)?|everywhere|global|logout|post logout redirect uri|state)$`).test(w)) && (atDoor || (/log ?out$/.test(end) && !saysWho.length));
+  /* WHAT GOES ALONG WITH A PASSWORD. What remembers, proves, leads on and says from where is known, and a name that nobody knows only says something. An act, and a record of the work with what is
+     to become of it, are neither: they are held and named. In a business of the check a day of work that begins is of its own people, and a record is judged as any other */
+  const besideIn = () => {
+    const isButton = (w) => /^((.* )?(commit|submit|button|btn)|btn .*|action|op|do|log ?in|sign ?in|send|go|ok|enter|save|continue|next|then|after|also|sub|(next|sub) (action|step)|mode|step|flow|purpose|event|(op|action|btn) ?\d|acci[oó]n|a[cç][aã]o|azione|aktion|פעולה|действие|إجراء)$/.test(w.join(' '));
+    /* "session[save]", "device.register": one word in the box of the sign-in is said of the sign-in, unless it is told of which record */
+    const isOfBox = (l, w, v) => w.length === 1 && l.way.length > 1 && /^(create|start|open|save|keep|store|persist|register|refresh|renew|extend|end|close|submit|send|set|update|accept|confirm|link|add|switch|change)$/.test(w[0]) && !/^\d{2,}$|^[2-9]$/.test(v) && isCompanion(wordsOf(l.way.at(-2)));
+    /* A field is judged by its own name: the box in which it stands excuses nothing. A button has no value, or its own words, and a form sends it so; in JSON nothing is nothing */
+    /* the basket of a guest that is joined, a notice, a cache, what was seen last: a product sends it with every sign-in, and it touches nobody else */
+    const isOwn1 = (w) => /^((merge|sync|transfer|restore|keep|load|join|combine|save|import|move) (my |the )?((guest|anonymous|local|old|session) )?(cart|basket|bag|wishlist|favou?rites?)|(link|switch) accounts?|(enable|allow|activate) ((push|browser|desktop|web) )?(notifications?|push)|(open|close) (popup|modal|dialog|in app|app)|(clear|reset|renew|update) cache|update last seen)$/.test(w.join(' ')) || (secret > 0 && /^((auto )?sync|renew|reset)$/.test(w.join(' ')));
+    const isActing = (l) => {
+      const w = wordsOf(l.name).filter((x, i) => i || !/^(btn|button|cmd|chk|cb|txt)$/.test(x)), v = String(l.value ?? '').trim(), on = isOn(l.value), bare = isForm && !v, /* an hour is of a clock, unless the other end of the stay stands beside it */ stays = /^check ?(in|out)$/.test(w.join(' ')) && (!/[T ]\d/.test(v) || ['in', 'out'].every((end) => leaves.some((x) => new RegExp(`^check ?${end}$`).test(wordsOf(x.name).join(' '))))), isDay = (w.includes('day') || stays) && (DAY.test(v) || /^(sun|mon|tues|wednes|thurs|fri|satur)day$/i.test(v));
+      if (!on && !bare) return false;
+      if (on && isButton(wordsOf(l.name)) && saysDeed(v)) return true;
+      if (bare && !w.some((x) => isWork(one(x)) || new RegExp(`^${DAY2}$`).test(x)) && !/^(clock|punch) ?(in|out)$/.test(w.join(' '))) return false;
+      if (/^update last (log ?in|sign ?in|visit|activity)$/.test(w.join(' ')) || (l.way.length === 1 && isYes(l.value) && isOwn1(w))) return false;
+      /* which ones, whose, or an hour: that is told of an act, and of no wish about the sign-in */
+      if (on && ((/^(auto )?sync$/.test(w.join(' ')) && !isYes(l.value)) || /^(link|connect|unlink|disconnect) \S.* accounts?$/.test(w.join(' ')) || (/^check ?out$/.test(w.join(' ')) && DAY.test(v) && !stays))) return true;
+      if (isCompanion(w) || bare) return !isDay && doesIn(w);
+      if (isOfBox(l, w, v)) return false;
+      return actIn(l.name, l.value, isYes) || actOver({ ...l, way: l.way.filter((n, i) => i === l.way.length - 1 || !isCompanion(wordsOf(n))) }) || (isYes(l.value) && /^(newsletter|mailing list)$/.test(w.join(' '))) || (!isDay && doesIn(w)) || (isYes(l.value) && doesAbroad(l.name));
+    };
+    /* whoever drives, rides or answers gets work from others from the moment they say that they are there */
+    const onRoad = has('driver|courier|rider|messenger|agent|technician|operator|dispatcher|vehicle|extension|queue', `${path}${leaves.filter((l) => isOn(l.value)).map((l) => line(wordsOf(l.name)).replace(/ user agent /, ' ')).join('')}`);
+    const isThere = (l) => onRoad && /(^| )(statu|status|presence|availability)$/.test(wordsOf(l.name).map(one).join(' ')) && /^(online|available|ready|on[ _-]?duty|working|זמין|זמינה)$/i.test(String(l.value ?? '').trim());
+    const does = place.space ? [] : leaves.filter((l) => !TELLS.test(l.name) && (isActing(l) || isThere(l)));
+    const boxes = new Map();
+    for (const l of leaves) if (l.way.length > 1) { const at = `${l.way.slice(0, -1).join('.')} ${l.box}`; boxes.set(at, [...(boxes.get(at) ?? []), l]); }
+    const isNumbered = (l) => isOn(l.value) && (/^_?((uu|gu)?id|pk|no|num|number)$/i.test(l.name) || fieldOf(l.name).isId), isState = (l) => isOn(l.value) && /(^| )(statu|stage|done|closed|paid|open|active|role|permission|balance)$/.test(wordsOf(l.name).map(one).join(' '));
+    const TOOLS = /^(device|browser|session|captcha|challenge|credential|client|app|application|platform|scope|realm|domain|connection|provider|identity|auth|sso|language|locale|timezone|country|terminal|station|printer|meta|metadata|context|info|widget|form|page|flow|attempt|experiment|variant|campaign|analytic|tracking|request|interaction|correlation|system|environment|config)$/;
+    const records = [...boxes.values()].filter((list) => {
+      const own1 = list[0].way.slice(0, -1).map((n) => wordsOf(n).map(one).filter((w) => !BOX.test(w)).at(-1)).filter(Boolean).at(-1) ?? '';
+      if (!own1 || /^(attribute|variable|option)$/.test(own1) || TOOLS.test(own1) || !list.some(isNumbered) || list.some((l) => /pass|pwd/i.test(l.name) && isOn(l.value))) return false;
+      return PARENT.test(own1) || PERSON.test(own1) || VISITOR.test(own1) ? list.some(isState) : list.some((l) => isOn(l.value) && !isNumbered(l)) || leaves.some((l) => isOn(l.value) && l.way.length > list[0].way.length && list[0].way.slice(0, -1).every((n, i) => l.way[i] === n));
+    }).flat().filter((l) => isOn(l.value));
+    const isEnd = (l) => /^(open(ed)?|closed?|cancell?ed|done|paid|ready|approved|rejected|declined|completed?|finished|shipped|delivered|confirmed|accepted|arrived|started|in[ _-]progress|סגור|סגורה|פתוח|פתוחה|בוצע|שולם|מבוטל)$/i.test(String(l.value).trim());
+    /* the same laid flat: orderId=18&status=closed */
+    const home = leaves.find((l) => isOn(l.value) && /^(pass(word|wd|phrase)?|pwd)$/.test(wordsOf(l.name).join(' ')))?.way.slice(0, -1).join('.'), flat = leaves.filter((l) => l.way.length === 1 || l.way.slice(0, -1).join('.') === home), become = flat.filter((l) => isOn(l.value) && !isCompanion(wordsOf(l.name)) && (/(^| )(statu|stage|done|closed|paid)$/.test(wordsOf(l.name).map(one).join(' ')) || (/(^| )state$/.test(wordsOf(l.name).join(' ')) && isEnd(l))));
+    /* "id" alone may be whoever comes in: it is a record where what stands beside it says what became of it */
+    const ABROAD1 = /^(заказ|pedido|orden|ordine|bestellung|auftrag|commande|הזמנה|קריאה|תור|משלוח|طلب)$/, ended = flat.filter((l) => isOn(l.value) && /^(статус|estado|stato|statut|סטטוס|מצב|الحالة)$/.test(wordsOf(l.name).join(' ')));
+    /* the number of a till says where somebody works. What is in it, its report and its state say that it is opened or closed */
+    const isTill = (l) => isOn(l.value) && /^(cash )?(register|till|drawer)( (id|no|number))?$/.test(wordsOf(l.name).join(' ')), atTill = flat.some(isTill) || has('cashier|till|register|drawer', path), isCash = (l) => isOn(l.value) && (/^(opening|closing|starting|ending|initial) (cash|float|balance|amount)$|^z ?report$/.test(wordsOf(l.name).join(' ')) || (atTill && /^(float|cash|amount|cash (count|float|amount|balance|in drawer)|counted( cash)?)$/.test(wordsOf(l.name).join(' '))));
+    const till = [...flat.filter(isCash), ...(flat.some(isTill) ? [...new Set([...become.filter(isEnd), ...flat.filter((l) => (/^(mode|type|action type|state|status)$/.test(wordsOf(l.name).join(' ')) && /^(open|close)(ed|d)?$/i.test(String(l.value).trim())) || (isYes(l.value) && /^(is )?(open|close)(ed|d)?$/.test(wordsOf(l.name).join(' '))))])] : [])], foreign = ended.length ? [...flat.filter((l) => isOn(l.value) && ABROAD1.test(wordsOf(l.name).join(' '))), ...ended] : [];
+    const of1 = flat.filter((l) => isOn(l.value) && ((fieldOf(l.name).isId && isWork(fieldOf(l.name).kind.split(' ').at(-1))) || (isWork(wordsOf(l.name).map(one).join(' ')) && /^\d+$/.test(String(l.value).trim())) || (/^id$/i.test(l.name) && /^\d+$/.test(String(l.value).trim()) && become.some(isEnd))));
+    /* whoever leads named it with its value, as every field that is opened: a product may send it with each sign-in. What pays, sends or erases is not opened so, and no record */
+    const saysAll = (l) => isButton(wordsOf(l.name)) && saysDeed(l.value), isOpened = (l) => (isNamed(l) || (place.fields ?? []).some((f) => f.trim().toLowerCase() === `${l.way.join('.')}=${String(l.value).trim()}`.toLowerCase())) && !doesBeside(l) && !has(ERASE, line(wordsOf(l.name))) && !(saysAll(l) && has(`${PAY}|${SEND}|${ERASE}|order`, line(wordsOf(l.value))));
+    return [...new Set([...does.filter((l) => records.includes(l) || !isOpened(l)), ...records, ...(place.space ? [] : [...till, ...(foreign.length > ended.length ? foreign : [])]), ...(of1.length && become.length ? [...of1, ...become] : [])].map((l) => { const v = String(l.value).trim(); return `${l.way.join('.')}${(/^[\p{L}\d_-]{1,20}$/u.test(v) || saysAll(l)) && !isSecret(l) ? `=${v}` : ''}`; }))];
+  };
+  const comesIn = () => { const more = besideIn(); return more.length ? say(false, 'beside', { fields: more }) : say(true, 'entry'); };
+  /* Where all acts share one address: one mutation, whose every word says that somebody comes in, with a password, and beside it only what is known by its name */
+  if (isGraph && json && !Array.isArray(json) && !unnamed && !unclear && !asked.action && written.length === 1) {
+    const w = wordsOf(written[0]), said = w.join(' '), nameIn = (l) => wordsOf(l.name).join(' '), on1 = leaves.filter((l) => isOn(l.value) && l.name !== 'operationName');
+    if (/(^| )(log ?in|sign ?in|authenticate|token auth|access token create|create access token|token create|obtain token|obtain jwt)( |$)/.test(said) && w.every((x) => /^(log|in|login|sign|signin|authenticate|auth|token|access|jwt|create|obtain|get|with|by|password|credentials|email|username|phone|user|customer|admin|member|staff|account|mutation)$/.test(x))
+      && (!w.some((x) => /^(create|obtain|get)$/.test(x)) || w.some((x) => /^(token|jwt)$/.test(x))) && on1.some((l) => /^(pass(word|wd|phrase)?|pwd)$/.test(nameIn(l)))) {
+      if (besideIn().length) return comesIn();
+      if (on1.every((l) => new RegExp(`^(${WHO}|${WITH}|pass(word|wd|phrase)?|pwd|client mutation id|device( (id|name|type|token))?|platform|(re)?captcha( token)?|otp|code|tenant( id)?|branch( id)?|shop id|time ?zone|fingerprint|user agent)$`).test(nameIn(l)))) return say(true, 'entry');
+    }
+  }
   if (!asked.action && !setting && comesTold && !newWord && !ofOthers && !isLeft()) {
     if (new RegExp(`^(${OUT})$`).test(end) && ['POST', 'DELETE'].includes(method) && !numbers.length && isOut) return say(true, 'entry');
     if (method === 'DELETE' && !query.length && /^(session|session current|session me)$/.test(`${end}`) && !numbers.length && /^(auth|api|v\d+|)$/.test(before) && /session$/.test(here)) return say(true, 'entry');
     if (method === 'POST' && !numbers.length) {
-      if ((new RegExp(`^(${IN})$`).test(end) && isIn) || /accounts:signInWith(Password|CustomToken)$/.test(here)) return say(true, 'entry');
-      if (end === 'credential' && before === 'callback') return say(true, 'entry');
-      if (new RegExp(`^(${IN})$`).test(before) && /^(username|password|credential)$/.test(end) && secret) return say(true, 'entry');
-      if (/^(token|refresh|refresh token)$/.test(end) && (/^(auth|oauth\d?|oauth2?|connect|v1|session|token)$/.test(before) || keys.includes('grant_type'))) return say(true, 'entry');
+      if ((new RegExp(`^(${IN})$`).test(end) && isIn) || /accounts:signInWith(Password|CustomToken)$/.test(here)) return comesIn();
+      if (end === 'credential' && before === 'callback') return comesIn();
+      if (new RegExp(`^(${IN})$`).test(before) && /^(username|password|credential)$/.test(end) && secret) return comesIn();
+      if (/^(token|refresh|refresh token)$/.test(end) && (/^(auth|oauth\d?|oauth2?|connect|v1|session|token|sanctum)$/.test(before) || keys.includes('grant_type'))) return comesIn();
       const who = keyWords.filter((w) => new RegExp(`^${WHO}$`).test(w)).length;
+      if (/^sessions?$/.test(end) && (atDoor || (ROAD.test(before) && saysWho.every((w) => new RegExp(`^(${WHO}|${WITH}|pass(word|wd|phrase)?|pwd|platform|device( (id|name|type|token|info))?|(fcm|push|apns|expo|notification) ?(push )?token|app version|os( version)?|language|time ?zone)$`).test(w)))) && secret === 1 && who > 0) return comesIn();
+      /* A code that came by phone or by mail and is typed: it asks for no other one, and nothing is sent. The address says that a code is proved at the way in, whoever comes is named, and
+         beside them stands only what is known: a code proves a new number, a new password, an arrival and a parcel as well */
+      const isWho1 = (w) => new RegExp(`^(${WHO}|(phone|mobile|cell) ?(number|no)?)$`).test(w), said1 = [...fields, ...query].map(([k, v]) => [wordsOf(k.replace(/^.*\$/, '')).join(' '), String(v ?? '').trim()]);
+      const isTyped = ([w, v]) => /^(otp|code|token|pin|(otp|sms|verification|one time|login|auth) (code|token|password)|passcode)$/.test(w) && /^\d{4,8}$/.test(v);
+      const isProving = /^(verify|confirm|check|validate)( (otp|code|sms|pin|login|sign ?in))?$|^(otp|code|sms|login) (verify|confirm|check|validate)$/.test(end) && !told.length && said1.filter(isTyped).length === 1 && said1.some(([w, v]) => isOn(v) && isWho1(w))
+        && parts.slice(0, -1).every((p) => /^(api|rest|v ?\d+|auth|oauth\d?|identity|user|customer|account|member|admin|session|log ?in|sign ?in|otp|code|sms|phone|[a-z]{2})$/.test(line(wordsOf(p)).trim())) && (has('auth|oauth\\d?|log ?in|sign ?in', path) || (/(^| )otp( |$)/.test(`${before} ${end}`) && parts.slice(0, -1).every((p) => /^(api|v\d+|otp)$/i.test(p))));
+      /* what stands beside the code, in what is sent and in the question of the address: how it came, whither it goes on, whose product it is. What it is for is said only of signing in */
+      const isKnown1 = ([w, v]) => {
+        if (/^type$/.test(w)) return /^(sms|email|phone|otp|magiclink|login|signin|signup)$/i.test(v);
+        if (/^channel$/.test(w)) return /^(sms|whatsapp|e?mail|phone|voice|call|app|push|web)$/i.test(v);
+        if (/^(purpose|reason|mode|flow)$/.test(w)) return /^(log[ _-]?in|sign[ _-]?in|auth|authentication|otp|mfa|2fa|verify)$/i.test(v);
+        if (/^scope$/.test(w)) return v.split(/[ +,]+/).every((x) => /^(openid|e?mail|profile|phone|address|offline_access|login|api|web|user|\*)$/i.test(x));
+        /* a short number may be that of a class or of a visit */
+        if (/^session id$/.test(w)) return !/^\d{1,9}$/.test(v);
+        return /^(trust|remember|keep|save) (this )?(device|browser|me)$|^(fcm|push|apns|expo|notification) ?(push )?token$|captcha|^utm |^(device|browser)( (id|name|type|token|info))?$|^(platform|country code|dial code|prefix|time ?zone|language|user agent|fingerprint|app version|step|v|version|theme|ref|source|state|nonce|prompt|code (challenge|verifier)( method)?|response (type|mode)|(redirect|return) ur[il]|tenant|branch)$/.test(w) || isWho1(w) || new RegExp(`^(${WITH})$`).test(w);
+      };
+      if (isProving && besideIn().length) return comesIn();
+      if (isProving && said1.every((f) => !isOn(f[1]) || isTyped(f) || isKnown1(f))) return say(true, 'entry');
+      if (/accounts:signInWithPhoneNumber$/.test(here) && keys.includes('sessionInfo') && keys.includes('code') && !keys.includes('idToken')) return comesIn();
       const known = keyWords.every((w) => /^(pass(word|wd|phrase)?|pwd|storefront password)$/.test(w) || new RegExp(`^(${WHO}|${WITH})$`).test(w));
       const people = has('user|customer|employee|worker|member|register|sign up|signup|create|new|add|reset|lost|forgot|change|profile|invite|confirm|rpc|rest', path) || (has('account', path) && !keys.includes('woocommerce-login-nonce'));
-      if (secret === 1 && known && !people && (who >= 1 && who <= 2 || /form_type=storefront_password/.test(body ?? ''))) return say(true, 'entry');
+      if (secret === 1 && who > 0 && new RegExp(`^(${IN})$`).test(before) && /^(index|check|process|submit)$/.test(end) && parts.slice(0, -2).every((p) => DOOR.test(line(wordsOf(p)).trim()) || /^(moodle|lms|campus|learn)$/i.test(p))) return comesIn();
+      if (secret === 1 && who > 0 && told.length && told.every(isToldIn) && /^(|index|main|default|home|ajax|admin ajax|process|login)$/.test(end)) return comesIn();
+      if (secret === 1 && known && !people && (who >= 1 && who <= 2 || /form_type=storefront_password/.test(body ?? ''))) return comesIn();
     }
   }
   /* the person themselves, in a window of their own: a code that is sent to them is theirs */
-  if (place.window && method === 'POST' && !numbers.length && !setting && !isLeft() && !has(`${ERASE}|${PAY}|register|sign up|signup|disable|enable|change|reset|user`, all) && has('auth|log ?in|sign ?in|signin|otp|mfa|2fa|two factor|challenge|passkey|webauthn|sso|saml|oidc|oauth|verify code', all)) return say(true, 'entry');
+  if (place.window && method === 'POST' && !numbers.length && !setting && !isLeft() && !has(`${ERASE}|${PAY}|register|sign up|signup|disable|enable|change|reset|user`, all) && has('auth|log ?in|sign ?in|signin|otp|mfa|2fa|two factor|challenge|passkey|webauthn|sso|saml|oidc|oauth|verify code', all)) return comesIn();
 
   /* what only reads, and has to send its question */
   /* unless a field of the question makes what it does not find, or the name says that it takes one or counts one */
@@ -2155,14 +2338,28 @@ export function judge(asked, place) {
   const besideQuestion = leaves.some((l) => {
     const w = wordsOf(l.name), v = String(l.value ?? '').trim();
     if (!w.length) return false;
-    if (/^(true|yes|on|y|כן)$/i.test(v)) return !FILTERS.test(w[0]) && w.at(-1) !== 'only' && !/ed$/.test(w.at(-1));
+    if (/^on (sale|offer|promotion|discount|stock|display|request|demand)$/.test(w.join(' '))) return false;
+    if (/^(true|yes|on|y|כן)$/i.test(v)) return !FILTERS.test(w[0]) && w.at(-1) !== 'only' && !/(ed|able)$/.test(w.at(-1));
     if (v === '1') return /^(or|auto|autocreate|if|register|log|keep|remember|persist|store)$/.test(w[0]) || has(WRITES, line(w));
     return /^(create|insert|upsert|add|make|save|register)$/i.test(v) && !/^(q|s|query|text|term|search|keywords?|name|title|phrase|input|value|filter)$/.test(w.at(-1));
+  });
+  /* the question itself is asked, and an act or an object of changes hangs on it: { id: 18, set: { status: 'closed' } }. Inside of what is asked the names are those of columns */
+  const writesToo = leaves.some((l) => isOn(l.value) && !l.way.slice(0, -1).some((n) => /^(where|filters?|query|q|search|criteria|conditions?|must|must_not|should|not|and|or|bool|terms?|match|range|domain|aggs|aggregations|sort|order|order_?by|post_filter|columns?|fields|facets?|(filter|sort)_?model|kwargs|args)$/i.test(n))
+    && ((!FILTERS.test(wordsOf(l.name.replace(/^p_/, ''))[0] ?? '') && actIn(l.name, l.value, (v) => /^(true|yes|on|כן)$/i.test(v))) || actOver(l)));
+  /* a list and what is done with the ticked ones share an address: the second button, or the list of acts beside it */
+  const ticked = leaves.some((l) => isOn(l.value) && /^(ids?|selected|checked|chk\w*|(selected|checked|ticked|marked) (rows?|ids?|items?|records?))$/.test(wordsOf(l.name).join(' '))) || ((list) => list.length > 1 || list.some((l) => /^row$/i.test(l.name) || !/^\d{1,3}$/.test(String(l.value).trim()) || /\d$/.test(l.box ?? '')))(leaves.filter((l) => /^rows?$/i.test(l.name) && isOn(l.value))) || fields.some(([k, v]) => /^rows?\[\d*\](\[(on|id|selected|checked|ticked)\])?$/.test(k) && isOn(v));
+  const ACTS3 = /^(close|open|send|save|pay|ship|deliver|confirm|complete|finish|mark|move|release|block|apply)$/, doesTicked = (w0, w = w0.length > 2 && w0[0] === 'print' && (w0[1] === 'and' || ((ACTS2.test(w0[1]) || ACTS3.test(w0[1])) && /^(selected|ticked|checked|marked|all|them)$/.test(w0.at(-1)))) ? w0.slice(w0[1] === 'and' ? 2 : 1) : w0) => (w !== w0 && isDeed(w0.join(' '))) || (w.length === 1 ? ACTS2.test(w[0]) || (ACTS3.test(w[0]) && !/^(open|apply)$/.test(w[0])) : isDeed(w.join(' ')) || ((ACTS2.test(w[0]) || ACTS3.test(w[0])) && /^(selected|ticked|checked|marked|all|them)$/.test(w.at(-1))));
+  const secondButton = leaves.some((l) => {
+    const w = wordsOf(l.name).filter((x, n, list) => n || list.length < 2 || !/^(btn|button)$/.test(x)), v = String(l.value ?? '').trim(), said = w.join(' ');
+    if (/^((bulk|batch|mass|multi|group|selected) ?(action|operation|command|op)|bulk|with selected|action ?2)$/.test(said)) return isOn(v) && !/^(-1|none|search|filter|view|show)$/i.test(v);
+    if (!ticked) return false;
+    if (isOn(v) && (/^(new|target) (status|state|stage)$|^(status|state|stage) to$|^(assign|move|transfer|forward|send) to$/.test(said) || (/^(commit|submit|button|btn)$/.test(said) && doesTicked(wordsOf(v))))) return true;
+    return isForm && (!v || wordsOf(v)[0] === w[0]) && doesTicked(w);
   });
   const asksItself = isGraph || told.every((t) => reads(t) || line(wordsOf(t)) === last);
   /* a name of the database's function is looked at as an address is: every word of it that nobody knows holds it */
   const asksOnly = (name) => /^(get|list|fetch|find|search|query|count) (?!.*\b(and|or|then)\b)/.test(`${wordsOf(name).join(' ')} `) && !takes(name) && judge({ method: 'GET', url: `${url.origin}/x/18/${wordsOf(name).slice(1).join('-').replace(/-by-[\w-]+$/, '').replace(/(?<=\w-)(phone|name|e?mail|address|title|text|image|photo)$/, 'details').replace(/^((all|my|open|closed|paid|unpaid|overdue|new|active|available|unread|pending|latest|recent)-)+(?=\w)/, '').replace(/^(book|claim|issue|call|message|credit|deposit|request|offer|visit|quote|order|post|record|tag|group|test|check|report|answer|seat)$/, '$1-details') || 'list'}`, type: '', body: null }, { level: 'look' }).go;
-  if (!asked.action && method === 'POST' && !makesToo && asksItself) {
+  if (!asked.action && method === 'POST' && !makesToo && !writesToo && !secondButton && asksItself) {
     const end1 = parts.at(-1) ?? '', kept = has(`${NOBODY}|saved|view|save`, path), engine = /\/(_m?search|_count|multi_search)$|\/indexes\/|\/call_kw\//.test(here);
     if (!kept && (engine || !besideQuestion) && /^(_?m?search|multi_search|_count|lookup|autocomplete|suggest(\.json)?|search_read|web_search_read|name_search|read_group|web_read_group|search_count|fields_get|get_views|has_group)$/i.test(end1)) return say(true, 'read');
     if (!kept && !besideQuestion && !numbers.length && /^filter$/i.test(end1)) return say(true, 'read');

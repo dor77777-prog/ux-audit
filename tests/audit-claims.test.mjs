@@ -1,5 +1,7 @@
 // What the agents of a run wrote down, and whether the report took it or said why not: nothing that somebody saw is lost on the way.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import * as tidy from '../skills/ux-audit/scripts/lib/tidy.mjs';
 import { audit, bench, finding } from './audit-bench.mjs';
@@ -183,4 +185,36 @@ test('the tables stay with a finished run: what its report stands on is still na
   b.files({ 'report.html': '<p>', 'logs/x.log': 'x' }, at);
   const { leavingsOf } = tidy;
   assert.ok(!leavingsOf(at).some(([file]) => String(file).includes('tables')), JSON.stringify(leavingsOf(at)));
+});
+
+const TWO = [{ of: ['S4:1', 'check-1:way-1'], says: 'בכרטיס קריאה, בתיקון טלפון: אין איפה לכתוב' }, { of: ['S4:2'], says: 'ברשימה, אחרי שמירה: השורה נעלמת' }];
+const joined = (more = {}) => audit({ findings: [finding({ from: ['S4:1', 'S4:2', 'check-1:way-1'], ...more })], left_out: [{ claims: ALL.filter((id) => !['S4:1', 'S4:2', 'check-1:way-1'].includes(id)), why: 'לא חזר' }] });
+
+test('a finding that joins several notes says of each what happened there: a wide sentence is no place for a case that somebody saw', (t) => {
+  const silent = run(t, joined({ cases: undefined }));
+  assert.match(silent.b.refused('check', silent.at), /U1 joins 3 notes and names no case of S4:1, S4:2, check-1:way-1.*"cases"/);
+  const half = run(t, joined({ cases: [TWO[0]] }));
+  assert.match(half.b.refused('check', half.at), /U1 joins 3 notes and names no case of S4:2\b/);
+  const whole = run(t, joined({ cases: TWO }));
+  assert.match(whole.b.tool('check', whole.at), /^ok/);
+});
+
+test('two notes of one hand are two cases, and one that somebody else saw again is the same', (t) => {
+  const lump = run(t, joined({ cases: [{ of: ['S4:1', 'S4:2', 'check-1:way-1'], says: 'בכמה מקומות משהו חסר' }] }));
+  assert.match(lump.b.refused('check', lump.at), /U1\.cases\[0\]: S4:1 and S4:2 were written by one hand as two things/);
+});
+
+test('a case has words, and names notes of its own finding', (t) => {
+  const of = (cases) => { const { b, at } = run(t, joined({ cases })); return b.refused('check', at); };
+  assert.match(of([{ of: ['S4:1', 'check-1:way-1'], says: '' }, TWO[1]]), /U1\.cases\[0\]\.says/);
+  assert.match(of([...TWO, { of: ['S4:word-1'], says: 'מילה' }]), /U1\.cases\[2\]: S4:word-1 is not in its "from"/);
+  assert.match(of('הכול'), /U1\.cases: a list/);
+});
+
+test('one note needs no cases, and a run from before is not asked for them', (t) => {
+  const one = run(t, audit({ findings: [finding({ from: ['S4:1'] })], left_out: [{ claims: ALL.filter((id) => id !== 'S4:1'), why: 'לא חזר' }] }));
+  assert.match(one.b.tool('check', one.at), /^ok/);
+  const old = run(t, joined({ cases: undefined }));
+  old.b.files({ 'run.json': { ...JSON.parse(readFileSync(path.join(old.at, 'run.json'), 'utf8')), asks: 6 } }, old.at);
+  assert.match(old.b.tool('check', old.at), /^ok/);
 });

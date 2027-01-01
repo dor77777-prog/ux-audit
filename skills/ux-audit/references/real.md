@@ -56,7 +56,7 @@ A code by phone, "prove that you are human", a wrong password twice: stop there 
 
 ## Slowly
 
-Two browsers at the most (the hands hold that too), one sweeper, and one pace for everybody together: a whole page every six seconds at the most, so an act may wait a moment. When the place says "too many", or asks to prove that somebody is human, the hands stop everybody for ten minutes to an hour: it came of this check and is no finding. Twice in one run: go on another day, or in a copy. A real server that slows down because of you hurts people who work. No reload in a loop, no address tried by guessing its number: whether a role may see another's record is asked with records of the check alone.
+Two browsers at the most (the hands hold that too), one sweeper with every line of `T share`, and one pace for everybody together: a whole page every six seconds at the most, so an act may wait a moment. When the place says "too many", or asks to prove that somebody is human, the hands stop everybody for ten minutes to an hour: it came of this check and is no finding. Twice in one run: go on another day, or in a copy. A real server that slows down because of you hurts people who work. No reload in a loop, no address tried by guessing its number: whether a role may see another's record is asked with records of the check alone.
 **What you see there belongs to real people.** No name, phone, mail or sum of a real customer goes into a finding, a plan or a result file: "a customer", "a call of last week". Pictures are taken of records of the check where there is a choice. The page of the report says that its pictures may show such details, and it stays on this computer.
 
 ## At the end: nothing stays but the report

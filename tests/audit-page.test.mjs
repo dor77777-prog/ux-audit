@@ -659,3 +659,16 @@ test('the whole script of the page is small, and the page has a way in for a key
   assert.match(html, /prefers-reduced-motion/);
   assert.match(html, /<meta name="viewport"/);
 });
+
+test('every case of a finding stands under what happened, each in its own row, and one case alone adds nothing', (t) => {
+  const cases = [{ of: ['S4:1'], says: 'בכרטיס קריאה: <b>אין</b> איפה לכתוב' }, { of: ['S4:2'], says: 'ברשימה, אחרי שמירה: השורה נעלמת' }];
+  for (const [language, title] of [['he', 'איפה זה נראה, מקרה אחר מקרה'], ['en', 'Where it was seen, case by case']]) {
+    const page = makePage({ ...audit({ findings: [finding({ from: undefined, cases })] }), language }, { picture: () => '' }), card = bodyOf(page).split('id="U1"').at(-1).split('</details>')[0];
+    assert.ok(card.includes(title), language);
+    assert.deepEqual([...card.split(title)[1].split('</dd>')[0].matchAll(/<li>([^]*?)<\/li>/g)].map((m) => textOf(m[1]).trim()), cases.map((c) => c.says));
+    assert.ok(card.indexOf(title) > card.indexOf('class="happened"') && card.indexOf(title) < card.indexOf('class="impact"'), 'right under what happened');
+    assert.ok(!card.includes('<b>אין</b>'), 'no word of it is taken for a tag');
+  }
+  const one = makePage(audit({ findings: [finding({ cases: cases.slice(0, 1) })] }), { picture: () => '' });
+  assert.ok(!one.includes('מקרה אחר מקרה'));
+});

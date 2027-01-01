@@ -1,8 +1,9 @@
 // Where the audits of a project are kept, and how a run opens.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { placeOf } from '../skills/ux-audit/scripts/lib/person/store.mjs';
 import { audit, bench, finding, nameHere } from './audit-bench.mjs';
 
 test('the home is outside the project, and the same for a worktree of it', (t) => {
@@ -30,6 +31,17 @@ test('one folder has one home, in whatever case its name was typed', (t) => {
   assert.equal(b.tool('--project', typed, 'home'), b.tool('home'));
 });
 
+// a link on the way, or on Windows the short name of a folder (RUNNER~1): a path that was told before the folder was made has to be told the same after it
+test('one home is told the same before the shelf of the audits is there and after it', (t) => {
+  const b = bench(t), real = path.join(b.root, 'real'), link = path.join(b.root, 'link');
+  mkdirSync(real);
+  // a junction needs no rights on Windows, and elsewhere the word is passed over
+  symlinkSync(real, link, 'junction');
+  const env = { UX_AUDITS: path.join(link, 'audits') }, before = b.tool('home', { env });
+  mkdirSync(env.UX_AUDITS);
+  assert.equal(b.tool('home', { env }), before);
+});
+
 test('two projects of one name do not share a home', (t) => {
   const b = bench(t);
   const other = path.join(b.root, 'x', nameHere('my app '));
@@ -55,6 +67,28 @@ test('a folder that holds other things is not taken for a home', (t) => {
   writeFileSync(path.join(place, 'letter.txt'), 'x');
   assert.match(b.refused('home', '--set', place), /other things/);
   assert.notEqual(b.projectHome(), place);
+});
+
+test('the audits do not move while somebody of the check is in, or asleep: what was said of the places would move away under them', (t) => {
+  const b = bench(t), run = b.start(), place = path.join(b.root, 'elsewhere'), hands = path.join(b.root, 'hands'), env = { UX_AUDIT_PERSON_HOME: hands };
+  mkdirSync(hands, { mode: 0o700 });
+  // somebody of the hands, as their file stands while they are in: their door and their browser run
+  const here = (kind, member, at, more) => { const file = path.join(hands, kind, `${placeOf(member, at)}.json`); b.files({ [path.relative(hands, file)]: { member, run: at, ...more } }, hands); return file; };
+  const other = here('members', 'zoe', path.join(b.root, 'another', 'runs', 'one'), { since: new Date().toISOString(), doorPid: process.pid, browserPid: process.pid });
+  const ann = here('members', 'ann', run, { since: new Date().toISOString(), doorPid: process.pid, browserPid: process.pid });
+  const said = b.refused('home', '--set', place, { env });
+  assert.match(said, /ann is in.*close ann/s);
+  assert.doesNotMatch(said, /zoe/);
+  rmSync(ann);
+  const ben = here('asleep', 'ben', run, { asleep: true, moved: Date.now() });
+  assert.match(b.refused('home', '--set', place, { env }), /ben.*close ben/s);
+  assert.ok(existsSync(path.join(run, 'run.json')) && !existsSync(place));
+  // one who was left behind by a check that broke off hours ago holds nobody up
+  rmSync(ben);
+  here('asleep', 'ben', run, { asleep: true, moved: Date.now() - 3 * 3600_000 });
+  b.tool('home', '--set', place, { env });
+  assert.ok(existsSync(path.join(place, 'runs', path.basename(run), 'run.json')));
+  assert.ok(existsSync(other));
 });
 
 test('a run has its own folder, its own number and a draft to fill', (t) => {

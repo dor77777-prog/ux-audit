@@ -1,16 +1,18 @@
 // The door of one browser: every request of it, a redirect too, goes through here, and only the origins it was given pass.
 // A process of its own that lives as long as the member is in. It is told by one word of JSON: { file, log, origins }, and for a person of a run also
-// { run, member, eyes, window, open }. `open`: the origins that were for trying when the member came in, so that nothing is held there. When one of them is
-// said to be real, nothing passes here any more, and lines that stand open are cut: a page may be sending by itself, and the member comes in anew.
+// { run, member, session, eyes, window, open }. `open`: the origins that were for trying when the member came in, so that nothing is held there. When the places do not
+// stand any more as they did then (movedFrom in ../real.mjs), nothing passes here, and lines that stand open are cut: a page may be sending by itself, and the
+// member comes in anew.
 // Beside the door lies the book of the run (keeper.mjs): the tool, and nobody else, writes and reads there, under an address that no page can know.
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
-import { appendFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { levelOf } from '../real.mjs';
+import { movedFrom } from '../real.mjs';
+import { wordFile } from '../word.mjs';
 import { keep } from './keeper.mjs';
-import { alive, isGoneBy, kill, leftBehind, placeOf, readJson, withLock } from './store.mjs';
+import { alive, closedFile, isGoneBy, kill, leftBehind, placeOf, readJson, withLock } from './store.mjs';
 import { runTool } from './tool.mjs';
 
 const who = JSON.parse(process.argv[2]), { file: sessionFile, log, origins } = who, key = `/${randomBytes(24).toString('hex')}`, written = new Set();
@@ -18,17 +20,22 @@ const allowed = new Set(origins);
 const hostports = new Set(origins.map((o) => { const u = new URL(o); return `${u.hostname}:${u.port || (u.protocol === 'https:' ? 443 : 80)}`; }));
 const held = (url, navigation) => appendFileSync(log, `${JSON.stringify({ at: Date.now(), url, navigation })}\n`, { mode: 0o600 });
 
-let said = 0, over = false;
+let said = null, over = false, real = false;
 const passing = new Set();
-/* read again only when what was said of the places was written anew. While it cannot be read nothing passes */
+/* the files are read again only when they were written anew. While they cannot be read nothing passes. A place that became real stays closed here for good, and the hands
+   are told so */
+const stampOf = (file) => { const at = statSync(file, { throwIfNoEntry: false }); return at ? `${at.mtimeMs} ${at.size} ${at.ino}` : 'none'; };
 function isOver() {
-  if (over || !who.run || !who.open?.length) return over;
+  if (real || !who.run) return real;
   try {
-    const at = statSync(join(who.run, 'run.json'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
-    if (at === said) return false;
-    over = who.open.some((origin) => levelOf(who.run, origin).level !== 'trial');
-    said = at;
-  } catch { return true; }
+    const now = [join(who.run, 'run.json'), wordFile(who.run)].map((file) => file && stampOf(file)).join();
+    if (now === said) return over;
+    const moved = movedFrom(who);
+    over = !!moved;
+    real = moved?.how === 'real';
+    if (real) writeFileSync(closedFile(who.session), '');
+    said = now;
+  } catch { over = true; said = null; }
   if (over) for (const line of passing) line.destroy();
   return over;
 }
@@ -87,7 +94,7 @@ server.on('connect', (req, socket, head) => {
 });
 
 server.listen(0, '127.0.0.1', () => process.send?.({ port: server.address().port, key }, () => process.disconnect()));
-if (who.open?.length) setInterval(isOver, 300);
+if (who.run) setInterval(isOver, 300);
 /* nobody is in any more: the door goes too */
 setInterval(() => { if (!existsSync(sessionFile)) process.exit(0); }, 2000);
 

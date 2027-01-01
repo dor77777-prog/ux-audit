@@ -31,7 +31,7 @@ export async function look({ place, run, minutes, most, devices = DEVICES, say }
   const stop = () => { browser.close().finally(() => process.exit(130)); };
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, stop);
   try {
-    say(`${place.roles.length} roles, ${ways.length} ways read in the code${place.trial ? '' : '; a place that real people use: it is only looked at'}`);
+    say(`${place.roles.length} roles, ${ways.length} ways read in the code${place.trial ? '' : `; a place that real people use: it is only looked at${place.word ? ` (${place.word}. A place for trying by now? audit.mjs place URL --is trial --says "…")` : ''}`}`);
     const walked = await walk({ browser, place, ways, devices: on, iphone, minutes, most, say }), judged = walked.visits.filter((v) => !v.landed || v.none);
     const all = groupsOf(judged), unsure = all.filter((g) => g.unsure);
     say(`${walked.visits.length} visits; ${all.length - unsure.length} odd things are tried again, twice`);

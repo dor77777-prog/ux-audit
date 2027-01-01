@@ -66,4 +66,11 @@ export function clock(at = new Date()) {
 }
 
 export const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+/**
+ * A folder in which a browser worked, taken away. On Windows something of the browser may still stand in it for a moment: a few more tries, and what stays
+ * harms nobody. Never a fall: what was asked for is done by then.
+ */
+export function takeAway(folder) {
+  try { rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* the computer clears its temporary folders */ }
+}
 export const slashes = (file) => file.split(path.sep).join('/');

@@ -66,7 +66,7 @@ test('a letter is made, brought and signed for, the summary that comes out is ke
       scenarios: [scenario({ circle: 'C1', did: ['requests.open'], papers: { 'requests.letter': 'whole', 'requests.consent': 'whole', 'requests.summary': 'whole' } })], findings: [finding({ area: 'קריאות' })],
       round: [{ screen: 'בקשה חדשה', part: 'קריאות', role: 'מוקדנית', tried: Object.fromEntries(ACTS.map((a) => [a, 'ok'])), did: [] }],
       circles: [{ id: 'C1', stations: [{ who: 'S1', did: 'פתחה בקשה, עם מכתב וחתימה' }], ended: 'whole', stopped: '', after: '', papers: [{ paper: 'requests.summary', file: `files/${kept}`, looked: 'ok' }], as_expected: 'ok', findings: [] }],
-      not_played: { חשבוניות: 'אין עדיין מה לגבות' }, not_done: { C2: 'no_time' },
+      not_played: { חשבוניות: 'אין עדיין מה לגבות' }, not_done: { C2: 'no_time' }, not_tried: [{ left: ['acts:1'], what: 'מה שעומד במסך ואיש לא השתמש בו', why: 'המעגל לבדו נבדק כאן' }],
     });
     b.fill(run, data);
     const open = b.refused('check', run);

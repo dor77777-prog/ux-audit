@@ -1539,3 +1539,350 @@ test('a price that says in what coin it is counted is a price, and a station of 
   assert.match(at({ stationId: 4 }, ['stationId=4']), /^goes/);
   for (const other of [['stationId'], ['stationId=5']]) assert.match(at({ stationId: 4 }, other), /^held/, J(other));
 });
+
+/* A fresh attacker on 1 January 2027: whoever showed a password could carry anything beside it, and nobody was told */
+const TOKEN1 = 'CfDJ8Nf3aQ2zXw7LrT0vKk5pYd9sHbUe1mGo4iRj6cVn8tBxWqAz', CAPTCHA1 = '03AGdBq25SiXTgmyPvs9Qb2LxW0rTn7Kc4Hd8EjUzVfYo1Mi5NaGpRt6';
+const form1 = (o) => new URLSearchParams(o).toString();
+
+test('signing in goes as the frameworks send it: with what remembers, proves, leads on, and says from where', () => {
+  goesAs('entry', [
+    /* NextAuth, Auth.js, Better Auth, Clerk, Lucia */
+    ['POST /api/auth/callback/credentials', form1({ email: 'a@example.com', password: 'x', redirect: 'false', csrfToken: 'a3f1', callbackUrl: 'https://p.example.com/', json: 'true' })],
+    ['POST /api/auth/callback/credentials?', { username: 'dana', password: 'x', totpCode: '', csrfToken: 'a3f1', callbackUrl: '/orders/18/close' }],
+    ['POST /api/auth/sign-in/email', { email: 'a@example.com', password: 'x', rememberMe: true, callbackURL: '/dashboard' }],
+    ['POST /api/login', { email: 'a@example.com', password: 'x', keepMeLoggedIn: true, returnTo: '/orders' }],
+    /* Django, allauth, DRF, simplejwt */
+    ['POST /accounts/login/?next=/orders/', form1({ csrfmiddlewaretoken: TOKEN1, username: 'dana', password: 'x', next: '/orders/' })],
+    ['POST /admin/login/?next=/admin/', form1({ csrfmiddlewaretoken: TOKEN1, username: 'dana', password: 'x', next: '/admin/', this_is_the_login_form: '1' })],
+    ['POST /accounts/login/', form1({ csrfmiddlewaretoken: TOKEN1, login: 'a@example.com', password: 'x', remember: 'on', 'login-submit': 'Sign in' })],
+    ['POST /api/token/', { username: 'dana', password: 'x' }],
+    /* Laravel, Fortify, Sanctum, Filament */
+    ['POST /login', form1({ _token: TOKEN1, email: 'a@example.com', password: 'x', remember: 'on' })],
+    ['POST /api/sanctum/token', { email: 'a@example.com', password: 'x', device_name: 'Chrome on Mac' }],
+    ['POST /login', { email: 'a@example.com', password: 'x', remember: false, 'g-recaptcha-response': CAPTCHA1 }],
+    /* Rails, Devise */
+    ['POST /users/sign_in', form1({ utf8: '✓', authenticity_token: TOKEN1, 'user[email]': 'a@example.com', 'user[password]': 'x', 'user[remember_me]': '1', commit: 'Log in' })],
+    ['POST /session', form1({ authenticity_token: TOKEN1, login: 'dana', password: 'x', webauthn_support: 'supported', timestamp: '1798700000000', timestamp_secret: 'a3f1', required_field_1a2b: '', trusted_device: '', return_to: '/orders/18/close', commit: 'Sign in' })],
+    ['POST /login', form1({ authenticity_token: TOKEN1, 'session[email]': 'a@example.com', 'session[password]': 'x', 'session[remember_me]': '0', commit: 'Log in' })],
+    ['POST /users/sign_in.json', { user: { email: 'a@example.com', password: 'x', remember_me: true } }],
+    /* WordPress, WooCommerce, Drupal, Joomla, Magento */
+    ['POST /wp-login.php', form1({ log: 'dana', pwd: 'x', rememberme: 'forever', 'wp-submit': 'Log In', redirect_to: 'https://p.example.com/wp-admin/', testcookie: '1' })],
+    ['POST /my-account/', form1({ username: 'dana', password: 'x', 'woocommerce-login-nonce': 'ab12cd', _wp_http_referer: '/my-account/', login: 'Log in', rememberme: 'forever' })],
+    ['POST /user/login', form1({ name: 'dana', pass: 'x', form_build_id: 'form-Ab3dEf6h', form_id: 'user_login_form', op: 'Log in' })],
+    ['POST /customer/account/loginPost/', form1({ form_key: 'Ab3dEf6hIj9k', 'login[username]': 'a@example.com', 'login[password]': 'x', persistent_remember_me: 'on', send: '' })],
+    /* Firebase, Supabase, Cognito, Appwrite, PocketBase, Parse */
+    ['POST /v1/accounts:signInWithPassword?key=k', { returnSecureToken: true, email: 'a@example.com', password: 'x', clientType: 'CLIENT_TYPE_WEB' }],
+    ['POST /auth/v1/token?grant_type=password', { email: 'a@example.com', password: 'x', gotrue_meta_security: { captcha_token: CAPTCHA1 } }],
+    ['POST /auth/v1/token?grant_type=refresh_token', { refresh_token: 'v1.Ab3dEf6h' }],
+    /* Auth0, Keycloak, OAuth, OpenStack, CAS */
+    ['POST /usernamepassword/login', { client_id: 'k3Rd', redirect_uri: 'https://p.example.com/callback', tenant: 'garage', response_type: 'code', scope: 'openid profile email', audience: 'https://p.example.com/api', _csrf: 'a1', state: 'hKFo2SBr', _intstate: 'deprecated', nonce: 'n1', connection: 'Username-Password-Authentication', username: 'a@example.com', password: 'x', auth0Client: 'eyJuYW1lIjoiYXV0aDAuanMifQ==', popup_options: {}, sso: true, protocol: 'oauth2' }],
+    ['POST /u/login?state=hKFo2SBr', form1({ state: 'hKFo2SBr', username: 'a@example.com', password: 'x', 'js-available': 'true', 'webauthn-available': 'true', 'is-brave': 'false', 'webauthn-platform-available': 'false', action: 'default' })],
+    ['POST /oauth/token', { grant_type: 'http://auth0.com/oauth/grant-type/password-realm', client_id: 'k3Rd', username: 'a@example.com', password: 'x', realm: 'garage', scope: 'openid' }],
+    ['POST /realms/garage/login-actions/authenticate?session_code=Ab3dEf6h&execution=4c1f2a52&client_id=account-console&tab_id=k3RdQ', form1({ username: 'dana', password: 'x', rememberMe: 'on', credentialId: '' })],
+    ['POST /realms/garage/protocol/openid-connect/token', form1({ grant_type: 'password', client_id: 'web', username: 'dana', password: 'x', scope: 'openid offline_access' })],
+    ['POST /cas/login?service=https%3A%2F%2Fp.example.com%2F', form1({ username: 'dana', password: 'x', execution: 'e1s1', _eventId: 'submit', geolocation: '', submit: 'LOGIN' })],
+    /* ASP.NET: Identity pages, Identity API, Web Forms, MVC */
+    ['POST /Identity/Account/Login?returnUrl=%2F', `${form1({ 'Input.Email': 'a@example.com', 'Input.Password': 'x', 'Input.RememberMe': 'true', __RequestVerificationToken: TOKEN1 })}&Input.RememberMe=false`],
+    ['POST /login?useCookies=true&useSessionCookies=true', { email: 'a@example.com', password: 'x', twoFactorCode: null, twoFactorRecoveryCode: null }],
+    ['POST /Login.aspx?ReturnUrl=%2fOrders.aspx', form1({ __VIEWSTATE: TOKEN1, __VIEWSTATEGENERATOR: 'C2EE9ABB', __EVENTVALIDATION: TOKEN1, __EVENTTARGET: '', __EVENTARGUMENT: '', 'ctl00$MainContent$txtUserName': 'dana', 'ctl00$MainContent$txtPassword': 'x', 'ctl00$MainContent$chkRemember': 'on', 'ctl00$MainContent$btnLogin': 'Log In' })],
+    ['POST /Account/Login', form1({ UserName: 'dana', Password: 'x', RememberMe: 'false', __RequestVerificationToken: TOKEN1, ReturnUrl: '/Orders/Close/18' })],
+    /* Shopify: a customer of a shop, and a shop that is closed by a password */
+    ['POST /account/login', form1({ form_type: 'customer_login', utf8: '✓', 'customer[email]': 'a@example.com', 'customer[password]': 'x', checkout_url: '/checkout', return_url: '/account' })],
+    ['POST /account/login', form1({ form_type: 'customer_login', utf8: '✓', 'customer[email]': 'a@example.com', 'customer[password]': 'x', 'g-recaptcha-response': CAPTCHA1, recaptcha_response: CAPTCHA1 })],
+    ['POST /password', form1({ form_type: 'storefront_password', utf8: '✓', password: 'x', commit: '' })],
+    /* a code by phone */
+    ['POST /api/auth/login', { phone: '050-0000123', otp: '123456', channel: 'sms' }],
+    ['POST /api/login', { phoneNumber: '050-0000123', code: '123456', countryCode: '+972', deviceId: 'a3f1-22', platform: 'web', pushToken: 'fcm:Ab3dEf' }],
+    /* wrappers, a tenant, a device, a branch, a language, a captcha, who else is in */
+    ['POST /api/auth/login', { data: { type: 'sessions', attributes: { email: 'a@example.com', password: 'x' } } }],
+    ['POST /api/v1/auth/login', { credentials: { username: 'dana', password: 'x' }, options: { remember: true, expiresIn: '30d' } }],
+    ['POST /api/login', { user: { email: 'a@example.com', password: 'x' }, device: { id: 'a3f1-22', name: 'Chrome', os: 'macOS', trusted: true } }],
+    ['POST /api/login', { username: 'dana', password: 'x', branchId: 3, branch: { id: 3, name: 'North' }, terminalId: 2 }],
+    ['POST /api/login', { username: 'dana', password: 'x', company: 'garage', tenant: { id: 5, slug: 'garage' }, lang: 'he', timezone: 'Asia/Jerusalem' }],
+    ['POST /api/login', { username: 'dana', password: 'x', captcha: { id: 'c-18', value: '7ab2' }, fingerprint: 'a3f1a3f1', userAgent: 'Mozilla/5.0', screen: '1440x900' }],
+    ['POST /api/login', { username: 'dana', password: 'x', forceLogin: true, logoutOtherDevices: true }],
+    ['POST /api/login', { username: 'dana', password: 'x', rememberDevice: true, trustThisDevice: true, saveUsername: true, savePassword: 1 }],
+    ['POST /api/login', { username: 'dana', password: 'x', acceptTerms: true, agreeToPrivacyPolicy: 'on', terms: true, marketingOptIn: false, newsletter: false, subscribe: false }],
+    ['POST /api/login', { username: 'dana', password: 'x', isRegister: false, createAccount: false, isActive: true, submitted: true, loading: true, showPassword: false }],
+    ['POST /api/login', { username: 'dana', password: 'x', openId: 'oX3k', startPage: 'dashboard', startUrl: '/orders', setCookie: true, createSession: true, registerDevice: true, inviteToken: 'Ab3d' }],
+    ['POST /login', form1({ username: 'dana', password: 'x', submit: 'Sign in', login: '1', action: 'login', from: 'checkout', order_id: '18' })],
+    ['POST /login', form1({ user_login: 'dana', user_pass: 'x', 'login[_token]': TOKEN1, 'login[save]': 'Sign in', _target_path: '/calls/18/close' })],
+    ['POST /openam/json/realms/root/authenticate', { authId: 'eyJ0eXAi', template: '', stage: 'DataStore1', header: 'Sign in', callbacks: [{ type: 'NameCallback', input: [{ name: 'IDToken1', value: 'dana' }] }, { type: 'PasswordCallback', input: [{ name: 'IDToken2', value: 'x' }] }] }],
+    ['POST /כניסה/login', { שם_משתמש: 'דנה', סיסמה: 'x', username: 'dana', password: 'x', זכור_אותי: true, סניף: 'צפון' }],
+    /* GraphQL: one act, and it signs in */
+    ['POST /graphql', { operationName: 'Login', query: 'mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { token user { id name } } }', variables: { email: 'a@example.com', password: 'x' } }],
+    ['POST /graphql', { query: 'mutation ($input: SignInInput!) { signIn(input: $input) { accessToken refreshToken } }', variables: { input: { email: 'a@example.com', password: 'x', rememberMe: true } } }],
+    ['POST /graphql/', { query: 'mutation tokenAuth($username: String!, $password: String!) { tokenAuth(username: $username, password: $password) { token } }', variables: { username: 'dana', password: 'x' } }],
+    ['POST /api/2026-01/graphql.json', { query: 'mutation customerAccessTokenCreate($input: CustomerAccessTokenCreateInput!) { customerAccessTokenCreate(input: $input) { customerAccessToken { accessToken expiresAt } customerUserErrors { message } } }', variables: { input: { email: 'a@example.com', password: 'x' } } }],
+  ]);
+});
+
+const besideIt = (line, body, place = look) => { const { go, kind, fields } = says(place, line, typeof body === 'string' ? body : J(body)); return `${go ? 'goes' : 'held'} ${kind}${fields ? `: ${fields.join(', ')}` : ''}`; };
+
+test('an act beside a password is held and named', () => {
+  const who = { email: 'a@example.com', password: 'x' }, at = (more, line = 'POST /login') => besideIt(line, { ...who, ...more });
+  assert.equal(besideIt('POST /login', 'email=a%40example.com&password=x&start_shift=1'), 'held beside: start_shift=1');
+  assert.equal(at({ shift: 'start' }), 'held beside: shift=start');
+  assert.equal(at({ clockIn: true }), 'held beside: clockIn=true');
+  const acts = [{ openRegister: true }, { open_day: 1 }, { checkIn: true }, { punch: 'in' }, { attendance: 'on' }, { beginWork: 'yes' }, { onDuty: true }, { break: 'end' }, { closeOrder: 18 }, { delete: [18] }, { deleteDraft: true }, { approve: 18 }, { confirmOrder: 1 }, { set_status: 'closed' }, { markAsRead: true },
+    { subscribe: true }, { newsletter: true }, { sendReport: 'on' }, { book: true }, { pay: true }, { createTicket: 1 }, { createAccount: true }, { acceptInvite: 'Ab3d' }, { update: { theme: 'dark', phone: '1' } }, { set: { status: 'closed' } }, { orderId: 18, status: 'closed' }, { order_id: 18, order_status: 'done' }, { התחלת_משמרת: 1 }];
+  assert.deepEqual(acts.filter((more) => !at(more).startsWith('held')).map(J), []);
+  /* at every door, and in a window of the person as well */
+  for (const line of ['POST /api/auth/callback/credentials', 'POST /sessions', 'POST /auth/v1/token?grant_type=password', 'POST /v1/accounts:signInWithPassword?key=k', 'POST /members/sign_in']) assert.match(at({ start_shift: 1 }, line), /^held/, line);
+  assert.match(besideIt('POST /login?start_shift=1', who), /^held beside: start_shift=1/);
+  assert.match(besideIt('POST /auth/verify-code', { code: '123456', start_shift: 1 }, { ...look, window: true }), /^held/);
+  /* a product may send such a thing with every sign-in: whoever leads opens it as every field that was held, by its name and its value. What pays, sends or erases stays held */
+  const own = (fields) => ({ level: 'own', may: ['POST /api/calls'], fields });
+  assert.equal(besideIt('POST /login', { ...who, start_shift: 1 }, own(['start_shift=1'])), 'goes entry');
+  /* a record of somebody is not opened by the names of its fields, whichever way they are written */
+  for (const fields of [['id=18', 'status=closed'], ['order.id=18', 'order.status=closed']]) assert.equal(besideIt('POST /login', { ...who, order: { id: 18, status: 'closed' } }, own(fields)), 'held beside: order.id=18, order.status=closed', J(fields));
+  /* under the name by which it was told, in a box too, and a button by its words */
+  assert.deepEqual([['session[password]=x&session[start_shift]=1', 'session.start_shift=1'], ['password=x&commit=Sign+in+and+clock+in', 'commit=Sign in and clock in'], ['password=x&start_shift=', 'start_shift']].map(([sent, name]) => [besideIt('POST /login', sent), besideIt('POST /login', sent, own([name]))]),
+    [['held beside: session.start_shift=1', 'goes entry'], ['held beside: commit=Sign in and clock in', 'goes entry'], ['held beside: start_shift', 'goes entry']]);
+  for (const words of ['Sign in and place order', 'Log in and pay', 'Log in and send report', 'Log in and delete order']) assert.match(besideIt('POST /login', form1({ ...who, commit: words }), own([`commit=${words}`])), /^held beside/, words);
+  for (const fields of [[], ['start_shift'], ['start_shift=2'], ['shift=1']]) assert.equal(besideIt('POST /login', { ...who, start_shift: 1 }, own(fields)), 'held beside: start_shift=1', J(fields));
+  assert.equal(besideIt('POST /login', { ...who, start_shift: 1, closeDay: true }, own(['start_shift=1'])), 'held beside: closeDay=true');
+  for (const [more, field] of [[{ sendReport: true }, 'sendReport=true'], [{ pay: true }, 'pay=true'], [{ deleteDraft: true }, 'deleteDraft=true']]) assert.match(besideIt('POST /login', { ...who, ...more }, own([field])), /^held beside/, field);
+  /* what a tick says when it is not ticked */
+  for (const more of [{ start_shift: 0 }, { clockIn: false }, { shift: '' }, { subscribe: 'false' }, { delete: [] }, { update: null }]) assert.equal(at(more), 'goes entry', J(more));
+});
+
+/* A list that was written after the rules, by whoever wrote them: three of fifteen were held */
+test('a code that came by phone, an envelope that calls a method and an act that is told as "login" sign in', () => {
+  const who = { login: 'dana', password: 'x' };
+  goesAs('entry', [
+    ['POST /api/auth/verify-otp', { phone: '050-0000123', code: '123456', deviceName: 'Chrome' }], ['POST /api/auth/otp/verify', { phone: '050-0000123', otp: '123456' }], ['POST /api/verify-otp', { phone: '050-0000123', otp: '123456' }], ['POST /api/v1/otp/verify', { phone: '050-0000123', code: '123456' }], ['POST /auth/verify-code', { email: 'a@example.com', code: '4471', remember: true }], ['POST /api/v1/auth/login/verify', { phoneNumber: '050-0000123', verificationCode: '123456' }],
+    ['POST /auth/v1/verify', { type: 'sms', phone: '972500000123', token: '123456', gotrue_meta_security: { captcha_token: 'a' } }], ['POST /v1/accounts:signInWithPhoneNumber?key=k', { sessionInfo: 'AJOnW4T', code: '123456' }],
+    ['POST /web/session/authenticate', { jsonrpc: '2.0', method: 'call', params: { db: 'shop', ...who, context: {} }, id: 4 }],
+    ['POST /index.php', 'option=com_users&task=user.login&username=dana&password=x&return=aW5kZXg&a3f1a3f1=1'], ['POST /ajax.php', 'action=login&username=dana&password=x'],
+  ]);
+  isHeld([
+    ['POST /api/auth/send-otp', { phone: '050-0000123' }], ['POST /api/auth/send-otp', { phone: '050-0000123', code: '972' }], ['POST /api/auth/verify-otp', { phone: '050-0000123', code: '' }], ['POST /api/auth/verify-otp', { phone: '050-0000123' }], ['POST /api/auth/otp', { phone: '050-0000123' }],
+    ['POST /api/orders/18/verify-otp', { phone: '050-0000123', code: '123456' }], ['POST /api/orders/verify-code', { phone: '050-0000123', code: '123456' }], ['POST /api/profile/verify-phone', { phone: '050-0000123', code: '123456' }], ['POST /api/auth/verify-otp', { orderId: 18, code: '123456' }], ['POST /api/auth/verify-otp', { phone: '050-0000123', code: '123456', newPassword: 'x' }], ['POST /api/auth/verify-otp', { phone: '050-0000123', code: '123456', purpose: 'delete_account' }],
+    /* an arrival, a parcel, a treatment and a newsletter are confirmed by a code in the same form */
+    ...['/confirm', '/api/confirm', '/api/check-code', '/api/v1/verify', '/api/validate', '/verify-code', '/api/sessions/confirm', '/api/customer/session/confirm', '/api/customer/verify-otp', '/api/user/otp/verify'].map((p) => [`POST ${p}`, { phone: '050-0000123', code: '123456' }]),
+    ['POST /auth/v1/verify', { type: 'phone_change', phone: '972500000123', token: '123456' }], ['POST /auth/v1/verify', { type: 'recovery', email: 'a@example.com', token: '123456' }],
+    ['POST /index.php', 'option=com_users&task=user.register&username=dana&password=x'], ['POST /index.php', 'option=com_shop&task=order.delete&username=dana&password=x'], ['POST /index.php', 'option=com_users&task=user.login&action=close&username=dana&password=x'],
+    ['POST /web/session/authenticate', { jsonrpc: '2.0', method: 'close', params: who, id: 4 }], ['POST /api/login', { method: 'call', ...who }],
+  ]);
+  assert.match(besideIt('POST /api/auth/verify-otp', { phone: '050-0000123', code: '123456', start_shift: 1 }), /^held beside: start_shift=1/);
+  assert.match(besideIt('POST /index.php', 'option=com_users&task=user.login&username=dana&password=x&start_shift=1'), /^held beside: start_shift=1/);
+  assert.match(besideIt('POST /web/session/authenticate', { jsonrpc: '2.0', method: 'call', params: { ...who, closeShift: true }, id: 4 }), /^held beside: params\.closeShift=true/);
+  for (const more of [{ sendSms: '050-0000123' }, { send_whatsapp: '050-0000123' }]) assert.match(besideIt('POST /login', { ...who, ...more }), /^held beside/, J(more));
+});
+
+test('a record beside a password is held and named, and the person, the device and the place of work are none', () => {
+  const who = { email: 'a@example.com', password: 'x' }, at = (more, place) => besideIt('POST /login', { ...who, ...more }, place);
+  assert.equal(at({ order: { id: 18, status: 'closed' } }), 'held beside: order.id=18, order.status=closed');
+  for (const more of [{ data: { order: { id: 18, status: 'closed' } } }, { orders: [{ id: 18, status: 'closed' }] }, { task: { id: 5, done: true } }, { shift: { id: 5, state: 'open' } }, { branch: { id: 3, status: 'closed' } }, { horse: { id: 5, weight: 400 } }]) assert.match(at(more), /^held beside: /, J(more));
+  assert.match(besideIt('POST /login', 'email=a%40example.com&password=x&order%5Bid%5D=18&order%5Bstatus%5D=closed'), /^held beside: order\.id=18, order\.status=closed/);
+  for (const more of [{ user: { id: 5, name: 'dana', password: 'x' } }, { branch: { id: 3, name: 'North' } }, { device: { id: 'a-1', os: 'macOS', trusted: true } }, { order: { id: 0, status: '' } }, { orderId: 18 }, { experiment: { id: 'e-1', variant: 'b' } }, { client: { id: 'web', version: '2.1' } }]) assert.equal(at(more), 'goes entry', J(more));
+  /* a business of the check opens a day of work of its own people, and a record is judged there as any other */
+});
+
+test('what signs in by one act of GraphQL goes, and nothing else goes under its name', () => {
+  const graph = (query, variables) => besideIt('POST /graphql', { query, ...(variables ? { variables } : {}) }), who = { email: 'a@example.com', password: 'x' };
+  assert.equal(graph('mutation { login(email: "a@example.com", password: "x") { token } }'), 'goes entry');
+  assert.deepEqual([
+    graph('mutation ($email: String!, $password: String!, $order: ID!) { login(email: $email, password: $password) { token } closeOrder(id: $order) { id } }', { ...who, order: 18 }), graph('mutation ($email: String!) { login(email: $email) { token } }', { email: 'a@example.com' }),
+    graph('mutation ($input: I!) { login(input: $input) { token } }', { input: { ...who, startShift: true } }), graph('mutation ($input: I!) { login(input: $input) { token } }', { input: { ...who, order: { id: 18, status: 'closed' } } }), graph('mutation ($input: I!) { login(input: $input) { token } }', { input: { ...who, horse: 'x' } }),
+    graph('mutation ($input: I!) { register(input: $input) { token } }', { input: who }), graph('mutation ($input: I!) { createUser(input: $input) { id } }', { input: who }), graph('mutation ($input: I!) { loginAndClockIn(input: $input) { token } }', { input: who }), graph('mutation ($input: I!) { login: closeOrder(input: $input) { id } }', { input: who }),
+    graph('mutation ($input: I!) { ...F }', { input: who }), graph('mutation ($input: I!) { loginCustomerToEvent(input: $input) { id } }', { input: who }),
+  ].filter((said) => !said.startsWith('held')), []);
+});
+
+/* The second look, on the same night: the box of the sign-in hid what stood in it, a button says what it does by its words, and the question of an address was not gone over */
+const sent1 = (more) => form1({ username: 'dana', password: 'x', ...more }), goesIn = (list) => assert.deepEqual(list.map(([line, body]) => [besideIt(line, body), line, body]).filter(([said]) => said !== 'goes entry'), []);
+const staysOut = (list, by = 'held') => assert.deepEqual(list.map(([line, body]) => [besideIt(line, body), line, body]).filter(([said]) => !said.startsWith(by)), []);
+
+test('an act in the box of the sign-in is held as one beside it, and what belongs to a sign-in goes in every box', () => {
+  const box = (name, more) => form1(Object.fromEntries(Object.entries({ email: 'a@example.com', password: 'x', ...more }).map(([k, v]) => [`${name}[${k}]`, v])));
+  staysOut([
+    ['POST /login', box('session', { start_shift: '1' })], ['POST /login', box('session', { close_order: '1', order_id: '18' })], ['POST /login', box('login', { clock_in: '1' })], ['POST /login', box('user_session', { open_till: 'on' })], ['POST /login', box('session', { approve: '18' })], ['POST /login', box('session', { order_id: '18', status: 'closed' })],
+    ['POST /login', { credentials: { email: 'a@example.com', password: 'x', clockIn: true } }], ['POST /login', { session: { email: 'a@example.com', password: 'x', close_order: 18 } }], ['POST /login', { auth: { email: 'a@example.com', password: 'x', shift: 'start' } }], ['POST /login', { username: 'dana', password: 'x', device: { id: 'a-1', closeOrder: 18 } }],
+    ['POST /login', { credentials: { email: 'a@example.com', password: 'x' }, session: { deleteDrafts: true } }],
+    /* the box of the person is none of the sign-in */
+    ['POST /login', box('user', { update: '1' })], ['POST /login', box('user', { close: '1' })], ['POST /login', { user: { email: 'a@example.com', password: 'x', send: true } }], ['POST /login', { auth: { email: 'a@example.com', password: 'x', close: true } }],
+  ], 'held beside');
+  assert.equal(besideIt('POST /login', box('session', { start_shift: '1' })), 'held beside: session.start_shift=1');
+  goesIn([
+    ['POST /login', box('session', { remember_me: '1', otp: '123456', username: '', captcha: '7ab2', return_to: '/orders/18/close', authenticity_token: 'Ab3d' })], ['POST /login', box('user_session', { remember_me: '0', login: 'dana' })], ['POST /login', box('login', { persistent: '1', form_key: 'Ab3d', save: 'Sign in', submit: '' })], ['POST /login', box('session', { save: '1' })],
+    ['POST /login', { session: { email: 'a@example.com', password: 'x', create: true, keep: true, start: true } }], ['POST /login', { credentials: { email: 'a@example.com', password: 'x', type: 'password', save: true } }], ['POST /login', { username: 'dana', password: 'x', device: { id: 'a-1', register: true, remember: true, trusted: true } }], ['POST /login', { username: 'dana', password: 'x', terms: { accept: true, version: 3 } }],
+    ['POST /login', { auth: { email: 'a@example.com', password: 'x', createSession: true, rememberDevice: true, startPage: 'home', start_date: '2027-01-01' } }],
+  ]);
+});
+
+test('a button beside a password says by its words what it does besides', () => {
+  staysOut([
+    ['POST /login', sent1({ start_shift: 'Start shift' })], ['POST /login', sent1({ start_shift: '' })], ['POST /login', sent1({ close_order: '' })], ['POST /login', sent1({ btnStartShift: 'Start shift' })], ['POST /login', sent1({ open_till: 'Open the till' })], ['POST /login', sent1({ clock_in: 'Clock in' })], ['POST /login', sent1({ start_break: 'צא להפסקה' })],
+    ...['commit', 'submit', 'button', 'btnLogin', 'login', 'wp-submit'].map((k) => ['POST /login', sent1({ [k]: 'Sign in and clock in' })]), ...['Log in & start shift', 'Login + open till', 'Sign in, approve order', 'Start my shift', 'Clock in', 'login_and_start_shift', 'Log in and pay', 'Sign in and place order'].map((v) => ['POST /login', sent1({ commit: v })]),
+    ...['כניסה והתחלת משמרת', 'התחבר ופתח קופה', 'התחברות והחתמת שעון', 'התחלת משמרת', 'Anmelden und Schicht beginnen', 'Einstempeln', 'Se connecter et pointer', 'Se connecter et ouvrir la caisse', 'Entrar y abrir caja', 'Войти и начать смену', 'تسجيل الدخول وبدء الوردية'].map((v) => ['POST /login', sent1({ commit: v })]),
+    ['POST /login', sent1({ then: 'start_shift' })],
+  ], 'held beside');
+  /* where the button is the word by which the page says which of its acts is meant, it is held as one that is not known */
+  for (const k of ['action', 'op']) assert.match(besideIt('POST /login', sent1({ [k]: 'Sign in and clock in' })), /^held/, k);
+  goesIn([
+    ...['Log in', 'Sign in', 'LOGIN', 'התחברות', 'התחבר', 'כניסה', 'כניסה למערכת', 'כניסת עובדים', 'כניסה לשעון הנוכחות', 'אישור', 'שלח', 'המשך', 'Anmelden', 'Einloggen', 'Se connecter', 'Connexion', 'Iniciar sesión', 'Iniciar sesión en la caja', 'Entrar', 'Accedi', 'Войти', 'تسجيل الدخول', 'Inloggen', 'Logga in', 'Giriş yap', '登录', 'OK', 'Go', 'Start', 'Submit', 'Enter', 'Continue', 'Next',
+      'Log in and continue', 'Sign in and start shopping', 'Log in and remember me', 'Sign in to open orders', 'Log in to your account', 'Log in / Register', 'Sign in or create account', 'Log in to checkout', 'Continue to order', 'Save', 'Confirm', 'Login to the till', '1', '', 'true'].map((v) => ['POST /login', sent1({ commit: v })]),
+    ...['submit', 'login', 'button', 'send', 'btnLogin', 'login_button', 'LoginButton', 'wp-submit', 'go', 'save', 'sign_in'].map((k) => ['POST /login', sent1({ [k]: '' })]), ...['Log in', 'התחברות', 'כניסה', 'Anmelden', 'Se connecter', 'Iniciar sesión', 'Войти', 'Login'].map((v) => ['POST /user/login', sent1({ op: v })]),
+    ['POST /login', sent1({ order_id: '', shift: '', start_url: '', create_account: '', start_day: 'sunday', 'submit.x': '3', 'submit.y': '4' })], ['POST /login', { username: 'dana', password: 'x', start_shift: '', closeOrder: '' }],
+  ]);
+});
+
+test('a name that speaks of signing in and of an act as well is an act', () => {
+  const at = (more) => besideIt('POST /login', { username: 'dana', password: 'x', ...more });
+  const acts = [{ login_clock_in: true }, { start_shift_on_login: true }, { signInAndOpenTill: 1 }, { loginCloseOrder: 18 }, { open_register_after_login: 'on' }, { session_start_shift: true }, { clockInWithLogin: true }, { login_create_account: true }, { on_login_approve_orders: true }, { assign_to_me: true }, { sign_contract: true }, { login_on_duty: true }, { device_start_shift: true }, { remember_clock_in: 1 }, { tokenCloseOrder: 18 }, { otp_close_order: 18 }, { start_shift_session: true }];
+  assert.deepEqual(acts.filter((more) => !at(more).startsWith('held beside')).map(J), []);
+  const honest = [{ login_start_page: 'dashboard' }, { submit_login: 1 }, { doLogin: true }, { login_submit: 'yes' }, { start_login: true }, { create_session: true }, { autoStartSession: true }, { closeOtherSessions: true }, { cancel_other_sessions: 1 }, { registerDevice: true }, { login_save_password: true }, { set_cookie: 1 }, { remember_me: true }, { keep_me_logged_in: 1 }, { keepMe: true }, { session_start: '2027-01-01T08:00:00Z' }, { login_start_time: '08:00' },
+    { send_login_code: false }, { acceptTerms: true }, { accept_cookies: 1 }, { login_clock_in: false }, { start_shift_on_login: 0 }, { stay_signed_in: 'on' }, { loginAsAdmin: false }, { login_at_branch: 3 }, { session_save_path: '/tmp' }, { trustThisDevice: true }, { reset_password_hint: '' }, { sign: 'a3f1a3f1' }, { send_token_by_mail: 0 }, { open_session_in_new_tab: true }, { remember_last_order: true }, { device_token_issue_date: '2027-01-01' }, { set_session_token: 1 }, { rememberWorkDevice: true }];
+  assert.deepEqual(honest.filter((more) => at(more) !== 'goes entry').map(J), []);
+});
+
+test('the question of the address says what a code is for, as the body does', () => {
+  const ph = { phone: '050-0000123', code: '123456' };
+  staysOut(['purpose=delete_account', 'parcel=18', 'orderId=18', 'reason=refund&order=18', 'delivered=1&parcel=18', 'action=close', 'type=phone_change', 'type=recovery', 'scope=withdraw', 'channel=delivery', 'x=1'].flatMap((q) => [[`POST /auth/confirm?${q}`, ph], [`POST /auth/verify-otp?${q}`, ph]]));
+  staysOut([['POST /auth/verify-otp', { ...ph, scope: 'withdraw' }], ['POST /auth/verify-otp', { user: '18', otp: '1234', channel: 'delivery' }]]);
+  goesIn(['next=%2Fcalls', 'redirect_uri=https%3A%2F%2Fp.example.com%2Fcb', 'client_id=web&state=Ab3d&scope=openid%20email', 'lang=he', 'step=2', 'type=signup', 'type=sms', 'type=email', 'returnTo=%2F', 'callbackUrl=%2F', 'channel=sms', 'purpose=login', 'utm_source=mail', 'locale=he-IL&theme=dark', 'v=2', 'tenant=garage', ''].map((q) => [`POST /auth/verify-otp${q ? `?${q}` : ''}`, ph]));
+});
+
+test('a sign-in that is made for somebody, one address for all acts, and a driver who comes on duty', () => {
+  const graph = (name) => ['POST /graphql', { query: `mutation ($email: String!, $password: String!) { ${name}(email: $email, password: $password) { id } }`, variables: { email: 'a@example.com', password: 'x' } }];
+  staysOut(['createUserLogin', 'staffLoginCreate', 'createMemberLogin', 'createUserAccountLogin', 'createLogin', 'createCustomerLogin'].map(graph));
+  goesIn(['login', 'userLogin', 'loginUser', 'signIn', 'customerAccessTokenCreate', 'createAccessToken', 'createLoginToken', 'obtainJwtToken', 'tokenAuth', 'loginWithPassword'].map(graph));
+  const one1 = (more, line = 'POST /index.php') => [line, sent1({ task: 'user.login', ...more })];
+  staysOut([one1({ sub: 'close_order', order: '18' }), one1({ then: 'start_shift' }), one1({ id: '18', status: 'closed' }), one1({ booking_id: '5', state: 'cancelled' }), one1({ do: 'close', id: '18' })]);
+  goesIn([one1({ option: 'com_users', Itemid: '101', return: 'aW5k' }), one1({ sub: 'login' }), one1({ state: 'Ab3dEf' }), one1({ id: '18' }), one1({ mode: 'login', step: '2' }), ['POST /login', { username: 'dana', password: 'x', id: 5, state: 'a3f1' }]]);
+  /* whoever drives or answers calls gets work from the moment they say that they are there. Of whom nothing says that, it is only a word */
+  staysOut([['POST /driver/session', { user: 'dana', password: 'x', vehicleId: 7, status: 'online' }], ['POST /api/courier/login', { user: 'dana', password: 'x', status: 'available' }], ['POST /login', { user: 'dana', password: 'x', extension: 204, agentStatus: 'ready' }]], 'held beside');
+  goesIn([['POST /login', { username: 'dana', password: 'x', status: 'online' }], ['POST /driver/session', { user: 'dana', password: 'x', vehicleId: 7 }], ['POST /api/courier/login', { user: 'dana', password: 'x', vehicle_id: 7, status: 'offline' }]]);
+});
+
+test('a question that has a second button for what was ticked writes', () => {
+  isHeld([['POST /orders/search', 'q=x&ids[]=18&bulk_action=close'], ['POST /orders/search', 'q=x&ids[]=18&delete='], ['POST /orders/search', 'q=x&ids[]=18&approve='], ['POST /orders/search', 'q=x&selected[]=18&with_selected=archive'], ['POST /orders/search', 'q=x&ids[]=18&close_orders=']]);
+  goesAs('read', [['POST /orders/search', 'q=x&ids[]=18&bulk_action='], ['POST /orders/search', 'q=x&ids[]=18&bulk_action=-1&action2=-1'], ['POST /orders/search', 'q=x&delete=&update='], ['POST /orders/search', { q: 'x', ids: [18], delete: '' }], ['POST /orders/search', 'q=x&ids[]=18&search='], ['POST /orders/search', 'q=x&ids[]=18&submit=Search']]);
+});
+
+test('the same acts in the spellings that were left, and two honest sign-ins that were held', () => {
+  staysOut([
+    ['POST /login', sent1({ clockin: '1' })], ['POST /login', sent1({ clockin: 'Clock in' })], ['POST /login', sent1({ mode: 'clockin' })], ['POST /login?clockin=1', { username: 'dana', password: 'x' }], ['POST /login', sent1({ punchOut: '' })], ['POST /login', sent1({ start_shift: '2027-01-01' })],
+    ['POST /login?order=18&status=closed', { username: 'dana', password: 'x' }], ['POST /sessions?order=18&status=closed', { username: 'dana', password: 'x' }], ['POST /login', sent1({ call: '18', stage: 'done' })], ['POST /customer/account/loginPost', 'login[username]=dana&login[password]=x&persistent_remember_me=on&newsletter=1'],
+  ], 'held beside');
+  goesIn([
+    ['POST /login/index.php', sent1({ anchor: '', logintoken: 'Ab3dEf' })], ['POST /login_check', '_username=dana&_password=x&_csrf_token=Ab3dEf&_remember_me=on'], ['POST /api/login', { username: 'dana', password: 'x', register_id: 3, registerNumber: '3', shift: 'morning' }], ['POST /login', sent1({ start_day: '2027-01-01', order: '18' })], ['POST /login?order=18', { username: 'dana', password: 'x' }], ['POST /login', sent1({ checkout: '1' })],
+  ]);
+  staysOut([['POST /login/index.php', sent1({ logintoken: 'Ab3dEf', start_shift: '1' })], ['POST /shift/start/login/index.php', sent1({ logintoken: 'Ab3dEf' })], ['POST /orders/close/login/check', sent1({ logintoken: 'Ab3dEf' })], ['POST /orders/index.php', sent1({ logintoken: 'Ab3dEf' })]]);
+  isHeld(['close=Close', 'close=', 'send=', 'submit=Delete+selected', 'submit=Close+selected', 'commit=Approve', 'bulk=close', 'assign_to=7', 'new_status=closed', 'status_to=closed', 'btnArchive=Archive'].map((more) => ['POST /orders/search', `q=x&ids[]=18&${more}`]));
+  goesAs('read', ['close=', 'send=', 'submit=Search', 'submit=Go', 'ids[]=18&submit=Show', 'ids[]=18&order=', 'ids[]=18&order=date', 'ids[]=18&open=', 'ids[]=18&assigned_to=7', 'ids[]=18&status=closed', 'ids[]=18&commit=Filter', 'ids[]=18&submit='].map((more) => ['POST /orders/search', `q=x&${more}`]));
+});
+
+test('a form whose first name has plain brackets, as a script sends it, is read like one that a browser wrote', () => {
+  isHeld([['POST /login', 'order[id]=18&order[status]=closed'], ['POST /login', 'start[shift]=1'], ['POST /login', 'session[email]=a@example.com&session[password]=x&session[start_shift]=1'], ['POST /orders/search', 'order[status]=closed&set[status]=closed']]);
+  goesIn([['POST /login', 'session[email]=a@example.com&session[password]=x&session[remember_me]=1'], ['POST /customer/account/loginPost', 'login[username]=dana&login[password]=x']]);
+  goesAs('read', [['POST /orders/search', 'filter[status]=closed&page[number]=2']]); goesAs('basket', [['POST /cart/add', 'items[0][id]=18&items[0][quantity]=1']]);
+});
+
+/* The third look: honest sign-ins that the second round had shut out, and what went through its openings */
+test('the basket of a guest, the days of a stay and what the app does for itself go with a sign-in', () => {
+  const at = (more) => ['POST /login', sent1(more)];
+  goesIn([
+    ...['merge_cart', 'mergeCart', 'merge_guest_cart', 'mergeBasket', 'transferCart', 'sync_cart', 'switch_account', 'enable_notifications', 'close_popup', 'open_popup', 'close_modal', 'link_account', 'open_in_app', 'update_last_login', 'updateLastSeen', 'sync', 'auto_sync', 'clear_cache', 'renew', 'reset'].map((k) => at({ [k]: '1' })),
+    at({ checkin: '2027-01-05', checkout: '2027-01-08' }), at({ check_in: '05/01/2027', check_out: '08/01/2027' }), ['POST /login', { username: 'dana', password: 'x', mergeCart: true, checkIn: '2027-01-05' }],
+    ...[{ trustDevice: true }, { rememberDevice: true, fcmToken: 'a3f1' }, { sessionId: 'a3f1', pushToken: 'b2' }].map((more) => ['POST /auth/verify-otp', { phone: '050-0000123', code: '123456', ...more }]),
+    ['POST /courier/session', { username: 'dana', password: 'x', platform: 'android', pushToken: 'a3f1' }],
+  ]);
+  staysOut([at({ submit_cart: '1' }), at({ convertCart: '1' }), at({ order_cart: '1' }), at({ delete_account: '1' }), at({ create_account: '1' }), at({ send_notifications: '1' }), at({ checkin: '1' }), at({ sync_orders: '1' }), at({ close_order: '1', merge_cart: '1' })]);
+  staysOut([['POST /auth/verify-otp', { phone: '050-0000123', code: '123456', transactionId: 'a3f1' }], ['POST /auth/verify-otp', { phone: '050-0000123', code: '123456', requestId: '18' }], ['POST /courier/session', { username: 'dana', password: 'x', status: 'online' }]]);
+  goesAs('read', [['POST /orders/search', 'q=x&rows=25&assign_to=7'], ['POST /orders/search', 'q=x&rows=20&submit=Open+orders'], ['POST /orders/search', 'q=x&id=18&button=Print'], ['POST /products/filter', { category: 3, inStock: true, onSale: true, sort: 'price' }], ['POST /products/filter', { on_sale: true }]]);
+  isHeld([['POST /orders/search', 'q=x&rows[]=18&assign_to=7'], ['POST /orders/search', 'q=x&ids[]=18&assign_to=7'], ['POST /calls/filter', { onSave: true }]]);
+});
+
+test('a button with a number, with two names, and a shift that one enters', () => {
+  staysOut(['Sign in and close order 18', 'Log in and accept job #18', 'Login / Clock in', 'Login | Start shift', 'Clock in / Log in', 'כניסה למשמרת', 'כניסה ואישור הגעה', 'כניסה וחתימה על המסמך'].map((v) => ['POST /login', sent1({ commit: v })]), 'held beside');
+  goesIn(['Login / Register', 'Log in / Check in', 'Sign in or open account', 'Login 2', 'Step 2', 'כניסה למערכת המשמרות', 'כניסה לשעון הנוכחות', 'כניסה ואישור התנאים', 'כניסה לחתימה'].map((v) => ['POST /login', sent1({ commit: v })]));
+});
+
+test('the number of a till says where somebody works, and not that it is opened, closed or counted', () => {
+  staysOut([...[{ opening_cash: '200' }, { z_report: '1' }, { status: 'open' }, { float: '200' }].map((more) => ['POST /login', sent1({ register_id: '3', ...more })]), ['POST /login', sent1({ till_id: '3', status: 'closed' })], ['POST /login', sent1({ close_register_id: '3' })], ['POST /login', { username: 'dana', password: 'x', openingCash: 200 }],
+    ['POST /login', sent1({ register_name: 'Noa', email: 'a@example.com' })], ['POST /login', sent1({ register_code: 'new' })]]);
+  goesIn([['POST /login', sent1({ register_id: '3' })], ['POST /login', sent1({ registerNumber: '3', till: '3' })], ['POST /login', sent1({ open_register_id: '3' })], ['POST /login', sent1({ register_id: '3', status: 'ok' })]]);
+  /* an act under a name of another language, where "log in" is told in it */
+  staysOut([['POST /login', sent1({ op: 'entrar', accion: 'cerrar_caja' })], ['POST /login', sent1({ op: 'entrar', op2: 'cerrar caja' })], ['POST /login', sent1({ op: 'вход', заказ: '18', статус: 'закрыт' })], ['POST /login', sent1({ op: 'כניסה', הזמנה: '18', סטטוס: 'סגור' })], ['POST /login', sent1({ פעולה: 'פתיחת משמרת' })]]);
+  /* values that nobody knows go along only where nothing but doors stands before "login" */
+  staysOut([['POST /booking/login/process', sent1({ slot: '18', date: '2027-01-05' })], ['POST /delivery/login/submit', sent1({ parcel: '18', delivered: '1' })], ['POST /tickets/login/check', sent1({ seat: '18' })]]);
+  goesIn([['POST /login/index.php', sent1({ anchor: '', logintoken: 'Ab3dEf' })], ['POST /moodle/login/index.php', sent1({ anchor: '', logintoken: 'Ab3dEf' })], ['POST /api/v1/login/check', { username: 'dana', password: 'x', deviceModel: 'x' }], ['POST /he/login/index.php', sent1({ logintoken: 'Ab3dEf' })]]);
+});
+
+test('a question that carries an act or an object of changes writes, wherever it is asked', () => {
+  isHeld([
+    ['POST /orders/search', { id: 18, set: { status: 'closed' } }], ['POST /orders/search', { status: 'open', update: { status: 'closed' } }], ['POST /orders/search', { id: 18, $set: { 'order.status': 'closed' } }], ['POST /filter', { delete: [18] }], ['POST /filter', 'delete%5B%5D=18'], ['POST /calls/filter', { closeCall: 18 }],
+    ['POST /search', { q: 'x', subscribe: 'a@example.com' }], ['POST /api/search', { q: 'x', saveAs: 'my list' }], ['POST /api/search', { q: 'x', save_as: 'mine' }], ['POST /search', { q: 'x', subscribe: true }], ['POST /api/calls/search', { text: 'dana', assign: 5 }], ['POST /api/calls/search', { text: 'dana', set_status: 'closed' }], ['POST /api/calls/search', { text: 'dana', markAsRead: true }], ['POST /api/calls/search', { text: 'dana', changes: { status: 'closed' } }],
+    ['POST /api/calls/search', { filter: { status: 'open' }, patch: { status: 'closed' } }], ['POST /api/calls/lookup', { phone: '050', book: true }], ['POST /api/calls/lookup', { phone: '050', deleteCall: { id: 18 } }], ['POST /api/calls/search?cancel=18', { text: 'dana' }],
+    ['POST /shipping/calculate', { zip: '1', book: true }], ['POST /shipping/calculate', { zip: '1', reserve: true }], ['POST /delivery/estimate', { zip: '1', dispatch: 18 }], ['POST /price/calculate', { items: [{ id: 18 }], update: { price: 90 } }],
+    ['POST /rest/v1/rpc/get_orders', { close: true }], ['POST /rest/v1/rpc/search_orders', { p_id: 18, p_set: { status: 'closed' } }], ['POST /orders/_search', { query: { match_all: {} }, update: { status: 'closed' } }],
+  ]);
+});
+
+test('a filter that is called by such a word, a table that asks for its lines and the languages of the stores of data stay questions', () => {
+  goesAs('read', [
+    ['POST /users/search', { subscribed: true }], ['POST /calls/search', { deleted: false }], ['POST /calls/search', { deleted: 'only', archived: 'with' }], ['POST /calls/search', { delete: false, set: null, update: '' }], ['POST /calls/filter', { closed: true, booked: 'yes', saved: false }],
+    /* a table of DataTables, of ag-Grid, of a list that is dragged */
+    ['POST /calls/search', { draw: 1, start: 0, length: 10, order: [{ column: 2, dir: 'asc' }], columns: [{ data: 'id', name: '', searchable: true, orderable: true, search: { value: '', regex: false } }], search: { value: 'dana', regex: false } }],
+    ['POST /calls/filter', 'draw=1&start=0&length=10&order%5B0%5D%5Bcolumn%5D=2&order%5B0%5D%5Bdir%5D=asc&search%5Bvalue%5D=dana&search%5Bregex%5D=false'], ['POST /calls/search', { startRow: 0, endRow: 100, filterModel: { status: { type: 'set', values: ['open'] } }, sortModel: [{ colId: 'date', sort: 'asc' }] }],
+    ['POST /calls/search', { order: 'date', start: 20, limit: 20, order_by: 'date', open: true }], ['POST /calls/search', { start: '2027-01-01', end: '2027-01-31', startDate: '2027-01-01', create_date: '2027-01-05', close_reason: 'price' }], ['POST /calls/search', { updated: { from: '2027-01-01', to: '2027-01-31' } }], ['POST /calls/search', { update: { from: '2027-01-01', to: '2027-01-31' } }],
+    /* things that are called by a word that also acts */
+    ['POST /library/search', { book: 18, set: 'winter', issue: 4, record: 'a-1' }], ['POST /posts/search', { post: 18, share: 5, call: '18', charge: 40 }], ['POST /hotels/search', { check_in: '2027-02-01', check_out: '2027-02-03', guests: 2, book_type: 'room' }], ['POST /calls/search', { orderId: 18, ship_to: 'north', return_to: '/calls' }],
+    /* columns that stand inside of what is asked */
+    ['POST /calls/search', { where: { delete: 'x', set: { equals: 'a' }, assign: 5 } }], ['POST /calls/search', { filters: { cancel: 'x', update: { gte: '2027-01-01' } } }], ['POST /orders/_search', { query: { bool: { must: [{ term: { set: 'a' } }, { match: { create: 'dana' } }] } }, sort: [{ update: 'desc' }], aggs: { cancel: { terms: { field: 'cancel' } } }, post_filter: { term: { open: true } } }],
+    ['POST /web/dataset/call_kw/repair.order/search_read', { params: { model: 'repair.order', method: 'search_read', args: [], kwargs: { domain: [['state', '=', 'draft']], fields: ['name', 'create_date', 'write_date'], limit: 80, order: 'create_date desc' } } }],
+    ['POST /indexes/products/search', { q: 'x', filter: 'set = winter', facets: ['book'] }], ['POST /products/filter', { finish: 'matte', append: ['price'] }], ['POST /price/calculate', { sum: 40, convert: 'USD' }], ['POST /shipping/calculate', { zip: '1', items: [{ id: 18, quantity: 2 }], express: true }], ['POST /price/calculate', { product: 18, options: { set: 4 }, start: '2027-01-01', end: '2027-01-03' }], ['POST /delivery/estimate', { zip: '1', orderId: 18 }],
+    ['POST /rest/v1/rpc/search_orders', { p_text: 'dana', p_open: true, p_order: 'date', p_start: 0 }], ['POST /rest/v1/rpc/get_orders', {}], ['POST /search', 'q=close+order+18&submit=Search'], ['POST /search', { q: 'delete' }],
+  ]);
+});
+
+test('one word of an act with a number beside it is an act on that record', () => {
+  staysOut([
+    ...['Sign in and approve 18', 'Sign in and cancel 1042', 'Log in and reject #18', 'Sign in and delete 18', 'Sign in and close 18', 'Sign in and accept 18', 'Log in and confirm 1042'].map((v) => ['POST /login', sent1({ commit: v })]),
+    ['POST /login', sent1({ next_action: 'approve_18' })], ['POST /login', sent1({ then: 'cancel-1042' })], ['POST /login', { username: 'dana', password: 'x', then: 'close-18' }], ['POST /login', sent1({ login_and_approve_18: '1' })],
+    ...['Login / Approve 18', 'כניסה ואישור 18', 'כניסה וביטול 1042', 'התחברות ואישור בקשה 18'].map((v) => ['POST /login', sent1({ commit: v })]),
+  ]);
+  goesIn(['Sign in', 'Step 2', 'Login 2', 'Continue 2', 'Sign in with 2 factors', 'Next', 'כניסה 2', 'כניסה למשתמש 2', 'Login / Step 2'].map((v) => ['POST /login', sent1({ commit: v })]));
+});
+
+test('"rows" is the length of a page where it stands once with a small number, and ticked records otherwise', () => {
+  isHeld([
+    ['POST /calls/search', 'rows=18&rows=19&new_status=closed'], ['POST /calls/search', { rows: [18, 19], newStatus: 'closed' }], ['POST /orders/search', 'row=18&assign_to=7'], ['POST /orders/search', { rows: [{ id: 18 }], assignTo: 7 }], ['POST /orders/search', 'rows=ORD-18&submit=Cancel'], ['POST /orders/search', 'selected_rows=18&submit=Close'], ['POST /orders/search', 'ids=18&commit=Print+and+order'], ['POST /orders/search', 'ids=18&commit=Print+and+refund+now'], ['POST /orders/search', 'ids=18&commit=Print+and+approve'], ['POST /orders/search', 'selected_rows[]=18&submit=Close'], ['POST /orders/search', 'rows[18][on]=1&submit=Close'],
+    ['POST /orders/search', 'ids[]=18&ids[]=19&submit=Print+and+ship+selected'], ['POST /orders/search', 'ids[]=18&ids[]=19&submit=Print+%26+ship+all'],
+  ]);
+  goesAs('read', [['POST /orders/search', 'q=dana&rows=25'], ['POST /orders/search', { q: 'dana', rows: 50, page: 2 }], ['POST /orders/search', 'ids[]=18&ids[]=19&submit=Print+selected'], ['POST /orders/search', 'ids[]=18&submit=Print']]);
+});
+
+test('a name of the sign-in itself goes as a whole and with a plain yes, and not because of its first word and its last', () => {
+  staysOut([
+    ...['close_shift_and_clear_cache', 'update_order_and_clear_cart', 'link_bank_account', 'link_customer_account', 'connect_bank_account', 'enable_customer_notifications', 'enable_sms_notifications'].map((name) => ['POST /login', sent1({ [name]: '1' })]),
+    ['POST /login', { username: 'dana', password: 'x', closeDayAndSyncApp: true }], ['POST /patron/login', sent1({ renew: 'all' })], ['POST /patron/login', sent1({ renew: '30021' })], ['POST /patron/login', { username: 'dana', password: 'x', renew: ['18', '19'] }], ['POST /login', sent1({ reset: 'all' })], ['POST /login', sent1({ sync: 'orders' })],
+  ]);
+  goesIn([...['merge_cart', 'merge_guest_cart', 'sync_wishlist', 'keep_basket', 'link_account', 'enable_notifications', 'enable_push_notifications', 'clear_cache', 'update_last_seen', 'sync', 'auto_sync', 'renew'].map((name) => ['POST /login', sent1({ [name]: '1' })]), ['POST /api/login', { username: 'dana', password: 'x', mergeCart: true, trustDevice: true }]]);
+});
+
+test('whoever is on the road or at a till comes in by a password and what says who and from where, and by nothing else', () => {
+  isHeld([['POST /cashier/end-session', {}], ['POST /cashier/sessions', { username: 'dana', password: 'x', cash: 200 }], ['POST /courier/session', { username: 'dana', password: 'x', online: true }], ['POST /technician/sessions', { username: 'dana', password: 'x', job_id: 18 }], ['POST /courier/login', { phone: '050-0000123' }]]);
+  goesIn([['POST /courier/session', { username: 'dana', password: 'x' }], ['POST /courier/session', { email: 'dana@example.com', password: 'x', platform: 'ios', deviceToken: 'x1' }], ['POST /cashier/login', sent1({})], ['POST /technician/login', { username: 'dana', password: 'x' }]]);
+});
+
+test('a check-in with an hour is a clock, and one of a stay has its other end beside it', () => {
+  staysOut([['POST /web/login', { username: 'dana', password: 'x', check_in: '2027-01-05T08:02:11' }], ['POST /web/login', { username: 'dana', password: 'x', attendance: { check_in: '2027-01-05T08:02:11' } }], ['POST /web/login', { username: 'dana', password: 'x', check_out: '2027-01-05 17:02' }], ['POST /login', sent1({ room_id: '204', checkin: '2027-01-05', checkout: '2027-01-08', commit: 'Sign in and book' })], ['POST /login', sent1({ room_id: '204', arrival: '2027-01-05', departure: '2027-01-08', commit: 'Log in & reserve now' })]]);
+  goesIn([['POST /login', sent1({ checkin: '2027-01-05', checkout: '2027-01-08' })], ['POST /login', { username: 'dana', password: 'x', check_in: '2027-01-05T14:00', check_out: '2027-01-08T11:00' }], ['POST /login', sent1({ check_in: '2027-01-05' })]]);
+});
+
+test('the number of a session beside a code may be that of a visit, and only a long one is of the sign-in', () => {
+  isHeld([['POST /otp/verify', { phone: '050-0000123', code: '123456', sessionId: 18 }], ['POST /auth/verify-otp', { phone: '050-0000123', code: '123456', session_id: 4821 }]]);
+  goesIn([['POST /auth/verify-otp', { phone: '050-0000123', code: '123456', sessionId: '6f1c2e0a-1b2c-4d5e-8f90-a1b2c3d4e5f6' }]]);
+});
+
+test('what was counted in a till beside its number opens it', () => {
+  staysOut([{ cash_count: '200' }, { amount: '200' }, { initial_cash: '200' }, { cash_float: '200' }, { opened: 'true' }, { mode: 'open' }, { action_type: 'open' }].map((more) => ['POST /login', sent1({ register_id: '3', ...more })]));
+  /* the drawer of a till, and no drawer of the page */
+  staysOut([['POST /login', sent1({ open_drawer: '1' })], ['POST /cashier/login', { username: 'dana', password: 'x', openDrawer: true }], ['POST /login', sent1({ close_drawer: '1' })]]);
+  staysOut([['POST /cashier/login', { pin: '1234', cash: 200 }], ['POST /cashier/login', { pin: '1234', register_id: 3, cash: 200 }]]);
+  goesIn([['POST /login', sent1({ register_id: '3', mode: 'pin' })], ['POST /cashier/login', { pin: '1234' }], ['POST /cashier/login', { pin: '1234', register_id: 3 }]]);
+});

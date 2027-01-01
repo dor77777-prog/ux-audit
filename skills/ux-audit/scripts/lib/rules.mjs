@@ -15,6 +15,11 @@ import { problemsOfWork, seatOf } from './work.mjs';
 import { ordered, problemsOfOrder } from './order.mjs';
 import { sizeOf } from './pictures.mjs';
 import { asksOf, triedIn, triedOf, unreadOf } from './reading.mjs';
+import { problemsOfCases } from './cases.mjs';
+import { problemsOfGiven } from './given.mjs';
+import { problemsOfMending } from './mending.mjs';
+import { problemsOfSecond } from './second.mjs';
+import { problemsOfStories } from './story-run.mjs';
 import { realOf, waitingToGo } from './real.mjs';
 import { waitsOfSpaces } from './space.mjs';
 import { problemsOfRisk } from './risk.mjs';
@@ -224,6 +229,8 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
     }
   });
   out.push(...problemsOfLeft(run, data, whole));
+  out.push(...problemsOfSecond(run, data, whole, ACTS));
+  out.push(...problemsOfStories(run, data, whole && asksOf(run) >= 8));
   if (say(isObject(not), 'round_not: {"offline": "why nobody could try it"}')) for (const [act, why] of Object.entries(not)) say(ACTS.includes(act) && isText(why), `round_not.${act}: ${ACTS.includes(act) ? 'why nobody tried it' : oneOf(ACTS)}`);
   if (whole) {
     // one goes over a screen whole and another tries a few acts there: the screen was looked at
@@ -269,6 +276,7 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
   const { claims, broken } = claimsOf(run), taken = takenBy(data), noted = new Set(claims.map((c) => c.id));
   for (const file of broken) say(false, `${file}: cannot be read, it is not whole JSON. What stands in it is not in the report`);
   for (const f of rowsOf(data.findings)) if (f.from !== undefined && say(isTexts(f.from), `${f.id}.from: a list of what was noted, ["S4:2"]`)) for (const id of f.from) say(noted.has(id), `${f.id}.from: ${id} is written nowhere in results/. "audit.mjs claims --all" lists what is`);
+  for (const f of rowsOf(data.findings)) if (f.state !== 'fixed' && (asksOf(run) >= 7 || f.cases !== undefined)) out.push(...problemsOfCases(f));
   if (data.left_out !== undefined) {
     rows('left_out').forEach((l, i) => {
       written(l, `left_out[${i}]`, 'why');
@@ -371,6 +379,7 @@ export function problemsOf(data, run, ledger, map = null, met = new Map()) {
   }
 
   out.push(...problemsOfCircles(run, data, map, findings, (t) => otherTongue(t, data.language)));
+  out.push(...problemsOfGiven(run, data, findings), ...problemsOfMending(run, data));
 
   eachText(data, '', (text, at) => say(!plainlySecret(text), `${at}: looks like a password or a key. It does not go into a report`));
   return out;
@@ -419,10 +428,10 @@ function eachText(value, at, act) {
 
 const JARGON = /(?<![\p{L}\p{N}_./])(?<![A-Za-z0-9]-)(?:README|API|JSON|HTTP|HTML|CSS|DOM|SQL|null|undefined|endpoint|cookies?|commit|back-?end|front-?end|localStorage|retest|(?:apps?|src|lib|packages|pages|server|client|public)\/[\w./-]+|[\w./-]+\.(?:m?[jt]sx?|py|rb|php|go|java|cs|vue|svelte|liquid|css|html|json|ya?ml|sql|env))(?![\p{L}\p{N}_])|(?<=^|[\s(\u200e])\/[a-z][\w/-]*|(?<![\p{L}\p{N}_./])[a-z]\w*\.(?:[a-z]+[A-Z]\w*|(?!(?:com|net|org|co|io|il|uk|eu|app|dev|shop|store|site|info|ai|me|test|local|edu|gov)(?![\w-]))[a-z]{2,}(?![\w.]))|(?<!\p{L})[והבלמש]{0,2}עדשה \d+|(?<!\p{L})[Ll]ens \d+|(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)(?:sweep|check|needs)-\d+(?![\w-])|(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)ux-(?:tester|sweeper|checker|examiner|reader)s?(?![\w-])|(?<!\p{L})[והבלמש]{0,2}(?:עוגיי?ה|עוגיות|קומיט|אנדפוינט|באק-?אנד|פרונט-?אנד|רינדור)(?!\p{L})/gu;
 /** The names that the package gives to its own things: those that are no word of any language, and those that are plain words in English alone. */
-const OWN = /(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?:left_out|round_not|round_names|not_so|not_for_me|not_played|not_tried|seen_on_the_way|panel_not|work_not|cast_not|reading_not|exam-\d+|(?:hand|need|way|word|missed|suspicion|other|left|forgot|pile|slow|sum)-\d+)(?![\w-])/g;
+const OWN = /(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?:left_out|round_not|round_names|not_so|not_for_me|not_played|not_tried|seen_on_the_way|panel_not|work_not|cast_not|reading_not|story_not|exam-\d+|(?:hand|need|way|word|missed|suspicion|other|left|forgot|pile|slow|sum|state|told|setting|decided|not-built)-\d+)(?![\w-])/g;
 const OWN_ENGLISH = /(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)(?:real|pretended|decisions|round|brought|handoffs|boundaries|lessons|scenarios|findings|conclusions|proposals|coverage|mended|through|stopped|caught|unused|friction|partial|blocked|untested|silent|judgement|sweep|check)(?![\w-])/g;
 /** What the person reads. `cause` and the like are for whoever mends. */
-const READ = { '': ['project', 'scope', 'summary'], findings: ['title', 'where', 'happened', 'impact', 'fix', 'stays', 'elsewhere', 'check'], conclusions: ['title', 'says'], proposals: ['title', 'gives', 'how', 'first_step'], decisions: ['question', 'recommend', 'why', 'otherwise'], real: ['try', 'watch'], scenarios: ['goal', 'observed'], handoffs: ['what', 'sees', 'back'], left_out: ['why'] };
+const READ = { '': ['project', 'scope', 'summary'], findings: ['title', 'where', 'before', 'happened', 'expected', 'harm', 'not_so', 'impact', 'fix', 'stays', 'elsewhere', 'check'], conclusions: ['title', 'says'], proposals: ['title', 'gives', 'how', 'first_step'], decisions: ['question', 'recommend', 'why', 'otherwise'], real: ['try', 'watch'], given: ['where'], scenarios: ['goal', 'observed'], handoffs: ['what', 'sees', 'back'], stories: ['came'], left_out: ['why'] };
 
 /** Words that only a programmer knows, where the person reads: "U3.happened: JSON". What is quoted from the screen stays as it is. `names` are those that the map gives to what can be done. */
 export function jargonOf(data, names = []) {

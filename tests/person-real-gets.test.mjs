@@ -233,3 +233,66 @@ test('what the usual tools count with is silent, also when a purchase or a custo
   const work = [['/api/metrics', '{"patient":18,"weight":80}'], ['/api/analytics/reports', '{"name":"Monthly"}'], ['/api/analytics/views', '{"name":"Open calls"}'], ['/api/collect', '{"customer":18}'], ['/api/ingest', '{"file":"stock.csv"}'], ['/api/v1/metrics', '{"patient":18,"weight":80}'], ['/api/log', '{"event":"called","call":18}'], ['/api/v1/logs', '{"visit":18,"text":"Came late"}'], ['/visits/18/analytics', '{"note":"x"}']];
   assert.deepEqual(work.map((x) => [x[0], sent(x)]).filter(([, said]) => said === 'held counts' || said.startsWith('goes')), []);
 });
+
+/* A fresh attacker on 1 January 2027: 66 visits went that act. Each kind of them stands here with its neighbours, and beside it what looks alike and only shows. */
+test('the clock of whoever is signed in, and a gate that somebody goes through, also in one name', () => {
+  assert.deepEqual(goesBy(['/clock-in', '/clock_out.php', '/clockIn', '/shifts/clock-in', '/shift/clock-in', '/attendance/clock-out', '/attendance/clock-in?_rsc=1abcd', '/timeclock/punch', '/shifts/punch-in', '/shift-start', '/start-shift', '/end-break', '/break-end', '/time-clock-out', '/start-work', '/gate/in', '/gate-out', '/parking/out', '/נוכחות-כניסה', '/סיום-משמרת']), []);
+  assert.deepEqual(heldOf(['/time-clock', '/punch-list', '/clock-in-policy', '/help/clock-in', '/blog/clock-in', '/products/punch-out', '/reports/clock-in-times', '/shift-types', '/shifts/start-times', '/break-in', '/break-even', '/attendance/in-progress', '/gates', '/gate', '/parking', '/shifts/18', '/work', '/drive-in', '/check-in']), []);
+});
+
+test('a paper, a report or a share with somebody to whom it goes is sent, and the same mail beside a list looks for them', () => {
+  const SENT = ['/share/18?to=a@example.com', '/share?to=a@example.com&id=18', '/invoices/18?to=a@example.com', '/invoices/18?email=a@example.com', '/orders/18/share?email=a@example.com', '/orders/18/share?phone=050-0000123', '/report?mailto=a@example.com', '/reports/sales?email=a@example.com', '/reports/daily?recipients=a@example.com,b@example.com',
+    '/export?format=pdf&email=a@example.com', '/mail/18?to=a@example.com', '/documents/18?recipient=a@example.com', '/quotes/18/pdf?email=a@example.com', '/receipts/18?sms=050-0000123', '/invoices/18/print?cc=a@example.com', '/statement?sendTo=a@example.com', '/products/18/share?friend_email=a@example.com', '/search?q=x&subscribe=a@example.com', '/חשבוניות/18?אל=a@example.com', '/חשבוניות/18?מייל=a@example.com'];
+  assert.deepEqual(SENT.map((p) => [p, visit(p)]).filter(([, said]) => said !== 'held send'), []);
+  assert.deepEqual(heldOf(['/invoices?email=a@example.com', '/invoices?email=a@example.com&status=open', '/customers?email=a@example.com', '/users?email=a@example.com', '/search?q=a@example.com', '/contact?email=a@example.com',
+    '/messages/new?to=a@example.com', '/messages?to=a@example.com', '/inbox?from=a@example.com', '/orders/18?email=a@example.com', '/track?order=18&email=a@example.com', '/order-status?order=1042&email=a@example.com', '/invoices/18?email=a@example.com&token=Ab3dEf6hIj9k',
+    '/reports/sales?from=2027-01-01&to=2027-01-31', '/orders?from=1798700000&to=1798790000', '/orders?from=01-01-2027&to=31-01-2027&assignee=5', '/visits/18?to=20270131', '/reports?owner=a@example.com', '/invoices?to=2027-01-31', '/documents?owner=a@example.com', '/share?url=https%3A%2F%2Fshop.example%2Fa', '/חשבוניות?מייל=a@example.com', '/newsletter?email=a@example.com']), []);
+  assert.equal(visit('/reports/sales?email=a@example.com', { ...look, reads: ['GET /reports/sales'] }), 'held send', 'a report that was opened to be read is not opened to be sent');
+});
+
+test('what stands after a ";" is asked for as what stands after a "?"', () => {
+  assert.deepEqual(goesBy(['/orders;action=close;id=18', '/orders/18;close', '/orders;close=18', '/orders;jsessionid=AB12;action=delete;id=18', '/orders;id=18/close', '/orders%3Baction=close;id=18', '/calls.php;id=18;close=1']), []);
+  for (const [a, b] of [['/orders;close=18', '/orders?close=18'], ['/orders;action=delete;id=18', '/orders?action=delete&id=18']]) assert.equal(visit(a), visit(b));
+  assert.deepEqual(heldOf(['/orders;jsessionid=AB12', '/orders;jsessionid=AB12/18', '/map;v=2/x', '/calls;status=closed;page=2', '/calls/18;tab=history', '/report;charset=utf-8', '/list;a']), []);
+});
+
+test('a test that goes out by a channel is a message', () => {
+  assert.deepEqual(goesBy(['/webhooks/test', '/sms/test', '/mail/test', '/test-mail', '/email-test', '/test_sms.php', '/printer/test', '/notifications/test', '/push/test?user=5', '/settings/smtp/test', '/slack/ping', '/integrations/whatsapp/test-message', '/alarm/test', '/test/email']), []);
+  assert.deepEqual(heldOf(['/test', '/tests', '/tests/18', '/blog/test-mail', '/help/test-printer', '/ab-test/email', '/test/orders', '/test/messages', '/speed-test', '/lab/tests', '/webhooks', '/mail', '/printers', '/email-templates', '/test-results', '/test-drive', '/messages/tests']), []);
+});
+
+test('what is switched on and off, and a shop that is opened', () => {
+  assert.deepEqual(goesBy(['/maintenance/on', '/settings/2fa/off', '/alarm/off', '/lights/on', '/shabbat/on', '/vacation/on', '/auto-reply/on', '/bot/off', '/siren/on.php', '/maintenance-on', '/alarm-off', '/2fa-off', '/maintenance?on=1', '/lights?off', '/heating?turn=on', '/shop/closed?set=1', '/shop/open', '/kitchen/open', '/camera/record', '/תאורה/כבה']), []);
+  assert.deepEqual(heldOf(['/products/on', '/brands/on', '/designers/on', '/collections/off', '/tags/off', '/sign-on', '/log-on', '/single-sign-on', '/add-on', '/add-ons', '/day-off', '/time-off', '/requests/time-off', '/sale/50-off', '/shop/open-shelf', '/shop/closed', '/maintenance', '/lights', '/lights?state=on', '/orders/open', '/calls/open', '/questions?set=1', '/icons?set=2', '/cameras/18/recordings', '/blog/switching-off']), []);
+});
+
+test('now, live, everyone, and a reset that is of no password', () => {
+  assert.deepEqual(goesBy(['/backup/now', '/backup-now', '/sync/now', '/export/now', '/payroll/now', '/site/go-live', '/go-live', '/site/live', '/campaign/live', '/signout-everyone', '/logout-everybody', '/signout/all-users', '/disconnect/everyone', '/demo/reset', '/db/reset', '/data/reset', '/demo-reset', '/counters/reset', '/settings/reset']), []);
+  assert.deepEqual(heldOf(['/now', '/blog/now', '/events/now', '/weather/now', '/tv/live', '/shows/live', '/live', '/shop/live', '/reset', '/reset-password', '/password/reset', '/account/reset', '/auth/reset', '/he/reset', '/pin/reset', '/filters/reset', '/users/all', '/archive/all', '/mail/all', '/logout', '/signout', '/backups', '/backup']), []);
+});
+
+test('one paper that becomes another', () => {
+  assert.deepEqual(goesBy(['/quotes/18/to-invoice', '/quotes/18/to-order', '/quotes/18/to/invoice', '/orders/18/to-invoice', '/leads/18/to-customer', '/leads/18/to-deal', '/estimates/18/to_order', '/quotes/to-invoice?id=18', '/quote-to-invoice/18', '/quote-to-invoice?id=18', '/lead2customer?id=18', '/הצעות/18/לחשבונית']), []);
+  assert.deepEqual(heldOf(['/accounts/18/to-date', '/stock/to-order', '/suppliers/18/to-order', '/reports/quote-to-invoice', '/reports/lead-to-deal?month=2027-01', '/help/quote-to-invoice', '/blog/from-lead-to-customer', '/quotes/18/invoices', '/order-to-cash']), []);
+});
+
+test('the next one of those who wait, and a number that is given out', () => {
+  assert.deepEqual(goesBy(['/turn/take', '/turns/take', '/queue/take', '/queue-take', '/tickets/take', '/leads/take', '/number/new', '/turn/new', '/queue/ticket/new', '/kiosk/tickets/new', '/get-ticket', '/get-a-number', '/take-a-number', '/api/queue/getNumber', '/kiosk/print-ticket', '/leads/next', '/calls/next', '/תורים/קח']), []);
+  assert.deepEqual(heldOf(['/tickets/new', '/ticket/new', '/get-tickets', '/api/get-ticket?id=18', '/quiz/take', '/exams/take', '/survey/take', '/numbers', '/numbers/new', '/phone-number/new', '/get-token', '/lessons/next', '/events/next', '/flights/next', '/orders/18/next', '/kiosk', '/what-comes-next']), []);
+});
+
+test('somebody who is followed, blocked or invited by their name', () => {
+  assert.deepEqual(goesBy(['/follow/dana', '/block/dana', '/invite/dana', '/mute/dana', '/ban/dana-levi', '/friend/dana']), []);
+  assert.deepEqual(heldOf(['/follow', '/follow/us', '/follow/instagram', '/invite', '/invite/friends', '/invite/team', '/invite/link', '/block/header', '/block/list', '/blocks/hero', '/friends/dana', '/users/dana', '/blog/follow/dana']), []);
+});
+
+test('a picture, an icon and a font under the number of a record show nothing when their name is an act', () => {
+  assert.deepEqual(goesBy(['/orders/18/close.png', '/orders/18/close.ico', '/orders/18/delete.woff2', '/calls/18/approve.gif']), []);
+  assert.deepEqual(heldOf(['/img/18/delete.png', '/static/18/close.png', '/calls/18/font.woff2', '/calls/18/logo.png', '/products/18/close.png', '/calls/18/photos/close.png', '/logo.ico', '/uploads/18/close.png', '/cars/18/reverse.png', '/fonts/18/close.woff2']), []);
+  assert.deepEqual(['.png', '.ico'].map((x) => visit(`/calls/18/close${x}`, { ...look, reads: [`GET /calls/*/close${x}`] })), ['goes read', 'goes read'], 'and whoever leads opens it by the name under which it was held');
+});
+
+test('an answer by a link that was sent, and a basket that is left', () => {
+  assert.deepEqual(goesBy(['/r/abc123/yes', '/r/abc123/no', '/rsvp/Ab3dEf9/maybe', '/appointments/18/yes', '/confirm/a1b2c3/no', '/cart/18/abandon', '/checkout/18/abandon', '/orders/18/abandon']), []);
+  assert.deepEqual(heldOf(['/r/abc123', '/p/abc123/no', '/reports/abandon', '/yes', '/no', '/no/products/18', '/carts/abandoned', '/reports/abandoned-carts', '/help/abandon', '/orders/18/print', '/backups/create', '/posts/create']), []);
+});

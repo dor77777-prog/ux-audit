@@ -23,10 +23,11 @@ const FOUND = [
 
 /** One reading of the product after these steps. `fault` breaks one thing and nothing else. */
 function readAt(table, { steps, anew }, fault = {}) {
-  let state = null, label = null, sort = null, down = false, word = null;
+  let state = null, label = null, sort = table.choices.find((c) => c.label === 'Sort' && c.on)?.words ?? null, down = false, word = null;
   for (const id of steps) {
     const c = table.choices.find((x) => x.id === id);
     if (c.how === 'link') { state = c.words === 'All' ? null : c.words.toLowerCase(); if (fault.stateForgets) label = null; }
+    if (c.how === 'select' && c.label === 'Sort') { sort = c.words; continue; }
     if (c.how === 'select') { label = c.words === 'Any label' ? null : c.words; if (fault.labelForgets) state = null; }
     if (c.how === 'sort') { down = sort === c.words && !down; sort = c.words; if (fault.sortForgets) { state = null; label = null; } }
     if (c.how === 'search') { word = c.words.toLowerCase(); if (fault.searchForgets) state = null; }
@@ -37,6 +38,12 @@ function readAt(table, { steps, anew }, fault = {}) {
   if (fault.short && !state && !label && !word) rows = rows.slice(0, 8);
   if (sort === 'Price') rows = [...rows].sort((a, b) => (fault.letters ? (String(a.price) < String(b.price) ? -1 : 1) : a.price - b.price));
   if (sort === 'Name') rows = [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  const lines = (o) => (o.id * 7) % 11;
+  if (sort === 'Newest') rows = [...rows].sort((a, b) => b.id - a.id);
+  if (sort === 'Oldest') rows = [...rows].sort((a, b) => (fault.halfTurned ? (a.id % 5) - (b.id % 5) || a.id - b.id : a.id - b.id));
+  if (sort === 'Most lines') rows = [...rows].sort((a, b) => lines(b) - lines(a) || b.id - a.id);
+  if (sort === 'Least lines') rows = [...rows].sort((a, b) => lines(a) - lines(b) || b.id - a.id);
+  if (fault.searchMisses && word) rows = rows.filter((o) => o.id !== 104);
   if (down) rows.reverse();
   if (sort && fault.sortLoses) rows = rows.filter((o) => o.id !== 108);
   let pages = [];
@@ -47,7 +54,9 @@ function readAt(table, { steps, anew }, fault = {}) {
   const column = fault.words ? undefined : steps.map((id) => table.choices.find((c) => c.id === id)).findLast((c) => c.how === 'sort')?.column;
   const on = [state ? `${state[0].toUpperCase()}${state.slice(1)}` : 'All', label ?? 'Any label'];
   const query = [state && !fault.quiet && `state=${state}`, label && !fault.quiet && `label=${label}`, sort && !fault.quiet && `sort=${sort}${down}`, word && `q=${word}`].filter(Boolean).join('&');
-  const counts = { Open: 9, Closed: fault.number ? 6 : 5, All: 14 };
+  /* `follows`: the numbers on the states count what the other filter leaves; `behind`: one of them does not */
+  const under = (state) => ORDERS.filter((o) => (!state || o.state === state) && (!label || o.label === label)).length;
+  const counts = fault.follows ? { Open: under('open'), Closed: under('closed') + (fault.behind && label ? 1 : 0), All: under('') } : { Open: 9, Closed: fault.number ? 6 : 5, All: 14 };
   const cells = (o) => [...(fault.words ? [] : [String(o.id)]), o.name, `₪${o.price.toLocaleString('en')}`, o.state];
   return {
     steps, anew, url: `/orders${query ? `?${query}` : ''}`, whole: true, says: rows.length ? [] : ['No orders here'],
@@ -99,6 +108,23 @@ test('a row is known by the address of its own link, where that differs from row
   assert.equal(keysOf(bare, keyRule(bare))[0], 'Order A 90');
   /* one link for all of them says nothing of the row */
   assert.equal(keyRule(rows.map((r) => ({ ...r, links: ['/help'] }))).by, 'words');
+});
+
+test('one list over several places: a row whose link has another place in it is a row all the same, also where no place has most of them', () => {
+  const row = (place, id) => ({ links: [`/yards/${place}/orders/${id}`, `/yards/${place}`, '/people/dana'], words: `${place} ${id}` });
+  /* most in one place, and the numbers begin anew in each */
+  const most = [...Array.from({ length: 21 }, (_, i) => row('north', i + 1)), row('south', 1), row('south', 2), row('south', 3)], rule = keyRule(most);
+  assert.equal(new Set(keysOf(most, rule)).size, 24);
+  assert.deepEqual(keysOf([row('east', 9)], rule), ['/yards/east/orders/9']);
+  const even = ['north', 'south', 'east'].flatMap((p) => [1, 2, 3].map((n) => row(p, n)));
+  assert.equal(keyRule(even).by, 'link');
+  assert.equal(new Set(keysOf(even, keyRule(even))).size, 9);
+  /* a list of one kind stays with its own link, and a sum that leads elsewhere is still no row */
+  const plain = [...ORDERS.map((o) => ({ links: [`/clients/${o.id % 3}`, `/orders/${o.id}`], words: o.name })), { links: ['/orders/all/print'], words: 'Total 6438' }];
+  assert.deepEqual(keysOf(plain, keyRule(plain)), ORDERS.map((o) => `/orders/${o.id}`));
+  /* two kinds of record of one place, side by side */
+  const mixed = [1, 2, 3, 4, 5, 6].map((n) => ({ links: [`/yards/north/${n % 2 ? 'orders' : 'calls'}/${n}`], words: `${n}` }));
+  assert.equal(new Set(keysOf(mixed, keyRule(mixed))).size, 6);
 });
 
 test('with no link of its own, a row that begins with a number that no other row has is known by it: its other words may change', () => {
@@ -266,6 +292,30 @@ test('a page that was not read to its end, or a choice that stood there before, 
   const model = (visit) => { const steps = visit.steps, id = choices.find((c) => c.words === 'Open').id; return settle(open, { ...readAt(open, { ...visit, steps: [id, ...steps] }), steps, url: `/orders?${steps.join('&')}` }); };
   for (let n = 0; n < 40; n += 1) for (const v of nextVisits(open)) open.readings[idOf(v)] = model(v);
   assert.deepEqual(hard(open), []);
+});
+
+test('a number on a choice while another filter holds: it is held against the rows that both bring, where such numbers follow the other filter at all', () => {
+  assert.deepEqual(hard(round({ follows: true })), []);
+  /* a product whose numbers always say the whole is right in its own way: not one hard line */
+  assert.deepEqual(hard(round()), []);
+  const table = round({ follows: true, behind: true }), own = hold(table).filter((l) => l.code === 'number-with');
+  assert.deepEqual(own.map((l) => l.weight), ['differs']);
+  assert.match(own[0].text, /^with "(paint|wood|glass)" chosen, "Closed" says \d, and \d rows? comes?/);
+});
+
+test('what the search leaves out although its word stands there', () => {
+  assert.ok(!hold(round({}, { search: 'wood' })).some((l) => l.code === 'words-missing'));
+  const own = hold(round({ searchMisses: true }, { search: 'order' })).filter((l) => l.code === 'words-missing');
+  assert.equal(own.length, 1);
+  assert.match(own[0].text, /the search for "order" leaves out 1 row in which the word stands/);
+});
+
+test('two orders that are each other turned around by their names: the rows turn around too', () => {
+  const found = [...FOUND.slice(0, 7), ...[['Newest', 'new'], ['Oldest', 'old'], ['Most lines', 'most'], ['Least lines', 'least']].map(([words, v], i) => ({ how: 'select', group: 'select.sort', label: 'Sort', name: 'sort', words, value: v, on: i === 0 }))];
+  assert.deepEqual(hold(round({}, { found })).filter((l) => l.code === 'order-turned'), []);
+  const own = hold(round({ halfTurned: true }, { found })).filter((l) => l.code === 'order-turned');
+  assert.equal(own.length, 1);
+  assert.match(own[0].text, /"Oldest" is not "Newest" turned around/);
 });
 
 test('a number that counts something else (none of its kind goes with the rows) is a look, and so is a number of days', () => {

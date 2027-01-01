@@ -18,7 +18,7 @@ export function trusted(dir, uid = process.getuid?.()) {
 }
 
 export function home() {
-  const dir = process.env.UX_AUDIT_PERSON_HOME || join(tmpdir(), `ux-audit-person-${process.getuid?.() ?? userInfo().username}`);
+  const dir = resolve(process.env.UX_AUDIT_PERSON_HOME || join(tmpdir(), `ux-audit-person-${process.getuid?.() ?? userInfo().username}`));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return trusted(dir);
 }
@@ -96,6 +96,10 @@ export const leftBehind = (m) => idleOf(m) > LEFT_BEHIND;
 /** For how long a member did not move: the time of their file, which every command of theirs writes. */
 export const idleOf = (m) => { try { return Date.now() - statSync(memberFile(m.member, m.run)).mtimeMs; } catch { return 0; } };
 
+/* Who waits for a seat: since when, and when they asked last. */
+export const waitFile = fileIn('waits');
+export const waiting = () => allIn('waits');
+
 /* Who sleeps (hands.mjs): what opens their browser again, and beside it the sign-in, in a file that is not taken for a member */
 export const sleeperFile = fileIn('asleep');
 export const signInFile = (member, run) => sleeperFile(member, run).replace(/json$/, 'state');
@@ -106,6 +110,9 @@ export const forget = (m) => { for (const file of [sleeperFile(m.member, m.run),
 /* the computer was started since: nothing of theirs runs any more, and their numbers may be those of any other program by now */
 export const isGoneBy = (s) => Date.parse(s.since ?? '') < Date.now() - uptime() * 1000 - 5000;
 export const isIn = (s) => !isGoneBy(s) && (s.opening ? alive(s.opening) : alive(s.doorPid) && alive(s.browserPid));
+
+/** The door of a browser says here that it closed for good: one of its places became real while somebody was in (door.mjs, gate.mjs). */
+export const closedFile = (session) => join(home(), 'work', session, 'closed');
 
 export const peopleDir = (run, member) => folder(run, 'people', member);
 export const logFile = (run, member) => join(peopleDir(run, member), 'record.json');

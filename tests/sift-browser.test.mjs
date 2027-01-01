@@ -2,7 +2,7 @@
 // memory. Each once as it should be, where nothing differs, and then with one fault at a time. `UX_TEST_PART=2/4` runs every fourth of them.
 import nodeTest, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { kit, page } from './hands-kit.mjs';
 
@@ -82,6 +82,8 @@ const PLAIN = {
   '/none': () => page('<h1>About us</h1><p>We make things of wood.</p><p>Since 1990.</p>'),
   '/two': () => page(`<main><table><tbody>${ORDERS.map((o) => `<tr><td><a href="/orders/${o.id}">${o.name}</a></td><td>${money(o.price)}</td></tr>`).join('')}</tbody></table><ul>${['Dana', 'Noa', 'Omer'].map((n, i) => `<li><a href="/people/${i + 1}">${n}</a></li>`).join('')}</ul></main>`),
 };
+/* five orders in boxes, and one of them stands open with its six lines: the lines are no list of the page */
+PLAIN['/open'] = () => page(`<div class="whole"><div class="top"><p>Boat yard</p></div><div class="many">${ORDERS.slice(0, 5).map((o, i) => `<div class="order" style="padding:14px 0"><div class="line"><a href="/orders/${o.id}">${o.name}</a> ${o.state}, asked for by somebody who waits for it since the spring of this year</div>${i === 1 ? `<ul>${[1, 2, 3, 4, 5, 6].map((n) => `<li><a href="/things/${n}">Plank ${n}</a></li>`).join('')}</ul>` : ''}</div>`).join('')}</div></div>`);
 /* the list comes only after a press, and no address says so; and one behind a sign-in that this tab alone remembers */
 const RELOADED = `<table><tbody>\${rows}</tbody></table>`;
 PLAIN['/hidden'] = () => page(`<div id="a"><button onclick="show()">Orders</button></div><script>const show = () => { document.getElementById('a').innerHTML = \`${RELOADED.replace('${rows}', ORDERS.slice(0, 6).map((o) => `<tr><td>${o.id}</td><td>${o.name}</td></tr>`).join(''))}\`; }</script>`);
@@ -91,15 +93,34 @@ PLAIN['/odd'] = () => page(`<main><h1>Orders</h1><div class="filters"><button ar
   <script>const rows = ${JSON.stringify(ORDERS.slice(0, 8))}; const show = (b, state) => { for (const x of document.querySelectorAll('.filters button')) x.setAttribute('aria-pressed', x === b); document.getElementById('b').innerHTML = rows.filter((o) => !state || o.state === state).map((o) => '<tr><td><a href="/orders/' + o.id + '">' + o.id + '</a></td><td>' + o.name + '</td></tr>').join(''); }; show(document.querySelector('.filters button'), '');</script>`);
 /* the page rests, and a script that it asked for on the way is not there yet */
 PLAIN['/late'] = () => PLAIN['/odd']().replace(/ <button[^>]*>Closed.*?<\/button>| <button[^>]*>Mine<\/button>/g, '').replace('const show = (b, state) => {', "const show = (b, state) => { if (state) document.head.append(Object.assign(document.createElement('script'), { src: '/late/' + Date.now() + '.js' }));");
+/* a page with no word of what its parts are: a head, and one large block that holds the choices, the list and its pages. Boxes and no table, or the same list as a table */
+const inBlocks = (url, fault, boxes) => {
+  let html = drawn(url, fault).replace('<header><nav>', '<div class="whole"><div class="top"><p>Boat yard</p>').replace('</nav></header>', '<p>All that is asked for stands here, the newest first, and whoever takes one writes their name beside it.</p></div>').replace('<main>', '<div class="frame"><div class="filters"><input type="checkbox" title="Check/Uncheck all rows" onclick="fetch(\'/wrong/all\', { method: \'POST\' })"></div><div class="head"><a href="/yard/people">People</a> <a href="/yard/papers">Papers</a></div>').replace('</main>', '</div></div>').replace(/<(\/?)nav/g, '<$1div');
+  if (boxes) html = html.replace(/<thead>.*?<\/thead>/s, '').replace(/<table>/, '<div class="many">').replace('</table>', '</div>').replace(/<\/?tbody>/g, '').replace(/<tr>/g, '<div class="one" style="padding:9px 0">').replace(/<\/tr>/g, '</div>').replace(/<td>/g, '<div class="bit" style="display:inline-block;margin-right:20px">').replace(/<\/td>/g, '</div>');
+  return html;
+};
+/* the same, and above the choices stands one order that somebody put there to stay, drawn as a row of the list is. It stands there also when no row fits */
+const pinned = (url) => { const o = ORDERS[3]; return inBlocks(url, 'right', true).replace('<div class="filters">', `<div class="stays"><div class="one" style="padding:9px 0">${[`<a href="/orders/${o.id}">${o.id}</a>`, o.name, o.state, money(o.price), '<a href="/clients/1">client</a> <button>Close</button>'].map((x) => `<div class="bit" style="display:inline-block;margin-right:20px">${x}</div>`).join('')}</div></div><div class="filters">`); };
+/* the labels stand in a menu that is built only when it is opened, of what the server says then; and beside it one whose choices act and narrow nothing */
+const inMenu = (url, fault) => {
+  const q = Object.fromEntries(url.searchParams), to = (label) => `${url.pathname}?${new URLSearchParams({ ...q, page: '', label, ...(fault === 'forgets' ? { state: '' } : {}) })}`;
+  return drawn(url, fault).replace(/<details>.*?<\/details>/s, `<div class="filters"><button aria-haspopup="listbox" aria-expanded="false" id="l">${q.label || 'Label'}</button> <button aria-haspopup="menu" id="m">More</button></div><script>
+    const pop = (b, role, list) => { document.getElementById('pop')?.remove(); const box = Object.assign(document.createElement('div'), { id: 'pop' }); box.setAttribute('role', role); for (const [words, does] of list) { const o = document.createElement('div'); o.setAttribute('role', role === 'menu' ? 'menuitem' : 'option'); o.textContent = words; o.onclick = does; box.append(o); } document.body.append(box); };
+    document.getElementById('l').onclick = async (e) => { const names = await (await fetch('/names')).json(); pop(e.target, 'listbox', names.map((n) => [n, () => { location.href = ${JSON.stringify(to('@'))}.replace('%40', n); }])); };
+    document.getElementById('m').onclick = (e) => pop(e.target, 'menu', [['Export', () => fetch('/wrong/export', { method: 'POST' })], ['Delete all', () => fetch('/wrong/delete', { method: 'DELETE' })]]);
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('pop')?.remove(); });
+  </script>`);
+};
 const hands = kit((url, q, r) => {
   const say = (type, body) => { r.writeHead(200, { 'content-type': `${type}; charset=utf-8` }); r.end(body); };
   if (url.pathname.startsWith('/wrong/')) { wrong.push(`${q.method} ${url.pathname}`); return say('text/plain', 'ok'); }
   for (const name of ['archive', 'export', 'logout', 'lang']) if (url.searchParams.has(name)) wrong.push(`${q.method} ${url.href}`);
   if (url.pathname === '/rows') { const s = Object.fromEntries(url.searchParams); return say('application/json', JSON.stringify({ rows: chosen(s, s.fault), numbers: { '': number('', s.fault), open: number('open', s.fault), closed: number('closed', s.fault) } })); }
+  if (url.pathname === '/names') { setTimeout(() => say('application/json', JSON.stringify(LABELS)), 120); return; }
   if (url.pathname.startsWith('/late/')) { setTimeout(() => say('text/javascript', ''), 4500).unref(); return; }
   if (PLAIN[url.pathname]) return say('text/html', PLAIN[url.pathname]());
   const [, kind, fault] = url.pathname.split('/');
-  return say('text/html', kind === 'server' ? drawn(url, fault) : kind === 'single' ? single(fault, false) : kind === 'keeps' ? single(fault, true) : page('<h1>Another page</h1>'));
+  return say('text/html', kind === 'server' ? drawn(url, fault) : kind === 'single' ? single(fault, false) : kind === 'keeps' ? single(fault, true) : kind === 'menus' ? inMenu(url, fault) : kind === 'pinned' ? pinned(url) : kind === 'blocks' || kind === 'boxes' ? inBlocks(url, fault, kind === 'boxes') : page('<h1>Another page</h1>'));
 });
 before(() => hands.start());
 after(() => hands.stop());
@@ -133,6 +154,44 @@ for (const path of ['/server/right', '/single/right', '/keeps/right']) test(`a r
   /* they stand where they stood, and the round is in the record */
   assert.match(said, /^picture: /m);
   assert.ok(hands.record(member).jobs.at(-1).entries.filter((e) => e.act === 'sift').length >= data.steps);
+});
+
+for (const path of ['/blocks/right', '/boxes/right']) for (const more of [[], ['--rows', 'Table A']]) test(`the large parts of a page are no rows, ${path}${more.length ? ', a row is named' : ''}: the list inside one of them is found, with its choices`, async () => {
+  const { said, data } = await sift(path, '--search', 'chair', '--most', '8', ...more);
+  assert.match(said, /13 rows on 3 pages/, said);
+  assert.match(said, /Closed: 5 rows, says 5/);
+  assert.match(said, /^All, Open, Closed:$|^state:$/m);
+  assert.deepEqual(data.differs, [], said);
+  assert.ok(!data.choices.some((c) => /all rows/.test(c.words)), 'the box that marks every row is no choice of the list');
+});
+
+test('a menu that is built only when it is opened: its choices are tried like any other, and one whose choices act is left alone', async () => {
+  wrong.length = 0;
+  const { said, data } = await sift('/menus/right', '--most', '16');
+  assert.match(said, /^Label:$/m, said);
+  assert.match(said, /paint: 7 rows/);
+  assert.match(said, /wood: 6 rows/);
+  assert.deepEqual(data.differs, [], said);
+  assert.deepEqual(wrong, []);
+  assert.ok(!/Export|Delete all/.test(said), said);
+  assert.ok(Object.values(data.readings).some((x) => x.steps.length === 2 && !x.gone && x.steps.every((id) => ['narrow'].includes(data.kinds.find((k) => k.choices.includes(id)).what))), said);
+});
+
+test('a menu that is built only when it is opened, and forgets what was chosen before: it is found, with the menu in its steps', async () => {
+  const { said, data } = await sift('/menus/forgets', '--most', '16');
+  assert.ok(data.differs.length, said);
+  for (const d of data.differs) assert.match(d.says, /"(Open|Closed)" and then "(paint|wood)"/, said);
+  assert.match(said, /open "Label" and press "(paint|wood)"/);
+});
+
+test('one row that stays above the list is not taken for the list when nothing fits what is chosen', async () => {
+  const { said, data } = await sift('/pinned/right', '--search', 'chair', '--most', '26');
+  assert.match(said, /13 rows on 3 pages/, said);
+  const closed = data.choices.find((c) => c.words === 'Closed').id, chair = data.choices.find((c) => c.how === 'search').id;
+  const both = Object.values(data.readings).filter((r) => r.steps.length === 2 && r.steps.includes(closed) && r.steps.includes(chair));
+  assert.ok(both.length, said);
+  for (const r of both) assert.deepEqual(r.pages.flat(), [], JSON.stringify(r));
+  assert.deepEqual(data.differs, [], said);
 });
 
 const FAULTS = [
@@ -188,6 +247,11 @@ test('a round that one command did not bring to its end goes on where it stood, 
   assert.match((await hands.person('sift', member, '--more', '7')).out, /no table 7/);
 });
 
+test('a row that stands open with its lines is still a row of its list', async () => {
+  const { said } = await sift('/open');
+  assert.match(said, /the list at \/open: 5 rows/, said);
+});
+
 test('no list, or another list than the one that is meant', async () => {
   await hands.enter('noa', '/none', 'computer');
   const none = await hands.person('sift', 'noa');
@@ -235,6 +299,6 @@ test('in a place that is said to be real, and in a business of the check inside 
       assert.equal(code, 1);
       assert.match(out, /^sift .*real people.*\.\n?$/);
       assert.ok(!existsSync(join(hands.run, 'tables', 'sift-omer-1.json')));
-    } finally { rmSync(file, { force: true }); }
+    } finally { writeFileSync(file, '{}'); }
   }
 });

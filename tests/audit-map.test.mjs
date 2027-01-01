@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { audit, bench, finding, printOf } from './audit-bench.mjs';
+import { partsOf, sizeOf, sweepersFor } from '../skills/ux-audit/scripts/lib/map.mjs';
 
 const made = (t, files) => {
   const b = bench(t);
@@ -166,6 +167,11 @@ test('without a map everything is as it was', (t) => {
   b.whole(audit());
 });
 
+test('the size of a full run counts as many over the screens as will be sent there: by what can be done, and not by the number of parts', () => {
+  const map = (deeds) => ({ roles: [], parts: Object.fromEntries(Array.from({ length: 24 }, (_, i) => [`p${i}`, { title: '', for: 'x', who: [], state: 'built', can: Object.fromEntries(Array.from({ length: deeds }, (_x, n) => [`d${n}`, 'x'])) }])) });
+  assert.deepEqual([sweepersFor(partsOf(map(2))), sweepersFor(partsOf(map(12)))], [3, 18]);
+  assert.ok(sizeOf(map(12)).agents >= sizeOf(map(2)).agents + 10);
+});
 test('the size of a full run follows the size of the product', (t) => {
   const b = made(t, two);
   const small = b.tool('map');

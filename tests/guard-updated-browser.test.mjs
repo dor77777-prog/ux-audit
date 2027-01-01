@@ -76,8 +76,8 @@ test('a check notes the version of a real place whenever somebody comes in; a co
   const b = bench(t), address = `http://127.0.0.1:${server.address().port}`, env = { ...b.env, UX_AUDIT_PERSON_HOME: path.join(b.root, 'person') }, PERSON = path.join(path.dirname(GUARD), '..', '..', 'ux-audit', 'scripts', 'person.mjs');
   const hands = (...args) => new Promise((done, fell) => { execFile(process.execPath, [PERSON, ...args], { cwd: b.root, env, encoding: 'utf8', timeout: 300_000 }, (error, stdout, stderr) => (error ? fell(new Error(stdout + stderr)) : done(stdout))); });
   const visit = async (run) => { const said = await hands('open', 'dana', '--run', run, '--address', `${address}/`, '--device', 'phone'); await hands('close', '--run', run, 'dana'); return said; };
-  const [real, copy] = ['real', 'copy'].map((n) => { const run = path.join(b.root, 'runs', n); mkdirSync(run, { recursive: true }); return run; }), file = path.join(real, 'served.jsonl');
-  writeFileSync(path.join(real, 'run.json'), JSON.stringify({ places: { [address]: { is: 'real' } } }));
+  // each in a home of its own: what one run says of an address of this computer holds for the others of its home
+  const [real, copy] = [{ [address]: { is: 'real' } }, {}].map((places, n) => { const run = path.join(b.root, `home ${n + 1}`, 'runs', 'one'); mkdirSync(run, { recursive: true }); writeFileSync(path.join(run, 'run.json'), JSON.stringify({ places })); return run; }), file = path.join(real, 'served.jsonl');
   await visit(real);
   // the first of them came in an hour ago
   writeFileSync(file, readFileSync(file, 'utf8').replace(/"at":"[^"]+"/, `"at":"${new Date(Date.now() - 3_600_000).toISOString()}"`));

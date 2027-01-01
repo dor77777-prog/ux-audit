@@ -220,7 +220,7 @@ const names = (said, label) => { const parts = wordsOf(label); return said.some(
 const HARD = { broke: 1, another: 1, required: 1, silent: 1, wiped: 1 };
 
 /** Every step with what came of it, and the lines that differ or are worth a look. `twice`: the words with which the same form was refused a second time, unchanged. `once`: the fields that each one had of its own, because it stands only once. */
-export function judge({ mode, base, fields, steps, twice = [], once = [], how = {} }) {
+export function judge({ mode, base, fields, steps, twice = [], once = [], how = {}, today = new Date().toISOString().slice(0, 10) }) {
   const of = (key) => fields.find((f) => f.key === key) ?? { key, kind: 'text', label: key };
   const all = steps.map((seen) => { const field = of(seen.key), kind = field.kind; return { seen, field, kind, came: outcomeOf(seen, base, mode, kind) }; });
   /* a field that was seen to keep another value than its first one: only there does an old value that still stands say something */
@@ -272,7 +272,7 @@ export function judge({ mode, base, fields, steps, twice = [], once = [], how = 
     if (/^(zero|below zero)$/.test(seen.name) && low <= 0) say('low', `${at}: ${show(seen.held)} was taken`, { checked: true });
     if (/^an? (end|beginning) (before|after)/.test(seen.name)) say('order', `${at}: ${show(seen.held)} was taken`, { checked: true });
     if (/^one (more|less) than/.test(seen.name) && seen.held === seen.typed) say('beyond', `${at}: ${show(seen.held)} was taken, beyond what the field itself allows`, { checked: true });
-    if (seen.name === 'long past' && String(field.value).slice(0, 10) >= new Date().toISOString().slice(0, 10)) say('odd', `${at}: ${show(seen.held)} was taken, where a day ahead stood`, { checked: true });
+    if (seen.name === 'long past' && String(field.value).slice(0, 10) >= today) say('odd', `${at}: ${show(seen.held)} was taken, where a day ahead stood`, { checked: true });
     if (['no @ in it', 'letters'].includes(seen.name) && seen.held === seen.typed && ['mail', 'phone', 'number'].includes(kind)) say('odd', `${at}: ${show(seen.held)} was taken`, { checked: true });
   }
   return { rows, ...(blind ? { unseen: true } : {}), ...linesOf(found, how, fields) };

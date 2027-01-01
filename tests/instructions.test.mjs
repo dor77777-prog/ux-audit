@@ -8,6 +8,7 @@ import { COMMANDS } from '../skills/ux-audit/scripts/lib/commands.mjs';
 import { HANDS, HELP, TESTER } from '../skills/ux-audit/scripts/lib/person/args.mjs';
 import { AGAIN } from '../skills/ux-audit/scripts/lib/group.mjs';
 import { REASONS } from '../skills/ux-audit/scripts/lib/space-words.mjs';
+import { TURNS } from '../skills/ux-audit/scripts/lib/story.mjs';
 import { ACTS, COVERED, KINDS, PRIORITIES, PROOFS, RESULTS, STATES, STATUSES } from '../skills/ux-audit/scripts/lib/rules.mjs';
 
 const AGENTS = path.join(SKILL, '..', '..', 'agents');
@@ -22,6 +23,14 @@ const NOTED = {
   'results/check-1.json': { claims: [{ id: 'C1', seen: 'The same, twice' }], seen_on_the_way: ['The reason is not in the list of spends either'] },
   'results/pictures.json': { pictures: example.findings.map((f) => ({ id: f.id, picture: f.evidence[0], says: 'shows', look: 'right' })) },
   'results/sweep-1.json': { claims: [{ id: 'W2', where: 'Call', got: 'Two spends for a moment' }] },
+  'story/ST1.json': { id: 'ST1', events: [
+    { kind: 'open', record: 'A spend of 240', turn: 'refused', says: 'Asked for on Monday, refused on Tuesday' },
+    { kind: 'owes', line: 'answer', who: 'manager', to: 'technician', what: 'say yes or no', day: 1, did: 'The technician asked for a part' },
+    { kind: 'places', as: 'manager', places: ['Home page'] },
+    { kind: 'done', line: 'answer', day: 2, did: 'The manager refused it, with a reason' },
+    { kind: 'ask', questions: [{ n: 1, ask: 'waits', at: 'Home page', as: 'manager', lines: ['answer'], after: 1, day: 2 }] },
+    { kind: 'saw', n: 1, is: 'no' },
+  ] },
 };
 
 test('the example of audit.json passes the check, and makes a report', (t) => {
@@ -190,4 +199,18 @@ test('nothing that is newer than Node 18 is used', () => {
   files.push(path.join(SKILL, '..', '..', 'install.mjs'));
   assert.ok(files.length > 25);
   for (const file of files) for (const [way, since] of NEWER) assert.doesNotMatch(readFileSync(file, 'utf8'), way, `${path.basename(file)}: since ${since}`);
+});
+
+test('a story over days is played by one examiner of its own, whose page is short and whose commands are there', () => {
+  const page = readFileSync(path.join(SKILL, 'references', 'lenses.md'), 'utf8'), lens = page.split(/^## 12\. /m)[1]?.split(/^## /m)[0] ?? '';
+  assert.ok(lens, 'lens 12');
+  assert.ok(lens.trim().split('\n').length <= 25, `${lens.trim().split('\n').length} lines`);
+  for (const turn of TURNS) assert.ok(lens.includes(`\`${turn}\``), turn);
+  for (const command of Object.keys(COMMANDS).filter((c) => c.startsWith('story '))) assert.ok(lens.includes(`T ${command}`), command);
+  assert.match(page, /a fifth the twelfth/);
+  const step = readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8').split('\n').find((l) => l.includes('agents `ux-examiner`'));
+  assert.match(step, /In `full`, five agents[^]*\(lens 12[^]*In `area` these three alone/);
+  assert.match(readFileSync(path.join(AGENTS, 'ux-examiner.md'), 'utf8'), /^\*\*When you get lens 12:\*\*.*`T story`/m);
+  assert.deepEqual(Object.keys(example.stories[0]), ['id', 'came'], 'the rest is written by the tool');
+  assert.match(reportPage, /^\| `stories`, `story_not` \|/m);
 });

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { TOOL } from './audit-bench.mjs';
 import { circled } from './sample/make/circles.mjs';
 import { WORK_FILES, large } from './sample/make/large.mjs';
+import { playStories } from './sample/make/stories.mjs';
 import { spawnSync } from 'node:child_process';
 import { makePage } from '../skills/ux-audit/scripts/lib/page.mjs';
 import { findTool, installedBrowser, runTool } from '../skills/ux-audit/scripts/lib/person/tool.mjs';
@@ -37,7 +38,12 @@ before(async () => {
   tool('start', '--mode', 'full', '--language', 'he');
   const run = path.join(home, 'runs', readdirSync(path.join(home, 'runs'))[0]);
   writeFileSync(path.join(home, 'map.json'), JSON.stringify(map));
-  data.findings[0].from = ['WORK1-END:sum-2'];
+  data.stories = playStories((...words) => tool('story', ...words, '--run', run));
+  delete data.story_not;
+  const noted = [...tool('claims', run, '--all').matchAll(/^(story-\S+)/gm)].map((m) => m[1]).filter((id) => !id.endsWith(':unanswered'));
+  data.findings[0].from = ['WORK1-END:sum-2', ...noted];
+  data.findings[0].cases = data.findings[0].from.map((of) => ({ of: [of], says: `מה שקרה שם, במקרה ${of.split(':')[1]}` }));
+  data.left_out = [...(data.left_out ?? []), { claims: ['ST1:unanswered', 'ST3:unanswered'].map((id) => `story-${id}`), why: 'לא הספקנו להסתכל שם ביום האחרון' }];
   writeFileSync(path.join(run, 'audit.json'), JSON.stringify({ ...JSON.parse(readFileSync(path.join(run, 'audit.json'), 'utf8')), ...data }));
   mkdirSync(path.join(run, 'results'), { recursive: true });
   for (const [id, told] of Object.entries(WORK_FILES)) writeFileSync(path.join(run, 'results', `${id}.json`), JSON.stringify(told));
@@ -234,6 +240,22 @@ test('the work of a month is there to see: twenty jobs, also on a small phone', 
     return page.locator('.work .job:visible').count();
   });
   assert.equal(seen, 20);
+});
+
+test('the days of a story stand one under another on a phone, and one after another, from right to left, on a wide page', { skip }, async () => {
+  const said = await inBrowser(async (page, { address }, opened) => {
+    const said = {};
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await opened(page, `${address}/large`);
+      said[width] = await page.evaluate(() => {
+        const [first, second, third] = [...document.querySelectorAll('.days > li')].map((li) => li.getBoundingClientRect());
+        return { under: second.top >= first.bottom && third.top >= second.bottom, after: second.top === first.top && second.right <= first.left + 1 && third.right <= second.left + 1, wide: document.documentElement.scrollWidth <= innerWidth, days: document.querySelectorAll('.days > li').length };
+      });
+    }
+    return said;
+  });
+  assert.deepEqual(said, { 320: { under: true, after: false, wide: true, days: 11 }, 1440: { under: false, after: true, wide: true, days: 11 } });
 });
 
 test('in a very large report the findings of one part are one choice away', { skip }, async () => {

@@ -70,13 +70,19 @@ export function makeMap(root, home, avoid) {
   });
 }
 
+const A_SHARE = 16;
+/** How much there is to do in a part. Where one only looks there is something to look at. */
+export const loadOf = (part) => Math.max(1, isObject(part.can) ? Object.keys(part.can).length : 0);
+/** How many go over the screens of these parts. Each of them works about as long whatever it was given, so the product says it and not whoever leads. */
+export const sweepersFor = (parts) => Math.min(parts.length, Math.max(2, Math.ceil(parts.reduce((n, p) => n + loadOf(p), 0) / A_SHARE)));
+
 /** How many people a full run of this product needs, and in how many waves they come. */
 export function sizeOf(map) {
-  const parts = partsOf(map).filter((p) => p.state !== 'planned').length, roles = map.roles.length;
+  const built = partsOf(map).filter((p) => p.state !== 'planned'), parts = built.length, roles = map.roles.length;
   if (parts <= SMALL) return { parts, roles, waves: 1, scenarios: null };
   const scenarios = Math.min(40, Math.max(16, roles + Math.ceil(parts / 3) + 4));
-  // beside whoever plays: one who goes over the screens for every four parts, one who asks what is needed for every eight, one for the lists and one for the rules, and those who read and repeat
-  const agents = scenarios + Math.ceil(parts / 4) + Math.ceil(parts / 8) + 12;
+  // beside whoever plays: those who go over the screens, one who asks what is needed for every eight, one for the lists and one for the rules, and those who read and repeat
+  const agents = scenarios + sweepersFor(built) + Math.ceil(parts / 8) + 12;
   return { parts, roles, waves: Math.ceil(scenarios / A_WAVE), scenarios, agents: Math.round(agents / 10) * 10 };
 }
 

@@ -52,7 +52,7 @@ test('about says which headings are filled, which hold only the question, and wh
   assert.match(said, /docs\/UX-AUDIT\.md/);
   assert.deepEqual(linesOf(said, 'there'), ['  there: Where to run', '  there: Never touched (a question still stands in it)', '  there: Who hands to whom']);
   assert.deepEqual(linesOf(said, 'only the question'), ['  only the question: Roles']);
-  assert.equal(linesOf(said, 'missing').length, 6);
+  assert.equal(linesOf(said, 'missing').length, 11);
   assert.match(said, /no order/);
 });
 

@@ -1,5 +1,7 @@
 // What the work of a product has every day, every week, at the end of a month and once a year: each line was played by somebody, or says why not.
 import { isObject } from './base.mjs';
+import { clockOf, copiesOf, marksOf } from './clock/record.mjs';
+import { wordsOf } from './words.mjs';
 import { PERIODS } from './work.mjs';
 
 const text = (v) => (typeof v === 'string' ? v.trim() : ''), texts = (v) => (Array.isArray(v) ? v.map(text).filter(Boolean) : []);
@@ -7,6 +9,20 @@ const text = (v) => (typeof v === 'string' ? v.trim() : ''), texts = (v) => (Arr
 /** The lines in the order of their periods. Whatever is not whole is left to "check". */
 export const calendarOf = (data) => (Array.isArray(data?.calendar) ? data.calendar : []).filter((l) => isObject(l) && PERIODS.includes(l.every) && text(l.what))
   .map((l) => ({ every: l.every, what: text(l.what), who: texts(l.who), played: texts(l.played), not: text(l.not), moved: text(l.moved), clock: l.clock === true })).sort((a, b) => PERIODS.indexOf(a.every) - PERIODS.indexOf(b.every));
+
+/** A line that only the clock of the server does, and was played, says how far that clock was moved (audit.mjs clock). A move counts when a server took it: one
+ * ran with the clock then, or was started while the move stood. What somebody wrote there stays. */
+export function movedOf(run, data) {
+  if (!Array.isArray(data.calendar)) return data;
+  const taken = [undefined, ...copiesOf(run)].flatMap((copy) => {
+    const { moves } = clockOf(run, copy), marks = marksOf(run, copy), until = (i) => Date.parse(moves[i + 1]?.at ?? '') || Infinity;
+    return moves.filter((m, i) => m.asked !== 'now' && (m.took > 0 || marks.some((k) => k.at >= Date.parse(m.at) && k.at < until(i))));
+  });
+  if (!taken.length) return data;
+  const said = wordsOf(data.language).say('clock_moved', { day: taken.map((m) => String(m.to).slice(0, 10)).sort().at(-1) });
+  for (const line of data.calendar) if (isObject(line) && line.clock === true && texts(line.played).length && !text(line.moved)) line.moved = said;
+  return data;
+}
 
 /** @param asked whether this run has to have the list at all */
 export function problemsOfCalendar(data, scenarios, asked) {

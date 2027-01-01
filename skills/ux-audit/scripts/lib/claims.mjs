@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isObject } from './base.mjs';
+import { storyClaims } from './story-run.mjs';
 import { fits, sumsOf } from './work.mjs';
 
 /** Where things that were noticed stand, and the name of one that has none of its own. */
@@ -56,7 +57,8 @@ export function claimsOf(run) {
   /* what does not add up in a table was noted by nobody yet: a claim of whoever looked takes it, or words say why it is no fault */
   const made = tablesOf(run);
   for (const [name, table] of made.tables) for (const line of Array.isArray(table?.differs) ? table.differs : []) if (isObject(line) && line.n && !answers.has(`${name}:${line.n}`)) claims.push({ id: `${name}:${line.n}`, says: words(line, [['where'], ['says']]).replace(/^/, line.where || !table.where ? '' : `${table.where} · `), weight: '' });
-  return { claims, broken: [...broken, ...made.broken] };
+  const stories = storyClaims(run);
+  return { claims: [...claims, ...stories.claims], broken: [...broken, ...made.broken, ...stories.broken] };
 }
 
 /** What the round really did, by the files of those who went over the screens: [["sweep-1", ["orders.cancel"]]]. */

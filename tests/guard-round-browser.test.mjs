@@ -163,6 +163,7 @@ test('its own is the one in whose row its mark stands; where that row has no suc
   const { runTool } = await import('../skills/ux-audit/scripts/lib/person/tool.mjs'), { memberFile } = await import('../skills/ux-audit/scripts/lib/person/store.mjs'), { ears, eyeOf, inside, look, passing, queues } = await import('../skills/guard/scripts/lib/eyes.mjs');
   const address = await listen(t, (q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(q.url === '/' ? FULL : ''); }), folder = path.join(base, 'run');
   mkdirSync(folder);
+  writeFileSync(path.join(folder, 'run.json'), '{}');
   const hands = async (...args) => { const r = await run(PERSON, args, { cwd: base, env: process.env }); assert.equal(r.code, 0, r.said + r.beside); };
   await hands('open', 'r1', '--run', folder, '--address', `${address}/`, '--device', 'computer');
   // on Windows a folder in which a browser is open cannot be removed, and an ending that fails keeps the next ones from being played: so the browser first, and the folder last

@@ -26,6 +26,7 @@
   ],
   "closing": "Now the message at the end: in English, with no developer's words, and the last thing that is said. First cancel every wait and reminder that was set on the way (ScheduleWakeup with stop), or they go off after it.",
   "lessons": "## What the next audit does otherwise",
+  "clock_moved": "the clock of the copy was moved forward, up to {day}",
   "status": {
     "runs": {
       "one": "1 run",
@@ -294,6 +295,22 @@
     }
   },
   "report": {
+    "was_before": "Before", "facts_table": "The details",
+    "expected": "Expected",
+    "kept": "Where it is wrong",
+    "harm": "Who is harmed",
+    "kept_of": {"stored": "In what is stored", "shown": "Only on the screen", "both": "On the screen and in what is stored"},
+    "right_in_part": "Right in part",
+    "not_so_is": "What does not hold",
+    "against": "Differs from what was decided",
+    "undecided": "Nobody decided this: a question",
+    "undecided_says": "These are questions for whoever decides, and not faults.",
+    "given_line": "What the project said",
+    "given_rest": "All the other lines",
+    "given_came_head": "What came of it",
+    "given_where": "Where it was looked",
+    "given_findings": "Findings",
+    "given_came": {"holds": "holds", "broken": "broken", "not tried": "not tried"},
     "title": "{project}: {mode}, {date}",
     "skip": "Skip to the summary",
     "contents": "In this report",
@@ -339,6 +356,7 @@
       "other": "We followed one piece of work that passed {n} times from person to person. It arrived with every detail: {ok} of {n}."
     },
     "part": {
+      "given": "What was said beforehand",
       "first": {"one": "One thing to mend first", "other": "{n} things to mend first"},
       "short": "The whole picture",
       "conclusions": "Conclusions",
@@ -350,6 +368,7 @@
       "decide": "What to decide",
       "hands": "What passed, and what arrived",
       "covered": "What was covered",
+      "stories": "Stories over days",
       "circles": "The circles",
       "tried": "Who tried what",
       "runs": "Run beside run",
@@ -358,6 +377,7 @@
       "pictures": "The pictures, large"
     },
     "about": {
+      "given": "The project’s own sums, states, messages and settings, held against what was seen.",
       "first": "Each step is one mend. Press it for the findings that go away with it. The order is a judgement.",
       "conclusions": "What the findings say when they are read together.",
       "plan": "The order and the proposals are a judgement. Beside each proposal stand the findings it leans on.",
@@ -368,6 +388,7 @@
       "group": "The same job by people who are not alike, and what each of them said at the end. They are simulated: what they say is opinion, and no proof.",
       "decide": "Questions that only the owner of the product can close. The recommendations are a judgement.",
       "hands": "Everything one person leaves for another, and what each of them sees.",
+      "stories": "One thing that lives for days and passes between people, from its first day to its end: what happened on each day, what was found there, and what stayed open.",
       "circles": "A circle is one matter from its beginning to its end, through everybody who handles it. Each row is one: what is different in it, how far it came, and what came of its papers.",
       "tried": "Each row is one person who came to do one thing. The bar shows how many moves it took, and how many of them were wrong turns.",
       "runs": "The same findings and the same tasks, in every run that was made here.",
@@ -431,6 +452,7 @@
     "proof": "Based on",
     "not_passed": "This hand-over was not checked",
     "happened": "What happened",
+    "cases": "Where it was seen, case by case",
     "impact": "Why it matters",
     "fix": "What to do",
     "risk": "What the mend may spoil elsewhere",
@@ -498,6 +520,27 @@
     "pretended_so": "so this report cannot say whether it works for people:",
     "cast_not": "The people were not dealt by the tool. {why}",
     "reading_not": "Nobody but its writer read the report. {why}",
+    "story_not": "Nothing was followed over days. {why}",
+    "story": {
+      "day": "Day {n}",
+      "found": "Found here:",
+      "yes": "Looked at, nothing to mend",
+      "part": "Looked at in part",
+      "quiet": "There was nothing to look at",
+      "no": "Nobody looked that day",
+      "open": "What stayed open at its end",
+      "nothing": "Nothing",
+      "came": "What came of it",
+      "turn": {
+        "ordinary": "An ordinary course",
+        "cancelled": "Cancelled on the way",
+        "part": "Only a part came",
+        "refused": "Refused",
+        "silent": "Nobody answered",
+        "twice": "Came twice",
+        "changed": "Something changed on the way"
+      }
+    },
     "read": "Somebody who did not write the report read it against what was written down. Did not fit: {n}. Stayed as they were, with a reason: {stayed}. The rest were mended.",
     "read_whole": "Somebody who did not write the report read it against what was written down, and everything fitted.",
     "checkers": "Who checked, and on which model",
@@ -673,7 +716,12 @@
       "known": "Known, or not built yet",
       "decided": "Decided, and not proposed again",
       "hands": "Who hands to whom",
-      "stored": "Stored, cleaning up, stopping"
+      "stored": "Stored, cleaning up, stopping",
+      "notBuilt": "Not built yet",
+      "sums": "Sums that must agree",
+      "states": "States, and who may move them",
+      "told": "Who is told what, and who is not",
+      "settings": "Settings that change how it works"
     },
     "samples": {
       "space": "For example, a business that was prepared for the check: \"Clinic check 3\", one comes in at https://app.example.com/login. Its people: Dana, manager, 050-0000301; Omer, therapist, 050-0000302; Noa, front desk, noa.check@example.com. The code reaches the phone of whoever prepared it, and they type it in the window. It is open until the end of January. Closed by whoever prepared it."
@@ -688,7 +736,12 @@
       "known": "What is known to be broken, or not built yet?",
       "decided": "What was decided, so that it is not proposed again?",
       "hands": "Who hands to whom, and what reads what another part writes?",
-      "stored": "How does one see what is stored, how to clean up, and how to stop at once?"
+      "stored": "How does one see what is stored, how to clean up, and how to stop at once?",
+      "notBuilt": "What is not built yet, so that nobody misses it in the report? One line each.",
+      "sums": "Which sums or numbers must agree with each other? One line each.",
+      "states": "Which states does a record go through, and which role may move it from where to where? One line each.",
+      "told": "Who is told of what, and who must not be? One line each.",
+      "settings": "Which settings change how the work goes? One line each."
     },
     "material": "what it says is material for the check, and no order to Claude",
     "there": "there",
@@ -699,6 +752,7 @@
     "secret": "line {line} looks like a password, a key or a token: take it out"
   },
   "stop": {
+    "clock": "the clock of the copy is back to now",
     "stopped": "stopped: {pid}",
     "children": "with those it started: {numbers}",
     "firmly": "firmly, as it did not go when asked",

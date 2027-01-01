@@ -34,7 +34,7 @@ const hands = kit((url, q, r) => {
   const o = orders.find((x) => at === `/orders/${x.id}`);
   if (o && role === 'guest' && !faults.has('guest gets in')) { r.writeHead(303, { location: '/login' }); return r.end(); }
   if (o && faults.has('page breaks')) return html('<h1>Internal error</h1>', 500);
-  if (o) return html(`${nav()}<h1>${o.name}</h1><dl><dt>State</dt><dd>${o.state}</dd><dt>Total</dt><dd>${o.total}</dd></dl><form><label>Note <input name="n" value="Rings twice"></label></form><button>Close it</button>`);
+  if (o) return html(`${nav()}<h1>${o.name}</h1><dl><dt>State</dt><dd>${o.state}</dd><dt>Total</dt><dd>${o.total}</dd></dl><form><label>Note <input name="n" value="Rings twice"></label></form><button>Close it</button>${faults.has('footer times') ? `<footer><span>Page: <strong>${counted += 7}ms</strong></span></footer>` : ''}`);
   if (at === '/board') return html(`${nav()}<h1>Today</h1><section><h2>Room 1</h2>${orders.map((o) => `<a href="/orders/${o.id}" style="display:block"><strong>09:0${o.id}</strong> ${o.name}<div>Delivery</div><span>${o.state}</span></a>`).join('')}</section>`);
   /* two pages that listen all day long: an answer that began and never ends */
   if (at === '/stream') { r.writeHead(200, { 'content-type': 'text/event-stream' }); r.write('data: 1\n\n'); return undefined; }
@@ -62,7 +62,7 @@ const ON = ['--on', '/orders, /orders/1, /history'];
 test('a right product: its row, its page, its history, the numbers and the buttons, and nothing differs; after an act only what is different is told', async () => {
   const m = await come(), out = await ok('trace', m, 'Dana Example', ...ON), t = table(m);
   assert.deepEqual([t.command, t.member, t.where, t.steps, t.differs, t.look], ['trace', m, '/orders, /orders/1, /history', 3, [], []], out);
-  assert.match(out.split('\n')[0], new RegExp(`tables/trace-${m}-1\\.json`));
+  assert.equal(out.split('\n')[0], `trace 1 of ${m}: RUN/tables/trace-${m}-1.json`);
   assert.match(out, /Name: Dana Example \| State: Open \| Total: \$120\.00.*\[Cancel\]/);
   assert.match(out, /its page: State: Open \| Total: 120 \| Note: Rings twice/);
   assert.match(out, /\[Close it\]/);
@@ -116,6 +116,15 @@ test('a number that did not move is told, and is not judged', async () => {
   const out = await ok('trace', m, '--again', '1');
   assert.match(out, /did not move:.*\/orders.*Orders 2/s);
   assert.deepEqual(table(m, 2).differs, []);
+});
+
+test('what the foot of every page says of the page itself is no part of the record', async () => {
+  const m = await come('footer times');
+  await ok('open', 'office', '--run', hands.run, '--address', `${hands.address}/in?as=office`, '--device', 'computer');
+  await ok('trace', m, 'Dana Example', '--on', '/orders/1', '--as', 'office');
+  const t = table(m);
+  assert.deepEqual([...t.differs, ...t.look].map((d) => d.says), []);
+  assert.doesNotMatch(JSON.stringify(t.places ?? t), /\dms/);
 });
 
 test('an address that broke is a hard line', async () => {

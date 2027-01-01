@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,8 @@ export function kit(serve) {
     address: '',
     async start() {
       mkdirSync(run, { recursive: true });
+      /* a run of the tool holds one from its first moment, and the hands come in to no folder without it */
+      writeFileSync(join(run, 'run.json'), '{}');
       await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
       it.address = `http://127.0.0.1:${server.address().port}`;
     },

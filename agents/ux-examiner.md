@@ -33,6 +33,9 @@ Write `RUN/results/<file name you were given>.json`, in the language you were to
 
 **When you get lens 11:** the rules come before the screens, from the documents, the settings and the server's code, and then you work in the test place, on records of your own, and not in the code. Your file holds every rule, those that hold too, as the page of the lenses shows.
 
+**When you get lens 12:** you act, with the hands (`HANDS`) as each role in turn, on records that you made, and `T story` holds the account; you write what is owed before you look where it stands. The days pass in a copy of the product that you start for yourself (item 7 of the lens), and not in the one where the others work. Beside `findings` your file says of each story in one sentence what came of it, and what of its life could not be played:
+`"stories": [ { "id": "ST1", "came": "" } ], "not_played": [ { "what": "", "why": "" } ]`
+
 **When you get parts of the map and no lenses:** open each of your parts in the test place with a person of its role, and write the file you were given, one object for each part by its name there: `{"<name>": {"title": "what its people call it", "for": "one line", "who": [], "records": [], "from": [], "to": [], "state": "built|half|planned", "seen": "what stood on the screen, or why it did not open"}}`. A page that holds several jobs is several parts; what is no part of the product gets `"drop": "why"`. What you noticed on the way that is there twice, or does nothing, goes under `"suspicions"`, a sentence each. Judge nothing yet.
 
 Close every browser you opened, each by its own name. Others work beside you with the same tools, so whatever else you started is stopped by its number, never by a name (`pkill`, `killall`). Your last message: the three heaviest, in a sentence each, and what you did not reach.

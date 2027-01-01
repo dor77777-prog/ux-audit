@@ -3,11 +3,13 @@ import { createHash } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { Problem, readJson, writeJson } from './base.mjs';
+import { backWhereReal } from './clock/command.mjs';
 import { alone } from './lock.mjs';
 import { closedForGood, notAReading } from './person/real.mjs';
 import { addressesOf, endOfSpace, insideOf, isHere, levelOf, madeFile, madeOf, placesOf, realOf, recordsOf, refusedOf, sentOf, signedInReal, takenOf, waitingToGo } from './real.mjs';
 import { runsOf } from './runs.mjs';
 import { apartIn, spacesOf } from './space-words.mjs';
+import { keepWord, realBefore, realInHomeOf, saidIn } from './word.mjs';
 
 const CLOSED = { pay: 'pays', send: 'sends something to somebody', erase: 'erases', everything: 'is one address for everything that the product does' };
 
@@ -78,7 +80,7 @@ export function sayPlace(run, address, { is, says, may, mark, ours, fields, peop
   if (is === undefined && may === undefined && ours === undefined && fields === undefined && people === undefined && reads === undefined && stays === undefined) throw new Problem('what is this place: --is trial or --is real');
   if (is === 'trial' && says === undefined) throw new Problem('--is trial needs --says "who said so, and where it stands"');
   return alone(path.dirname(path.dirname(run)), () => {
-    const about = readJson(file, {}), said = { is: is ?? about.places?.[origin]?.is ?? (levelOf(run, origin).level === 'trial' ? 'trial' : 'real') };
+    const about = readJson(file, {}), said = { is: is ?? (levelOf(run, origin).level === 'trial' ? 'trial' : 'real') }, before = realBefore(run, origin);
     if (says !== undefined) said.says = says.trim();
     // a business of the check stands on its own words: whatever else is said of the place, it stays (space.mjs)
     const space = about.places?.[origin]?.space, inside = !!space && !endOfSpace(space);
@@ -124,16 +126,23 @@ export function sayPlace(run, address, { is, says, may, mark, ours, fields, peop
       if (!said.may) Object.assign(said, { ...was, ...(says === undefined ? {} : { says: said.says }) });
       said.stays = stays.trim();
     }
+    // of an address of this computer the project keeps the word for its next runs. Whoever falls between the two files leaves the place real
+    if (said.is === 'real') keepWord(run, origin, said);
     writeJson(file, { ...about, places: { ...about.places, [origin]: said } });
-    return `${origin}: ${placeInWords(run, origin)}`;
+    if (is === 'trial') keepWord(run, origin, said);
+    return [`${origin}: ${placeInWords(run, origin)}`, ...(is === 'trial' && before ? [takenBack(origin, before)] : []), ...(said.is === 'real' ? backWhereReal(run, origin) : [])].join('\n');
   });
 }
 
+/** A place that real people used, by the word of this run or of an earlier one, is for trying now: what that changes, for whoever said so. */
+const takenBack = (origin, before) => (before.origin === origin ? `that real people use it, ${saidIn(before)}, is taken back: from now on it is for trying in the next runs too. Whoever of the check is in there comes in anew: close, and open again`
+  : `under its other name, ${before.origin}, it stays real (${saidIn(before)}) until the same is said of that one`);
+
 function placeInWords(run, origin) {
-  const said = placesOf(run)[origin] ?? {}, at = levelOf(run, origin);
+  const said = placesOf(run)[origin] ?? {}, at = levelOf(run, origin), before = said.is === 'real' && !said.from ? null : realBefore(run, origin);
   if (at.level === 'trial') return said.is ? `a place for trying, says: ${said.says}` : 'this computer';
   if (at.level === 'space') return `real, and the check has a business of its own there: "${at.space.name}". What of it is open and what was held: audit.mjs space${numbersInWords(run, origin, at)}`;
-  return `${at.level === 'own' ? `real, and records of the check may be made: ${at.may.join(', ')}; mark: "${at.mark}"${said.stays ? `; may stay: ${said.stays}` : at.waits.length ? `; waits for the first one to be seen gone: ${at.waits.join(', ')}` : ''}${at.fields ? `; fields that were opened: ${at.fields.join(', ')}` : ''}${at.people ? `; test people of the check: ${at.people.join(', ')}` : ''}${numbersInWords(run, origin, at)}` : `real: looking only${said.is ? '' : isHere(origin) ? ', because another address of this run is real. A place for trying? --is trial' : ''}`}${at.reads ? `; only reads: ${at.reads.join(', ')}` : ''}`;
+  return `${at.level === 'own' ? `real, and records of the check may be made: ${at.may.join(', ')}; mark: "${at.mark}"${said.stays ? `; may stay: ${said.stays}` : at.waits.length ? `; waits for the first one to be seen gone: ${at.waits.join(', ')}` : ''}${at.fields ? `; fields that were opened: ${at.fields.join(', ')}` : ''}${at.people ? `; test people of the check: ${at.people.join(', ')}` : ''}${numbersInWords(run, origin, at)}` : `real: looking only${before ? `, as it was ${saidIn(before)}. A place for trying by now? --is trial --says "…"` : said.is ? '' : isHere(origin) ? ', because another address of this run is real. A place for trying? --is trial' : ''}`}${at.reads ? `; only reads: ${at.reads.join(', ')}` : ''}`;
 }
 
 function numbersInWords(run, origin, { ours = [] }) {
@@ -143,7 +152,7 @@ function numbersInWords(run, origin, { ours = [] }) {
 }
 
 export function placesInWords(run) {
-  const addresses = addressesOf(run);
+  const addresses = [...new Set([...addressesOf(run), ...realInHomeOf(run)])];
   if (!addresses.length) return 'no address is known in this run yet';
   const { went, held, names } = sentOf(run);
   // the names are what --may is written with

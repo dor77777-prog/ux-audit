@@ -19,7 +19,17 @@ function shapesOf(path) {
 }
 /* what a link carries of the page that it stands on says nothing of the row */
 const WAY_BACK = /^(back|return|return_?to|return_?url|next|from|ref|referr?er|redirect|redirect_?to|page|p|q|sort|tab)$/i;
-const fits = (path, shape) => shapesOf(path).includes(shape);
+/* a part that is "#" is any number, and one that is "*" any word */
+const fits = (path, shape) => { const parts = path.split('/'), own = shape.split('/'); return parts.length === own.length && own.every((p, i) => p === '*' || (p === '#' ? /\d/.test(parts[i]) : p === parts[i])); };
+/** The same shape in any place: `/yards/north/orders/#` is also `/yards/*\/orders/#`. One word of it stays, or it would be every address of that length. */
+function wider(shape) {
+  const parts = shape.split('/'), words = parts.map((p, i) => (p && !['#', '*'].includes(p) ? i : -1)).filter((i) => i >= 0), out = [];
+  if (!shape.includes('#')) return out;
+  const free = (list) => { if (list.length && list.length < words.length) out.push(parts.map((p, i) => (list.includes(i) ? '*' : p)).join('/')); };
+  for (const i of words) free([i]);
+  for (let n = 2; n < words.length; n += 1) free(words.slice(0, n));
+  return [...new Set(out)];
+}
 
 /** What a row is known by: the shape of the link that differs from row to row, or its words. */
 export function keyRule(rows) {
@@ -38,11 +48,18 @@ export function keyRule(rows) {
     }
   });
   let best = null;
+  /* a list over several places: the wider shape is taken where it knows more rows, and calls none of those that were known by another name */
+  const wide = new Map();
+  for (const id of shapes.keys()) { const [shape, name] = JSON.parse(id); if (name === null) for (const w of wider(shape)) wide.set(w, null); }
+  for (const w of wide.keys()) {
+    const found = rows.flatMap((row, i) => { const link = (row.links ?? []).map((l) => partsOf(l).path).find((path) => fits(path, w)); return link ? [[i, link]] : []; });
+    shapes.set(JSON.stringify([w, null]), found);
+  }
   for (const [id, found] of shapes) {
     const [shape, name] = JSON.parse(id), different = new Set(found.map(([, v]) => v)).size;
     /* nearly every row has it, and nearly every row has its own: a row that stands there twice is no reason to know rows by their words */
     if (found.length < rows.length * 0.8 || different < found.length * 0.85 || (rows.length > 1 && different < 2)) continue;
-    const score = [name === null ? 1 : 0, different, shape.includes('*') ? 0 : 1];
+    const score = [name === null ? 1 : 0, different, shape.includes('*') ? 0 : 1, -shape.split('*').length];
     if (!best || score.map((v, i) => v - best.score[i]).find((d) => d) > 0) best = { shape, name, score };
   }
   if (best) return { by: 'link', shape: best.shape, ...(best.name === null ? {} : { name: best.name }) };
@@ -256,7 +273,13 @@ const wayOf = (list, less) => { const up = rises(list, less), down = rises([...l
 
 /* What is held against what. */
 
-const RANK = ['page', 'pair', 'order-rows', 'order-letters', 'order-values', 'twice', 'anew', 'same', 'part', 'number', 'total', 'order-reverse', 'words', 'idle', 'nothing', 'gone'];
+const RANK = ['page', 'pair', 'number-with', 'order-rows', 'order-letters', 'order-values', 'twice', 'anew', 'same', 'part', 'number', 'total', 'order-reverse', 'order-turned', 'words-missing', 'words', 'idle', 'nothing', 'gone'];
+
+/* The words by which one order says that it is another one turned around. What is left of a name without them is what both go by */
+const TURNS = [[/newest|latest|most recent(ly)?|recent(ly)?/, /oldest|earliest|least recent(ly)?/], [/most|highest|largest/, /least|fewest|lowest|smallest/], [/nearest|closest|soonest/, /farthest|furthest|latest/], [/a ?(-|–|to) ?z/, /z ?(-|–|to) ?a/], [/ascending|low to high/, /descending|high to low/],
+  [/חדש(ים|ה|ות)?/, /ישנ(ים|ה|ות)|ישן/], [/הכי הרבה|הגבוה|גבוה לנמוך/, /הכי מעט|הנמוך|נמוך לגבוה/], [/קרוב(ים)?/, /רחוק(ים)?/], [/עולה/, /יורד/]];
+const turned = (one, two) => TURNS.some(([a, b]) => [[one, two], [two, one]].some(([x, y]) => { const [p, q] = [x.toLowerCase(), y.toLowerCase()]; return a.test(p) && b.test(q) && !b.test(p) && p.replace(a, '').replace(/\s+/g, ' ').trim() === q.replace(b, '').replace(/\s+/g, ' ').trim(); }));
+const OF_TIME = /newest|oldest|latest|earliest|recent|חדש|ישן|ישנ/i;
 
 const come = (n) => `${n} ${n === 1 ? 'row comes' : 'rows come'}`;
 
@@ -339,6 +362,25 @@ function linesOf(table) {
     else say({ weight: 'look', code: 'number', key: `number ${kind.id}`, of: ['', idOf(wrong[0].r)], at: idOf(wrong[0].r), steps: [wrong[0].c.id], text: `the numbers by ${wrong.map((x) => name(x.c.id)).slice(0, 5).join(', ')} are not the rows that come (${wrong.slice(0, 3).map((x) => line(x)).join('; ')}): do they count something else?` });
   }
 
+  /* The numbers on the choices of one kind while a choice of another one holds. There are products whose numbers always say the whole: only where one of them follows is another held to it */
+  for (const kind of narrowing(table)) {
+    const seen = [];
+    for (const r of readings) {
+      if (r.steps.length !== 1 || r.anew || !r.whole || !held(idOf(r)) || kindOf(table, r.steps[0])?.id === kind.id || kindOf(table, r.steps[0])?.what === 'order') continue;
+      for (const id of kind.choices) {
+        const n = r.counts?.[id], pair = [has(table, r.steps[0], id), has(table, id, r.steps[0])].find((x) => x?.whole && held(idOf(x)));
+        if (n === undefined || n === null || (!pair && !(kind.on === id && kind.sure))) continue;
+        const of = pair ?? r, rows = flat(of).length;
+        seen.push({ r, id, n, rows, of, right: n === rows || n === new Set(flat(of)).size });
+      }
+    }
+    const right = seen.filter((x) => x.right), wrong = seen.filter((x) => !x.right);
+    if (!wrong.length || !right.some((x) => x.n !== (base.counts?.[x.id] ?? choiceOf(table, x.id).count))) continue;
+    const w = wrong[0];
+    say({ weight: right.length >= wrong.length ? 'differs' : 'look', code: 'number-with', key: `number-with ${kind.id}`, of: ['', idOf(w.r), idOf(w.of), ...right.slice(0, 1).flatMap((x) => [idOf(x.r), idOf(x.of)])], at: idOf(w.of), steps: w.of.steps,
+      text: `with ${name(w.r.steps[0])} chosen, ${name(w.id)} says ${w.n}, and ${come(w.rows)}. ${right.length} other numbers there go with what is chosen${wrong.length > 1 ? `, and ${wrong.length} do not` : ''}` });
+  }
+
   /* One choice and then another of another kind: what both have in common, whichever came first */
   for (const [i, one] of narrowing(table).entries()) for (const two of narrowing(table).slice(i + 1)) for (const a of one.choices) for (const b of two.choices) {
     const alone = [has(table, a), has(table, b)], [ab, ba] = [has(table, a, b), has(table, b, a)];
@@ -411,6 +453,17 @@ function linesOf(table) {
     if (ways[0] && ways[0] === ways[1] && !same(flat(two), flat(base))) say({ weight: 'look', code: 'order-reverse', key: `order-reverse ${c.id}`, of: [c.id, idOf(two)], at: idOf(two), steps: two.steps, text: `the heading ${name(c.id)} pressed a second time does not turn the order around` });
   }
 
+  /* Two orders of a menu of which one is the other turned around, by their names. Rows that are equal in what is ordered may stand any way: so it is a look */
+  const turns = choices.filter((c) => c.how !== 'sort' && kindOf(table, c.id)?.what === 'order');
+  for (const [i, one] of turns.entries()) for (const two of turns.slice(i + 1)) {
+    const at = (c) => has(table, c.id) ?? (kindOf(table, c.id).on === c.id ? base : null), [a, b] = [at(one), at(two)];
+    if (!turned(one.words, two.words) || !whole(a, b) || !equal(setOf(a), setOf(b)) || setOf(a).size < 4) continue;
+    const place = new Map(flat(b).map((k, n) => [k, n])), list = flat(a);
+    let same = 0, all = 0;
+    for (let x = 0; x < list.length; x += 1) for (let y = x + 1; y < list.length; y += 1) { all += 1; if (place.get(list[x]) < place.get(list[y])) same += 1; }
+    if (same / all > (OF_TIME.test(one.words) ? 0.1 : 0.85)) say({ weight: 'look', code: 'order-turned', key: `order-turned ${one.id} ${two.id}`, of: [idOf(a), idOf(b)], at: idOf(b), steps: b.steps.length ? b.steps : a.steps, text: `${name(two.id)} is not ${name(one.id)} turned around: ${same === all ? 'the rows stand in the same order' : `${Math.round((same / all) * 100)} of 100 pairs of rows stand the same way in both`}` });
+  }
+
   /* The page loaded anew */
   const gone = [];
   for (const r of readings.filter((x) => x.anew)) {
@@ -438,6 +491,8 @@ function linesOf(table) {
   for (const c of choices.filter((x) => x.how === 'search')) {
     const r = has(table, c.id), words = c.words.toLowerCase();
     const without = r ? [...setOf(r)].filter((k) => !(table.rows[k] ?? '').toLowerCase().includes(words)) : [];
+    const missed = r && r.whole && base.whole && flat(r).length && !minus(setOf(r), setOf(base)).length ? minus(setOf(base), setOf(r)).filter((k) => (table.rows[k] ?? '').toLowerCase().includes(words)) : [];
+    if (missed.length) say({ weight: 'look', code: 'words-missing', key: 'words-missing', of: ['', c.id], at: c.id, steps: [c.id], missing: missed, text: `${name(c.id)} leaves out ${missed.length} ${missed.length === 1 ? 'row' : 'rows'} in which the word stands` });
     if (without.length) say({ weight: 'look', code: 'words', key: 'words', of: [c.id], at: c.id, steps: [c.id], text: `${name(c.id)} brings ${without.length} of ${setOf(r).size} rows in which the word is not seen`, extra: without });
   }
   const still = narrowing(table).flatMap((k) => k.choices.filter((id) => { const r = has(table, id), all = k.sure ? base : has(table, k.all); return r && all && r !== all && id !== k.all && flat(all).length > 1 && whole(r, all) && equal(setOf(r), setOf(all)); }));

@@ -13,6 +13,9 @@ Two kinds. **What can be tried on every screen** (a look at the screen itself, t
 | Came back tomorrow | Signed out in the middle, or two hours went by | Is it clear where they stopped |
 | The edge of time | The same job at 23:58, on 31 December, and on the day on which the clocks change: a typed date, or a copy whose clock was moved | Under which day, month or hour it stands; what falls between two of them, counted twice or never |
 | Mistake and way back | Closed, approved or deleted the wrong one | Can it be undone, by whom, and what does the other side see |
+| Cancelled in the middle | Cancelled when something hangs on it already: a part was paid, a paper went out, something was ordered or lent | Each of these afterwards: where it stands and who is told; money that has to go back, and on whose list |
+| In part | Less than the whole is paid, arrives or is approved, and once more than the whole | Where the difference stands and with whom; does the record close as if it were all |
+| The answer was no | It is refused, or no answer comes at all | Does a list still say that it waits; on whose list does it stand now, and who hears of it |
 | Moved to another | The record goes from one person to another in the middle | What waits with the first; may they still act; is the second told |
 | The person is not here | The one who should approve is away today | Does anything move it on; does anybody see that it stands |
 | One does it all | The smallest customer: the same person sends and receives | Asks, approvals and alerts that a person sends to themselves |

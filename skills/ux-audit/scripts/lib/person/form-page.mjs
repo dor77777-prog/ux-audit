@@ -12,6 +12,13 @@ export function formHere({ send, at }) {
   const tidy = (text) => String(text ?? '').replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[’‘`´׳]/g, "'").replace(/[“”„״]/g, '"').replace(/\s+/g, ' ').trim();
   const plain = (text) => tidy(text).toLowerCase();
   const shown = (el) => { const r = el.getBoundingClientRect(); return el.checkVisibility({ visibilityProperty: true }) && r.width > 0 && r.height > 0; };
+  /* what stands in a box that is closed to nothing, or outside the page where no scrolling leads, has a size of its own and is seen by nobody: a bait for robots, a trap for a browser that fills in by itself */
+  const reached = (el) => {
+    const r = el.getBoundingClientRect(), root = document.documentElement;
+    if (r.bottom + scrollY <= 0 || (getComputedStyle(root).direction === 'rtl' ? r.left + scrollX >= root.clientWidth : r.right + scrollX <= 0)) return false;
+    for (let up = el.parentElement ?? el.getRootNode().host; up; up = up.parentElement ?? up.getRootNode().host) { const box = up.getBoundingClientRect(); if ((box.width <= 1 || box.height <= 1) && /hidden|clip/.test(getComputedStyle(up).overflow)) return false; }
+    return true;
+  };
   const FIELDS = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), textarea, select, [contenteditable=""], [contenteditable=true]';
   const fieldsOf = (scope) => [...new Set([...scope.querySelectorAll(FIELDS), ...(scope.elements ?? [])])].filter((el) => el.matches(FIELDS));
   const scopeOf = (button) => { if (button.form) return button.form; for (let up = button.closest('form') ?? button.parentElement; up; up = up.parentElement ?? up.getRootNode().host) if (up.matches('form') || fieldsOf(up).length) return up; return null; };
@@ -48,7 +55,7 @@ export function formHere({ send, at }) {
   const asks = (el, label) => !!el.required || el.getAttribute('aria-required') === 'true' || /\*/.test(label) || (/(^|[\s(])(required|חובה)([\s)]|$)/i.test(label) && !/not required|optional|לא חובה/i.test(label));
   for (const el of fieldsOf(scope)) {
     const label = labelOf(el), secret = el.type === 'password' || el.hasAttribute('data-ux-secret') || /one-time-code|cc-csc/.test(el.autocomplete ?? '');
-    if (![el, ...el.labels ?? []].some(shown)) continue;
+    if (![el, ...el.labels ?? []].some((x) => shown(x) && reached(x))) continue;
     const off = el.matches(':disabled') || !!el.readOnly || el.getAttribute('aria-disabled') === 'true';
     if (el.type === 'radio') {
       if (Object.values(parts).some((els) => els.includes(el))) continue;

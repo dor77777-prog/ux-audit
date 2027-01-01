@@ -59,10 +59,11 @@ export function modelsOf(home, run) {
 }
 
 export const keepModels = (home, models) => alone(home, () => keepSettings(home, { models }));
-export function keepForRun(run, models) {
+/** run.json holds also what was said of each place, and is read and written anew: under the lock that "place" takes, so that neither loses the word of the other. */
+export const keepForRun = (run, models) => alone(path.dirname(path.dirname(run)), () => {
   const file = path.join(run, 'run.json');
   writeJson(file, { ...readJson(file, {}), models });
-}
+});
 
 /** One line of what stands, for "start". */
 export function modelsLine({ models, by }) {

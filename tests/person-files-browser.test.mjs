@@ -324,6 +324,7 @@ test('the guard finds the field again from what was written down of the press, a
     await hands.person('close', '--all');
     const run = join(hands.base, `kept ${member}`);
     mkdirSync(run, { recursive: true });
+    writeFileSync(join(run, 'run.json'), '{}');
     await hands.ok('open', member, '--run', run, '--address', `${hands.address}${path}`, '--device', 'computer', '--files', paper());
     await hands.ok('job', member, 'one');
     await hands.ok('press', member, BUTTON);
@@ -333,6 +334,7 @@ test('the guard finds the field again from what was written down of the press, a
     const walk = async (which, name) => {
       const at = join(hands.base, `${name} ${member}`);
       mkdirSync(at, { recursive: true });
+      writeFileSync(join(at, 'run.json'), '{}');
       return walkWay({ way: which, origins: [hands.address], run: at });
     };
     const first = await walk(way, 'first'), second = await walk(learned(way, first), 'second');

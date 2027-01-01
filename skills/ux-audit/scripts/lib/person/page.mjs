@@ -1144,6 +1144,8 @@ export async function act(page, order, fns) {
     ux.padSigns = [...new Set([...'0123456789', ...offered.flat()])];
     let pressed = 0, why = '';
     for (const sign of new Set(signs)) if ((await keysAt(sign)).length > 1) why = 'twice';
+    /* that the pad was used, for the list of what nobody did: by the key that stands first on it, whatever the code is */
+    const [first] = why ? [] : await keysAt(offered.flat()[0]), pad = first && fns.controlsHere && await controlsIn(first);
     for (const sign of why ? [] : signs) {
       if (unheard()) { why = 'window'; break; }
       const points = await keysAt(sign);
@@ -1165,26 +1167,54 @@ export async function act(page, order, fns) {
       await quiet(tab.mouse.move(0, 0));
       await each(() => { let at = document.activeElement; while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement; if ([...(at?.innerText ?? at?.value ?? '').trim()].length === 1 || at?.getAttribute('aria-label')?.length === 1) at.blur(); });
     }
+    if (pressed && pad?.hit) (ux.acted ??= []).push({ how: 'tap', url: pad.url, hit: pad.hit, windows: pad.windows });
     /* told like a word of the page, so that it is not lost where a window of the system took the answer of this act */
     ux.told.push(`padded ${JSON.stringify({ pressed, of: signs.length, why })}`);
   }
 
+  /* What can be used here, and which of it an act is on, for the list of what nobody did (acts.mjs). It is only read, and a page that cannot be asked is let be. What was
+     acted on waits in the memory of this browser like a word of the page: where a window of the system takes the answer of this act, the next one tells it */
+  const controlsIn = async (ask) => {
+    const all = { url: tab.url(), controls: [], windows: [], hit: null };
+    for (const frame of tab.frames().slice(0, 8)) {
+      let own = ask;
+      if (frame.parentFrame()) {
+        const holder = await quiet(frame.frameElement(), null), box = holder && await quiet(holder.boundingBox(), null);
+        if (!box) continue;
+        if (ask?.x !== undefined) own = { x: ask.x - box.x, y: ask.y - box.y };
+      }
+      const got = await quiet(frame.evaluate(fns.controlsHere, own), null);
+      if (!got) continue;
+      all.controls.push(...got.controls);
+      all.windows.push(...got.windows);
+      all.hit ??= got.hit ?? null;
+    }
+    /* a secret may be shown back by the product, also on a button */
+    const safe = (v) => (typeof v === 'string' ? hidden(v) : Array.isArray(v) ? v.map(safe) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, safe(x)])) : v);
+    return ux.secrets.length ? safe(all) : all;
+  };
+  const actOn = async (how, ask, more) => { if (!fns.controlsHere) return; const { hit, windows, url } = await controlsIn(ask); (ux.acted ??= []).push({ how, url, hit, windows, ...more?.(hit) }); };
   const sized = async () => {
     const { width, height } = tab.viewportSize();
     if (width !== order.viewport.width || height !== order.viewport.height) await tab.setViewportSize(order.viewport);
   };
   await sized();
   const heard = (...more) => ({ said: [...ux.said.splice(0).map(clean), ...more], held: ux.held.splice(0).map((h) => ({ ...h, url: clean(h.url) })), told: ux.told.splice(0), fell: ux.fell.splice(0) });
-  /* many acts in one: a step of `probe`, or a page of `trace`. They rest, look and take their pictures by themselves */
-  if (['form', 'record'].includes(order.kind)) {
+  /* many acts in one: a step of `probe`, of `drive`, of `meet` or of `walk`, or a page of `trace`. They rest, look and take their pictures by themselves */
+  if (['form', 'record', 'drive', 'meet', 'walk'].includes(order.kind)) {
     const seen = await fns[order.kind](tab, order, { ux, quiet, clean, unheard, ...fns });
     if (unheard()) return {};
+    const controls = order.kind === 'record' && !order.quiet ? await controlsIn() : undefined;
     if (ux.reading.size) await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
     tab = context.pages().at(-1);
     await ux.space?.look(tab.mainFrame());
-    return { [order.kind]: seen, ...await drained(() => { ux.tabs = context.pages().length; return heard(); }) };
+    return { [order.kind]: seen, ...(controls ? { controls } : {}), ...await drained(() => { ux.tabs = context.pages().length; return heard(); }) };
   }
-  const own = (request) => (ux.seen.get(`${request.method()} ${request.url().split('?')[0]}`)?.length ?? 0) < 3;
+  /* A page that listens all day long for news never ends asking, and it rests all the same: a stream is not waited for, nor the script of a worker (the browser never says that
+     it has come), nor an answer that began and goes on while the page has not moved for a while. Everything else is: a late picture, a late piece of the page */
+  const listens = (request, still) => /^(eventsource|websocket|ping|media)$/.test(request.resourceType()) || (request.resourceType() === 'script' && /worker/i.test(request.url().split('?')[0].split('/').pop()))
+    || (still >= 2500 && /^(xhr|fetch)$/.test(request.resourceType()) && (request.timing()?.responseStart ?? -1) > 0);
+  const own = (request, still = 0) => (ux.seen.get(`${request.method()} ${request.url().split('?')[0]}`)?.length ?? 0) < 3 && !listens(request, still);
   let started = Date.now();
   let slow = null;
   if (order.kind === 'tap' || order.kind === 'click') {
@@ -1194,18 +1224,22 @@ export async function act(page, order, fns) {
       slow = await quiet(context.newCDPSession(tab), null);
       if (slow) await quiet(slow.send('Network.emulateNetworkConditions', { offline: false, latency: 500, downloadThroughput: -1, uploadThroughput: -1 }));
     }
+    await actOn(order.twice ? 'twice' : 'mouse', { x: order.x, y: order.y });
     await once();
     if (order.twice && !unheard()) { await tab.waitForTimeout(150); await quiet(once()); }
   }
   else if (order.kind === 'sign') await sign();
   else if (order.kind === 'pad') await pressPad();
   else if (order.kind === 'key') {
+    if (/^(Enter|Space|Escape|Backspace|Arrow\w+)$/.test(order.key)) await actOn('key', { focus: true }, () => ({ key: order.key }));
     for (let i = 0; i < (order.times ?? 1) && !unheard(); i += 1) await tab.keyboard.press(order.key);
   }
   else if (order.kind === 'type' || order.kind === 'secret') {
     const open = (await each(fns.readFocus)).some((f) => f.value?.editable || f.value?.date);
     if (!open) result.noField = true;
     else if (order.over) await tab.keyboard.press('ControlOrMeta+a');
+    /* of what is typed the kind alone is kept */
+    if (open) await actOn('type', { focus: true }, (hit) => ({ holds: order.kind === 'secret' ? 'ordinary' : fns.kindOfValue(order.text, hit?.type) }));
     if (open && order.kind === 'secret') {
       ux.secrets.push(order.text);
       await each(fns.markSecrets, { secrets: [], focused: true });
@@ -1221,7 +1255,10 @@ export async function act(page, order, fns) {
     if (tab.url() === 'about:blank') await quiet(tab.goForward({ timeout: 6000 }), null);
     if (!went && context.pages().length > 1) { await tab.close(); tab = context.pages().at(-1); }
   } else if (order.kind === 'reload') await quiet(tab.reload({ timeout: 8000, waitUntil: 'commit' }), null);
-  else if (order.kind === 'wait') await tab.waitForTimeout(order.seconds * 1000);
+  else if (order.kind === 'wait') {
+    if (order.answered) (ux.acted ??= []).push({ how: order.answered });
+    await tab.waitForTimeout(order.seconds * 1000);
+  }
   else if (order.kind === 'net') await context.setOffline(order.way === 'off');
   else if (order.kind === 'choose') {
     result.chosen = false;
@@ -1230,6 +1267,7 @@ export async function act(page, order, fns) {
         const handle = await quiet(frame.evaluateHandle(() => window.__uxFile ?? null), null);
         const field = handle?.asElement();
         if (!field) continue;
+        await actOn('choose', { file: true });
         await field.setInputFiles(order.file);
         await quiet(frame.evaluate(() => { window.__uxFile = null; }));
         result.chosen = true;
@@ -1243,6 +1281,7 @@ export async function act(page, order, fns) {
         if (!list) continue;
         const value = await list.evaluate((el, label) => [...el.options].find((o) => o.text.trim() === label && !o.disabled)?.value ?? null, order.text);
         if (value === null) continue;
+        await actOn('choose', { focus: true }, () => ({ chosen: order.text }));
         await list.selectOption(value);
         result.chosen = true;
       }
@@ -1252,7 +1291,9 @@ export async function act(page, order, fns) {
 
   /* the wait until the page rests */
   /* what the answer to a window of the system set loose belongs to that answer: `order.from` is when it was given */
-  const asking = () => [...ux.pending].some(([request, from]) => from >= (order.from ?? started) && own(request));
+  const asking = (still) => [...ux.pending].some(([request, from]) => from >= (order.from ?? started) && own(request, still));
+  /* how long it stood still already while something was only listened to: that is no slowness of the page */
+  let stood = 0;
   if (order.kind !== 'look') {
     let shape = '';
     let since = Date.now();
@@ -1262,7 +1303,7 @@ export async function act(page, order, fns) {
       tab = context.pages().at(-1);
       const now = await quiet(tab.evaluate(() => `${document.readyState} ${document.body?.innerText.length} ${document.body?.getElementsByTagName('*').length} ${!!document.querySelector('[aria-busy="true"]')} ${document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)}`), String(Date.now()));
       if (now !== shape) { shape = now; since = Date.now(); }
-      if (!asking() && Date.now() - since >= 450 && !now.startsWith('loading')) break;
+      if (!asking(Date.now() - since) && Date.now() - since >= 450 && !now.startsWith('loading')) { if (asking(0)) stood = Date.now() - since - 450; break; }
       if (Date.now() - started >= 6000) { result.loading = true; break; }
     }
   }
@@ -1290,6 +1331,7 @@ export async function act(page, order, fns) {
   /* a page that sticks out sideways, right to left, is drawn white by a browser with no window: the picture is cut at the window, as the eye is */
   const png = await tab.screenshot({ scale: 'device', type: 'png', timeout: 8000, style: 'html,body{overflow-x:clip!important}', mask: tab.frames().map((f) => f.locator('[data-ux-secret]')) });
   result.png = png.toString('base64');
+  if (fns.controlsHere) result.controls = await controlsIn();
   /* What was sent to the printer is drawn into a PDF on a sheet of its own, which is closed again: the person never sees it. The sheet asks the product for nothing but the
      pictures, the rules and the letters that stand in no copy, and never where nothing was given before. Whether such a one may go is judged where it always is */
   const drawnWith = (route) => {
@@ -1308,10 +1350,10 @@ export async function act(page, order, fns) {
     await quiet(sheet.close());
     await quiet(tab.bringToFront());
   }
-  const rested = Date.now() - started;
+  const rested = Date.now() - started - stood;
   if (ux.reading.size) await Promise.race([Promise.all(ux.reading), new Promise((done) => { setTimeout(done, 3000); })]);
   await ux.space?.look(tab.mainFrame());
-  const told = await drained(() => (ux.tabs = result.tabs, heard(...(rested > 2000 && order.kind !== 'wait' && !order.twice ? [`the page took ${(rested / 1000).toFixed(1)}s to rest`] : []))));
+  const told = await drained(() => (ux.tabs = result.tabs, result.acted = ux.acted?.splice(0) ?? [], heard(...(rested > 2000 && order.kind !== 'wait' && !order.twice ? [`the page took ${(rested / 1000).toFixed(1)}s to rest`] : []))));
   /* all of it was told: a later "4" of the page is a number like any other */
   if (told.told) delete ux.padSigns;
   return Object.assign(result, told);

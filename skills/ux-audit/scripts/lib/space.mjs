@@ -9,6 +9,7 @@ import { closedForGood, judge } from './person/real.mjs';
 import { endOfSpace, isHere, madeFile, placesOf, recordsOf, spaceAt } from './real.mjs';
 import { runsOf } from './runs.mjs';
 import { failedInWords, reasonOf } from './space-words.mjs';
+import { realBefore } from './word.mjs';
 
 export const originOf = (address) => {
   let url;
@@ -59,7 +60,7 @@ function nameOf(options) {
   if ((name.match(/\p{L}/gu) ?? []).length < 4 || !/\d/.test(name)) throw new Problem(`--name "${name}": 4 letters and a number at least, so that it is not taken for the business of somebody`);
   return name;
 }
-export const notForTrying = (was, origin) => { if (was.is === 'trial' || (!was.is && isHere(origin))) throw new Problem(`${origin} is a place for trying: everything is open there, and no business apart is needed. A place of this computer that real people use: audit.mjs place ${origin} --is real`); };
+export const notForTrying = (was, origin, run) => { if (was.is === 'trial' || (!was.is && isHere(origin) && !realBefore(run, origin))) throw new Problem(`${origin} is a place for trying: everything is open there, and no business apart is needed. A place of this computer that real people use: audit.mjs place ${origin} --is real`); };
 /** The business of this run at an address; `was` is what the run says of the place, for one that is at its end. */
 export const there = (space, origin, was) => { if (!space && was?.space?.kept) throw new Problem(`${origin}: "${was.space.name}" stays open there, for the round after each update. To close it, or to work in it, take it back first: audit.mjs space back ${origin} --name "${was.space.name}"`); if (!space) throw new Problem(`${origin}: no business of the check is said there in this run. First: audit.mjs space open ${origin} --name "…" --by "POST /api/signup" --says "…"`); return space; };
 
@@ -82,7 +83,7 @@ export function openSpace(run, address, options) {
   const apart = apartOf(options, 'space open', origin, name);
   const also = options.also === undefined ? null : String(options.also).split(',').map((a) => originOf(a.trim()));
   return change(run, origin, (space, was) => {
-    notForTrying(was, origin);
+    notForTrying(was, origin, run);
     if (space?.given) throw new Problem(`${origin}: "${space.name}" was given to the check there, and there is one at a time. When it was given back: audit.mjs space returned ${origin} "who was asked to close it"`);
     if (keptAt(path.dirname(path.dirname(run)), origin, name)) throw new Problem(`${origin}: "${name}" stays open there from an earlier check. Give the new one another name, or take that one back: audit.mjs space back ${origin} --name "${name}"`);
     if (space?.opened) throw new Problem(`${origin}: "${space.name}" is open already, and there is one at a time. When it was closed: audit.mjs space gone ${origin} "how it was seen"`);
@@ -112,7 +113,7 @@ export function giveSpace(run, address, options) {
   const apart = apartOf(options, 'space given', origin, name);
   const more = Object.fromEntries(['until', 'closes'].filter((k) => isText(options[k])).map((k) => [k, neat(options[k])]));
   return change(run, origin, (space, was) => {
-    notForTrying(was, origin);
+    notForTrying(was, origin, run);
     if (space?.opened) throw new Problem(`${origin}: "${space.name}" is there already, and there is one at a time. Its end first: audit.mjs space ${space.given ? 'returned' : 'gone'} ${origin} "…"`);
     return { space: { name, says, apart, given: { people, alone: neat(options.alone), ...more } }, says: `${origin}: "${name}", given to the check, ${people.length} people. One signs in only as one of them, each once: save the state and use it again. Nothing is written until the product shows that name to whoever is signed in` };
   });
@@ -158,7 +159,7 @@ export function failSpace(run, address, options, language) {
   const origin = originOf(address);
   return change(run, origin, (space, was) => {
     // where one cannot sign up and nothing was prepared there was no act to say before it: the name alone
-    if (!space && isText(options.name)) { notForTrying(was, origin); space = { name: nameOf(options) }; }
+    if (!space && isText(options.name)) { notForTrying(was, origin, run); space = { name: nameOf(options) }; }
     if (!space) throw new Problem(`${origin}: no business of the check is said there in this run. Where one cannot even be tried: --name "…", as it would have been called`);
     const at = reasonOf(said(options, 'at', 'where it stopped')), says = said(options, 'says', 'what was seen there');
     if (space.opened) throw new Problem(`${origin}: "${space.name}" is open since ${space.opened}. At its end: ${space.given ? 'space returned' : 'space gone, or space stays'}`);

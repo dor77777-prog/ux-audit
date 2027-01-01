@@ -9,7 +9,7 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = { 'person-browser.test.mjs': 5, 'real-browser.test.mjs': 8, 'real-ways-browser.test.mjs': 5, 'space-browser.test.mjs': 5, 'space-switch-browser.test.mjs': 6, 'space-moved-browser.test.mjs': 6, 'guard-living-browser.test.mjs': 4, 'sift-browser.test.mjs': 7, 'probe-browser.test.mjs': 5 };
+const PARTS = { 'person-browser.test.mjs': 5, 'real-browser.test.mjs': 8, 'real-ways-browser.test.mjs': 5, 'space-browser.test.mjs': 5, 'space-switch-browser.test.mjs': 6, 'space-moved-browser.test.mjs': 6, 'guard-living-browser.test.mjs': 4, 'sift-browser.test.mjs': 7, 'probe-browser.test.mjs': 5, 'acts-browser.test.mjs': 3, 'drive-browser.test.mjs': 26, 'meet-browser.test.mjs': 10 };
 /* what takes longest begins first, so that nothing long is left alone at the end */
 const LONG = ['guard-round-browser.test.mjs', 'guard-living-browser.test.mjs', 'guard-browser.test.mjs', 'quick-look-browser.test.mjs'];
 const AT_ONCE = Math.max(1, Number(process.env.UX_TEST_AT_ONCE) || Math.max(3, Math.min(8, availableParallelism())));

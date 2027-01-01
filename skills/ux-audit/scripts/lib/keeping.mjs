@@ -101,7 +101,7 @@ export function takeBack(run, address, options) {
     if (missing.length && !options.closing) throw new Problem(`${origin}: an older version left "${kept.name}" open, and nobody said yet that ${missing.map(([, what]) => what).join(', and that ')}. It is so: say it with ${missing.map(([option]) => `${option} "…"`).join(' ')}. Not so, or nobody knows: take it back only to close it, with --closing`);
     if (isPlayed(kept)) throw new Problem(`${origin}: a round is being played there now, in "${kept.name}". When it is over, take the business back`);
     const file = path.join(run, 'run.json'), about = readJson(file, {}), was = about.places?.[origin] ?? {}, now = was.space && !endOfSpace(was.space) ? was.space : null;
-    notForTrying(was, origin);
+    notForTrying(was, origin, run);
     if (now) throw new Problem(`${origin}: "${now.name}" is there in this run, and there is one at a time. Its end first, or take "${kept.name}" back in a run of its own: audit.mjs start --mode quick`);
     const have = readJson(passwordsFile(run), {}), clash = Object.keys(kept.passwords ?? {}).filter((n) => Object.hasOwn(have, n) && have[n] !== kept.passwords[n]);
     if (clash.length) throw new Problem(`${listed(clash)} got another password in this run already. Take "${kept.name}" back in a run of its own: audit.mjs start --mode quick`);

@@ -145,6 +145,9 @@ test('nothing that is written holds one sign of the code: not what is printed, n
     .map((f) => readFileSync(f, 'utf8')), ...files(join(hands.base, 'home')).filter((f) => /\.(json|jsonl|js)$/.test(f) && !/[\\/]work[\\/][^\\/]+[\\/](Default|profile)/.test(f)).map((f) => readFileSync(f, 'utf8'))].join('\n');
   for (const sign of RARE) assert.ok(!written.includes(sign) && !written.includes(encodeURIComponent(sign)), `a sign of the code is written: ${written.split('\n').find((l) => l.includes(sign) || l.includes(encodeURIComponent(sign)))}`);
   assert.ok(covered(said) > 500, 'the code that the page shows is not covered');
+  /* the pad was used, and that is all that is told of it */
+  const pads = Object.values(JSON.parse(readFileSync(join(hands.run, 'acts', 'adi.json'), 'utf8')).screens['/rare'].controls).filter((c) => c.kind === 'act');
+  assert.deepEqual(pads.map((c) => [c.words, c.used]), [['*', { mouse: 1 }]]);
 });
 
 test('a code that the page shows one box to a sign is covered in the picture', async () => {

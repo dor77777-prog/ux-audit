@@ -1,6 +1,7 @@
 // Who does what on which model: the person chooses, for a project or for one run, and the people and the page say it.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { audit, bench, finding, scenario } from './audit-bench.mjs';
@@ -221,4 +222,17 @@ test('a wrong word that a person wrote by hand into the settings is said with wh
     assert.match(b.refused('start', '--mode', 'quick'), said);
     assert.equal(runs(), 1);
   }
+});
+
+test('a choice for one run waits until nobody else writes in this home: what was said of a place at the same moment is not lost', async (t) => {
+  const b = bench(t), run = open(b), file = path.join(run, 'run.json'), lock = path.join(b.projectHome(), '.lock'), place = 'http://localhost:4321';
+  // another command holds the home, as "place" does while it reads run.json and writes it
+  writeFileSync(lock, JSON.stringify({ pid: process.pid, host: hostname(), at: Date.now(), word: 'x' }));
+  const before = b.read(file), chosen = b.beside('models', 'light', '--run');
+  await new Promise((done) => { setTimeout(done, 1500); });
+  assert.deepEqual(b.read(file), before, 'it was written while somebody else held the home');
+  writeFileSync(file, JSON.stringify({ ...before, places: { [place]: { is: 'real' } } }));
+  rmSync(lock);
+  assert.equal((await chosen).status, 0);
+  assert.deepEqual([b.read(file).places, kept(b, run)], [{ [place]: { is: 'real' } }, readChoice('light')]);
 });

@@ -77,6 +77,7 @@ before(async () => {
   });
   OUT2 = await listen((q, r) => { r.setHeader('content-type', 'text/html'); r.end(`<button onclick="fetch('${IN}/hit?second-site',{mode:'no-cors'})">From the second site</button>`); });
   mkdirSync(RUN, { recursive: true });
+  writeFileSync(join(RUN, 'run.json'), '{}');
 });
 
 after(async () => {
@@ -522,7 +523,7 @@ const heldFile = (member) => join(env.UX_AUDIT_PERSON_HOME, 'members', readdirSy
 
 test('two checks at once, in two projects, do not meet: one name, two people, and each closes its own', async () => {
   if (open) { await ok('close', open); open = null; }
-  const [shop, clinic] = ['shop', 'clinic'].map((n) => { const dir = join(base, n); mkdirSync(join(dir, 'run'), { recursive: true }); return dir; });
+  const [shop, clinic] = ['shop', 'clinic'].map((n) => { const dir = join(base, n); mkdirSync(join(dir, 'run'), { recursive: true }); writeFileSync(join(dir, 'run', 'run.json'), '{}'); return dir; });
   const at = (dir, ...args) => person.call({ cwd: dir }, ...args);
   const opened = await Promise.all([shop, clinic].map((dir) => at(dir, 'open', 'dana', '--run', join(dir, 'run'), '--address', `${IN}/${dir === shop ? 'keys' : 'two'}`, '--device', 'phone', '--most', '1')));
   assert.deepEqual(opened.map((o) => o.code), [0, 0], opened.map((o) => o.out).join('\n'));

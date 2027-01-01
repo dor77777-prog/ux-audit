@@ -11,7 +11,7 @@ const came = (run, files) => ({ 'people/dana/record.json': JSON.stringify({ memb
 
 /** A run with all that agents leave in it: pictures that no finding shows, a copy of the project, secrets, saved entries. */
 function used(b, run) {
-  b.files({ 'shots/S1-02.png': 'x'.repeat(3_000_000), 'copy/server.js': 'x', 'copy/node_modules/a/index.js': 'x', 'secrets.env': 'A=1', 'people/a/state.json': '{}', 'tmp/draft.json': '{}', 'server.log': 'x', 'results/S1.json': '{"id": "S1"}', 'cards/S1.md': 'x', 'cast.json': '[]' }, run);
+  b.files({ 'shots/S1-02.png': 'x'.repeat(3_000_000), 'copy/server.js': 'x', 'copy/node_modules/a/index.js': 'x', 'secrets.env': 'A=1', 'people/a/state.json': '{}', 'tmp/draft.json': '{}', 'server.log': 'x', 'results/S1.json': '{"id": "S1"}', 'cards/S1.md': 'x', 'cast.json': '[]', 'acts/desk.json': '{}' }, run);
 }
 
 test('after its report a run keeps what the report stands on, and lets go of everything else', (t) => {
@@ -20,11 +20,18 @@ test('after its report a run keeps what the report stands on, and lets go of eve
   passwordOf(run, 'owner');
   assert.ok(existsSync(path.join(run, 'passwords.json')));
   const says = b.tool('tidy', run);
-  assert.deepEqual(readdirSync(run).sort(), ['audit.json', 'cards', 'cast.json', 'plan.md', 'report.html', 'results', 'run.json', 'shots']);
+  assert.deepEqual(readdirSync(run).sort(), ['acts', 'audit.json', 'cards', 'cast.json', 'plan.md', 'report.html', 'results', 'run.json', 'shots']);
   assert.deepEqual(readdirSync(path.join(run, 'shots')), ['S1-01.png']);
   assert.match(says, /3 MB/);
   b.tool('report', run); // the page can be made again from what stayed
   assert.match(b.tool('tidy', run), /nothing/);
+});
+
+test('what was read at each step of the routes goes, and the table of the walk stays', (t) => {
+  const b = bench(t), run = b.whole(audit());
+  b.files({ 'tables/walk-desk-1.json': '{"command": "walk", "walked": [1]}', 'tables/walk-moments.jsonl': '{}' }, run);
+  b.tool('tidy', run);
+  assert.deepEqual(readdirSync(path.join(run, 'tables')), ['walk-desk-1.json']);
 });
 
 test('the papers that somebody of the run gave stay with the ways: the guard gives them again when it walks there', (t) => {

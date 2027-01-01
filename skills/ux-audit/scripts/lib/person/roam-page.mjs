@@ -157,13 +157,13 @@ export function lookPage(phone) {
 }
 
 /** In the tool: a few pages in one go, so that the tool is not started for each. It stops in time, and says what it did. */
-export async function visits(page, order, { visit, lookPage }) {
+export async function visits(page, order, { visit, ...fns }) {
   const done = [];
   const until = Date.now() + order.lasts;
   for (const [i, url] of order.urls.entries()) {
     if (i && Date.now() + 2000 > until) break;
     const most = Math.max(1000, Math.min(10000, until - Date.now()));
-    const got = await visit(page, { url, sizes: order.sizes, most, shot: `${order.shot}-${i}` }, { lookPage });
+    const got = await visit(page, { url, sizes: order.sizes, most, shot: `${order.shot}-${i}` }, fns);
     /* a page that had less than its ten seconds is not called stuck: it waits for the next go */
     if (most < 10000 && (got.failed || got.looks?.[0].waiting || got.looks?.[0].empty)) break;
     done.push(got);
@@ -172,7 +172,7 @@ export async function visits(page, order, { visit, lookPage }) {
 }
 
 /** One page, opened in a tab of its own beside the member's, which is not touched. */
-export async function visit(page, order, { lookPage }) {
+export async function visit(page, order, { lookPage, controlsHere, hideSecret }) {
   const context = page.context();
   let walk = context.__uxRoam;
   if (!walk || walk.tab.isClosed()) {
@@ -219,6 +219,9 @@ export async function visit(page, order, { lookPage }) {
   const took = Math.max(0, Date.now() - started - 250);
   await tab.evaluate(() => { for (const img of document.querySelectorAll('img[loading="lazy"]')) img.loading = 'eager'; }).catch(() => {});
   const looks = [];
+  /* what can be used on it, for the list of what nobody did. One that shows a secret back is left out */
+  let controls = null;
+  const secrets = context.__ux?.secrets ?? [], open = (v) => typeof v !== 'string' || secrets.every((s) => hideSecret(v, s) === v);
   /* a picture of it while it stands here: of the first size, and of the phone where the page moves sideways there. It is kept only for a sign that is new */
   const shots = {};
   const shoot = (name) => tab.screenshot({ path: `${order.shot}-${name}.png`, type: 'png', scale: 'css', timeout: 4000, style: 'html,body{overflow-x:clip!important}' }).then(() => { shots[name] = `${order.shot}-${name}.png`; }, () => {});
@@ -229,7 +232,10 @@ export async function visit(page, order, { lookPage }) {
     /* a page that waits is asked again before it is called stuck */
     while (!i && (look.waiting || look.empty) && Date.now() - started < order.most) { await tab.waitForTimeout(700); look = await tab.evaluate(lookPage, phone); }
     looks.push(look);
-    if (!i) await shoot('first');
+    if (!i) {
+      await shoot('first');
+      if (controlsHere && (response?.status() ?? 200) < 400) controls = await tab.evaluate(controlsHere).then((all) => ({ ...all, controls: all.controls.filter((c) => Object.values(c).flat().every(open)) }), () => null);
+    }
     if (look.sideways) await shoot('wide');
   }
   const broken = [];
@@ -237,7 +243,7 @@ export async function visit(page, order, { lookPage }) {
     const fine = await tab.evaluate((s) => { const img = [...document.images].find((i) => (i.currentSrc || i.src) === s); return img ? img.decode().then(() => true, () => false) : true; }, src).catch(() => true);
     if (!fine) broken.push(src);
   }
-  return { url: tab.url(), shots, status: response?.status() ?? 200, took, looks, bad: walk.bad.slice(0, 50), errors: walk.errors.slice(0, 10), broken };
+  return { url: tab.url(), controls, shots, status: response?.status() ?? 200, took, looks, bad: walk.bad.slice(0, 50), errors: walk.errors.slice(0, 10), broken };
 }
 
 /** The tab goes, and what was heard of it goes with it: the member's next look tells of the member's page alone. */

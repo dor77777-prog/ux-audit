@@ -2,22 +2,23 @@
 // record-page.mjs, and how it is judged in probe.mjs and trace.mjs. Everything is written into RUN/tables/ after each step, so that a command that was stopped is gone on with.
 import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { todayOf } from '../clock/record.mjs';
 import { canTry, digest, judge, kindOf, mayStandOnce, modeOf, moved, nameField, tagged, toTry, typedWith, whereSeen } from './probe.mjs';
 import { folder, readJson, writeJson } from './store.mjs';
 import { left } from './tool.mjs';
 import { holdPlaces, movedSince, said } from './trace.mjs';
 
-const fileOf = (run, command, member, n) => join(folder(run, 'tables'), `${command}-${member}-${n}.json`);
+export const fileOf = (run, command, member, n) => join(folder(run, 'tables'), `${command}-${member}-${n}.json`);
 /** The table of this command: a new one, or the one that is gone on with. */
-function tableOf(o, who, refuse, number = o.more) {
+export function tableOf(o, who, refuse, number = o.more) {
   if (number) return readJson(fileOf(who.run, o.command, who.member, number)) ?? refuse(`there is no table ${number}: RUN/tables/${o.command}-${who.member}-${number}.json`);
   const there = readdirSync(folder(who.run, 'tables')).map((f) => new RegExp(`^${o.command}-${who.member}-(\\d+)\\.json$`).exec(f)?.[1]).filter(Boolean).map(Number);
   return { command: o.command, member: who.member, where: '', at: new Date().toISOString(), steps: 0, differs: [], look: [], number: Math.max(0, ...there) + 1 };
 }
 /** The address as it is said in a table: without the place itself. */
-const wayOf = (url) => { try { const at = new URL(url); return `${at.pathname}${at.search}${at.hash}`; } catch { return String(url); } };
-const quoted = (text) => `"${text}"`;
-const short = (text, most = 90) => { const one = String(text ?? '').replace(/\s+/g, ' ').trim(); return one.length > most ? `${one.slice(0, most)}…` : one; };
+export const wayOf = (url) => { try { const at = new URL(url); return `${at.pathname}${at.search}${at.hash}`; } catch { return String(url); } };
+export const quoted = (text) => `"${text}"`;
+export const short = (text, most = 90) => { const one = String(text ?? '').replace(/\s+/g, ' ').trim(); return one.length > most ? `${one.slice(0, most)}…` : one; };
 
 /** One form, one other value at a time. `tools`: what hands.mjs gives: `perform`, `keep` (the record), `refuse`, and the folder of this browser. */
 export async function probe(o, who, { perform, keep, refuse, work }) {
@@ -146,7 +147,7 @@ export async function probe(o, who, { perform, keep, refuse, work }) {
   }
   if (t.mode === 'makes') await asBefore();
   t.took += Date.now() - started;
-  const judged = judge({ mode: t.mode, base: t.base, fields: t.fields, steps: t.tries.filter((s) => !s.not), twice: t.twice, once: t.once, how: { address: t.address, open: t.open, send: t.send } });
+  const judged = judge({ mode: t.mode, base: t.base, fields: t.fields, steps: t.tries.filter((s) => !s.not), twice: t.twice, once: t.once, how: { address: t.address, open: t.open, send: t.send }, today: todayOf(who.run, 0, who.origins) });
   /* the pictures of what is told go into the run, under the number of their step */
   const taken = ({ shot, ...line }) => {
     /* where what was made stood on the screen as soon as it was sent, there is no second picture */
@@ -159,13 +160,13 @@ export async function probe(o, who, { perform, keep, refuse, work }) {
   const rows = t.tries.map((s) => (s.not ? { key: s.key, name: s.name, typed: s.typed, held: s.held ?? '', came: 'not sent', why: s.not } : judged.rows.shift()));
   Object.assign(t, { rows, unseen: judged.unseen, differs: judged.differs.map(taken), look: judged.look.map(taken), done: over });
   save();
-  return inWords(t, who, file, [...told]);
+  return inWords(t, who, [...told]);
 }
 
-function inWords(t, who, file, told) {
+function inWords(t, who, told) {
   const { base } = t, tried = new Set(t.rows.map((r) => r.key)).size, out = [];
   const secret = t.fields.filter((f) => !canTry(f)).map((f) => f.key);
-  out.push(`probe ${t.number} of ${who.member}: ${file}`);
+  out.push(`probe ${t.number} of ${who.member}: RUN/tables/probe-${who.member}-${t.number}.json`);
   out.push(`"${t.send}" at ${t.address}, a form that ${t.mode === 'makes' ? 'makes a record' : t.unseen ? 'stands as at first whatever is sent' : 'changes a record'}. ${t.rows.length} of ${t.plan.length} values in ${tried} fields, ${Math.round(t.took / 1000)} seconds`);
   out.push(`as it was it went through: ${base.answers.filter((a) => a.method !== 'GET').map((a) => `${a.method} ${a.path} ${a.status}`).join(', ') || 'nothing was sent to the server'}, then ${base.landed}${base.said.length ? `, "${short(base.said[0].text, 60)}"` : ''}`);
   if (t.once) out.push(`a second one alike is refused, so each has its own ${t.once.join(', ')}`);
@@ -184,9 +185,9 @@ function inWords(t, who, file, told) {
   return finish(t, out, told, who);
 }
 /* the picture that the member had before is not what stands there any more */
-const lookFirst = (member) => `the page was opened anew since the last picture. Before the next act: look ${member}`;
+export const lookFirst = (member) => `the page was opened anew since the last picture. Before the next act: look ${member}`;
 /** The lines that differ and those that are only worth a look, as they are printed. */
-function linesInWords(t, who) {
+export function linesInWords(t, who) {
   const line = (l, whole) => [`${l.n} ${l.says}`, ...(whole ? [`   steps: ${short(l.steps.join(' -> '), 420)}`] : []), ...(l.picture ? [`   picture: ${join(who.run, l.picture)}`] : [])];
   const out = [t.differs.length ? 'It differs. Try each once by hand:' : 'Nothing differs.', ...t.differs.slice(0, 10).flatMap((l) => line(l, true))], weak = t.look.slice(0, 8);
   if (t.differs.length > 10) out.push(`and ${t.differs.length - 10} more in the file`);
@@ -259,7 +260,7 @@ export async function trace(o, run, { as, away, refuse }) {
   Object.assign(t, { differs: pictured(lines('differs'), 'D'), look: pictured(lines('look'), 'L'), ...(since ? { since: since.told, stands: stands.map((n) => `trace-${o.member}-${t.again}:${n}`) } : {}) });
   for (const p of t.places) delete p.stood;
   save();
-  const out = [`trace ${t.number} of ${o.member}: ${file}`, `"${t.words}" at ${t.places.length} of ${wanted.length} addresses${t.as.length > 1 ? `, as ${t.as.join(', ')}` : ''}, ${Math.round(t.took / 1000)} seconds. Nothing was pressed`];
+  const out = [`trace ${t.number} of ${o.member}: RUN/tables/trace-${o.member}-${t.number}.json`, `"${t.words}" at ${t.places.length} of ${wanted.length} addresses${t.as.length > 1 ? `, as ${t.as.join(', ')}` : ''}, ${Math.round(t.took / 1000)} seconds. Nothing was pressed`];
   if (since) {
     out.push('', since.told.length ? `different since trace ${t.again}:` : `nothing is different since trace ${t.again}`, ...since.told.slice(0, 50).map((x) => `  ${short(x, 240)}`));
     if (since.stood.length) out.push(`as it was: ${since.stood.slice(0, 12).join('; ')}`);

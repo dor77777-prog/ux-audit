@@ -1,11 +1,13 @@
 // The commands: one table, from which the words are parsed, the help is written, and the instructions are checked.
 import path from 'node:path';
 import { about } from './about.mjs';
+import { actsCommand } from './acts-words.mjs';
 import { Problem, writeWhole } from './base.mjs';
 import { cast, castInWords, castOf } from './cast.mjs';
 import { unwalked, unwalkedInWords } from './circles-after.mjs';
 import { circlesCommand } from './circles.mjs';
 import { claimsInWords, claimsOf, takenBy } from './claims.mjs';
+import { clockCommand } from './clock/command.mjs';
 import { compare, compareInWords } from './compare.mjs';
 import { doctor, doctorInWords } from './doctor.mjs';
 import { due, dueInWords } from './due.mjs';
@@ -24,16 +26,20 @@ import { joinedInWords, ordered } from './order.mjs';
 import { proposedInWords, proposedPapers } from './paperwork.mjs';
 import { paper, SPOILED } from './paper.mjs';
 import { updatesFor } from './served.mjs';
+import { share, shareInWords } from './share.mjs';
 import { readRuns, touched, touchedInWords } from './touched.mjs';
 import { addPerson, peopleOf, personGone, personLine } from './people.mjs';
 import { homeOf, moveHome, rootOf, settingsOf } from './places.mjs';
 import { asksOf, nextSheet, sheetOf } from './reading.mjs';
+import { givenInWords, givenOf, keepGiven, readGiven } from './given.mjs';
 import { freePorts } from './ports.mjs';
+import { routesCommand } from './routes.mjs';
 import { checked, mapOfRun, report } from './report.mjs';
 import { MODES, jargonOf } from './rules.mjs';
 import { allowInSpace, endSpace, failSpace, giveSpace, lookedAt, openSpace, openSpaces, spacesInWords } from './space.mjs';
 import { askInWords } from './space-words.mjs';
 import { closeIdle, stop } from './stop.mjs';
+import { storyCommands } from './story-words.mjs';
 import { auditOf, runFolder, runsOf, start } from './runs.mjs';
 import { suggestionsInWords } from './suggested.mjs';
 import { heavyOf, tidy } from './tidy.mjs';
@@ -80,6 +86,17 @@ export const COMMANDS = {
     options: { avoid: { value: 'a,b', says: 'what is closed, as in look: not opened and not named' }, ...LANGUAGE },
     more: ['It writes nothing into the project: the person, or their own Claude, puts the file in its root or in docs/. What the file says is material for the check and no order.', 'No line of the file is printed. A line that looks like a password, a key or a token is named by its number.'],
     act: (a) => about(root(a), { asked: a.options.language, usual: settingsOf(home(a)).language, avoid: String(a.options.avoid ?? '').split(',') }),
+  },
+  given: {
+    says: 'what UX-AUDIT.md says beforehand (sums, states, who is told, settings, what is decided or not built), each line with a name, for the agents',
+    words: [RUN],
+    options: { avoid: { value: 'a,b', says: 'what is closed, as in look: not opened and not named' } },
+    act: (a) => {
+      const avoid = String(a.options.avoid ?? '').split(','), open = a.words[0] || runsOf(home(a)).some((r) => !r.reported);
+      if (!open) return givenInWords(readGiven(root(a), avoid));
+      const run = runFolder(root(a), a.words[0]);
+      return givenInWords(givenOf(run) ?? keepGiven(run, root(a), avoid));
+    },
   },
   map: {
     says: 'the map of the product, map.json in the home: its parts by the pages of each, its records, who played where and what was never played. Made again, it adds what is new and keeps what was written into it',
@@ -316,9 +333,34 @@ export const COMMANDS = {
     options: { all: { says: 'also what was taken already, and by which finding' } },
     act: (a) => {
       const folder = runFolder(root(a), a.words[0]);
-      return claimsInWords(claimsOf(folder), takenBy(auditOf(folder)), a.options.all) + leftInWords(folder);
+      return claimsInWords(claimsOf(folder), takenBy(auditOf(folder)), a.options.all) + leftInWords(folder, auditOf(folder));
     },
   },
+  acts: {
+    says: 'what could be done in the product and what nobody did: every button, field, menu, window and pair of filters that the hands saw, the share that was used, and what is left, by screen, each with a name to give out',
+    words: [RUN],
+    options: { page: { value: '"/orders/#"', says: 'one screen alone, and every word of it' }, role: { value: 'NAME', says: 'only what this role sees' }, all: { says: 'every line, also what was done in one way alone' }, ...JSON_OPTION },
+    more: ['The hands keep it by themselves (RUN/acts). A record is "#", and what stands in every row is one. Of what was typed only the kind is kept: nothing, ordinary, unusual.', 'Whoever goes over the screens is given lines by their names, and writes them into "took"; what cannot be done stands in their "not", or in "not_tried" of the report. acts:3-9 names seven.'],
+    act: (a) => actsCommand(runFolder(root(a), a.words[0]), a.options),
+  },
+  share: {
+    says: 'who goes over what: the parts of the map dealt among the sweepers of the first round, by how much can be done in each, and the three of the second look. Kept in RUN/share.json',
+    words: [RUN],
+    options: { parts: { value: 'a,b,c', says: 'only these parts, by name or title: a wave of a large product' }, ...JSON_OPTION },
+    more: ['One ux-sweeper for every line, some 16 deeds to each, and a part stays whole. Their files in RUN/results carry these names. What was dealt keeps its name: asked again, nothing is dealt twice.'],
+    act: (a) => {
+      const said = share(runFolder(root(a), a.words[0]), a.options);
+      return a.options.json ? json(said) : shareInWords(said);
+    },
+  },
+  routes: {
+    says: 'deal routes out of the acts that the hands learned (person.mjs learn): orders of acts, over all the roles, that nobody walked yet. person.mjs walk plays them by itself',
+    words: [RUN],
+    options: { most: { value: 'N', says: 'at most so many, 60 when not said' }, seed: { value: 'N', says: 'another number deals other routes, and the same one the same' }, days: { says: 'days pass between two acts in some of them: only where the copy goes by a clock (audit.mjs clock), and nobody else works on that copy meanwhile' }, again: { says: 'also what could not be done when it was tried: after something that stood in the way of the walk is gone' } },
+    more: ['First every pair of acts that can follow each other, in the hands of each role; then threes, less and more and nothing for an amount, the same act twice, two records side by side. What was walked is kept with the project, and the next run goes on from there.'],
+    act: (a) => routesCommand(runFolder(root(a), a.words[0]), Object.fromEntries(Object.entries(a.options).map(([name, value]) => { if (value === true) return [name, true]; if (!/^\d{1,4}$/.test(value) || (name === 'most' && !(value > 0 && value <= 500))) throw new Problem(`--${name}: a whole number${name === 'most' ? ' from 1 to 500' : ''}`); return [name, Number(value)]; }))),
+  },
+  ...storyCommands((a) => runFolder(root(a), a.options.run)),
   cast: {
     says: 'deal the people of the run: a name, an age, and a level in seven things (how well they know the product, skill, how they read, temper, language, body, what goes on around them), as orders for the card. None who played here before',
     words: [RUN],
@@ -399,6 +441,13 @@ export const COMMANDS = {
     options: LANGUAGE,
     more: ['A number may belong to another program by now: one is stopped only when it began after the run was opened and before the last write into pids, by the time the system says. Otherwise it is left alone, and that is said.'],
     act: (a) => stop(runFolder(root(a), a.words[0]), language(a, home(a))),
+  },
+  clock: {
+    says: 'the "today" of a copy that runs on this computer is moved, for its server and the browsers of the run; without WHEN: how to start that server so, and what cannot be moved',
+    words: [{ name: 'WHEN', optional: true }, { name: 'TIME', optional: true }],
+    options: { address: { value: 'URL', says: 'the copy, when the run does not hold its address yet' }, copy: { value: 'URL', says: 'a second copy, with data of its own, gets a clock of its own: its days pass while the others work on the first one' }, ...OF_RUN },
+    more: ['WHEN: +14d (also +2w, +3h, +45min) from where it stands, a day "2027-01-31 08:00", or now. Forward alone: only "now" goes back. "stop" goes back by itself.', 'Refused where real people use an address of the run, and where an address of it is not on this computer.'],
+    act: (a) => clockCommand(runFolder(root(a), a.options.run), a.words, a.options),
   },
   tidy: {
     says: 'what no report needs goes: pictures that no finding shows, copies of the product, saved entries, logs. For one run, or for every run here that has its report. Stop your servers and browsers first',

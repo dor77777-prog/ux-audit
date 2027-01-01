@@ -131,6 +131,7 @@ test('what a sweeper wrote that it did is not lost on the way to the report', (t
     mkdirSync(path.join(run, 'results'), { recursive: true });
     writeFileSync(path.join(run, 'results', 'sweep-1.json'), JSON.stringify({ round: [{ screen: 'כרטיס קריאה', did, tried: { sight: 'ok' } }], claims: [] }));
   };
+  b.tool('share', run, '--parts', 'orders');
   wrote(['orders.cancel']);
   b.fill(run, data({}, ['orders.fix'], []));
   assert.match(b.refused('check', run), /round: .*sweep-1.*orders\.cancel/);

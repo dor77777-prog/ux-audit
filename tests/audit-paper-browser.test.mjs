@@ -15,8 +15,9 @@ const isPng = (file) => head(file).toString('hex') === '89504e470d0a1a0a';
 const isJpg = (file) => head(file, 3).toString('hex') === 'ffd8ff';
 /* a reader that is not ours, where this computer has one: null where it has none */
 const poppler = (program, ...args) => { const said = spawnSync(program, args, { encoding: 'utf8' }); return said.error ? null : { ok: said.status === 0, out: `${said.stdout}${said.stderr}` }; };
-/* in the order in which it was drawn, and with no spaces: letters that lie on a slant are read one by one */
-const textOf = (file) => { const said = poppler('pdftotext', '-raw', file, '-'); return said && { ...said, out: said.out.replace(/\s+/g, '') }; };
+/* in the order in which it was drawn, and with no spaces: letters that lie on a slant are read one by one.
+   The encoding is named: the reader that comes with git on Windows writes Latin1 by itself, and leaves every Hebrew letter out */
+const textOf = (file) => { const said = poppler('pdftotext', '-enc', 'UTF-8', '-raw', file, '-'); return said && { ...said, out: said.out.replace(/\s+/g, '') }; };
 /** How light a picture is, on the average. */
 const light = (file) => { const { data } = decode(readFileSync(file)); let sum = 0; for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2]; return sum / (data.length / 4) / 3; };
 const sizeOf = (file) => { const bytes = readFileSync(file); return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }; };

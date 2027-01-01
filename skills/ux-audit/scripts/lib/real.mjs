@@ -2,18 +2,23 @@
 import path from 'node:path';
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { readJson } from './base.mjs';
+import { isHere, placesOf, realBefore } from './word.mjs';
 
-/** This computer. Everything else is real, until somebody said that it is a place for trying. */
-export const isHere = (origin) => /^https?:\/\/(localhost|[\w-]+\.localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i.test(origin);
+export { isHere, placesOf };
 
-/** What run.json keeps of each address: { is: 'trial'|'real', says, may: ['POST /api/calls'], mark, ours: ['050-0000417'], fields: ['mode', 'status=2'], people: ['workerId=5'], reads: ['POST /calls/data'] } */
-export const placesOf = (run) => readJson(path.join(run, 'run.json'), {}).places ?? {};
+/**
+ * As the run itself says it, which is what its report is held to. One address of the run is real: another one of which nothing was said may be what stands behind
+ * it, also on this computer.
+ */
+const isCalledTrial = (places, origin) => places[origin]?.is === 'trial' || (!places[origin]?.is && isHere(origin) && !Object.values(places).some((p) => p?.is === 'real'));
+
+/** And as things stand now: an address of this computer that was said to be real in another run of the project is real here too, until somebody says otherwise. */
+const isForTrying = (run, places, origin) => isCalledTrial(places, origin) && !realBefore(run, origin);
 
 /** How much may go out to one address: `trial` everything, `look` what reads, fills a basket and comes in, `own` also records of the check itself. */
 export function levelOf(run, origin) {
   const places = placesOf(run), said = places[origin] ?? {};
-  // one address of the run is real: another one of which nothing was said may be what stands behind it, also on this computer
-  if (said.is === 'trial' || (!said.is && isHere(origin) && !Object.values(places).some((p) => p.is === 'real'))) return { level: 'trial' };
+  if (isForTrying(run, places, origin)) return { level: 'trial' };
   const reads = said.reads?.length ? { reads: said.reads } : {}, space = spaceAt(run, origin);
   if (space) { const taken = takenOf(run, origin), ours = [...(said.ours ?? placesOf(run)[space.home]?.ours ?? []), ...(space.given?.contacts ?? [])].filter((v) => !taken.includes(v)); return { level: 'space', space, ...(ours.length ? { ours } : {}), ...reads }; }
   if (!said.may?.length || !said.mark) return { level: 'look', ...reads };
@@ -23,12 +28,24 @@ export function levelOf(run, origin) {
   return { level: 'own', may: said.may, mark: said.mark, ...(left ? { nameless: left } : {}), ...(ours.length ? { ours } : {}), ...(said.fields?.length ? { fields: said.fields } : {}), ...(said.people?.length ? { people: said.people } : {}), ...(made ? { madeAt: 0 } : {}), ...reads, ...firstsOf(run, origin, said.stays) };
 }
 
+/**
+ * What became of the places since somebody came in there, or null while they stand as they did. `open`: those that were for trying then, and all the others were
+ * real. 'gone': there is no run.json where it was. 'real': one that was for trying is real now. 'trial': one that was real counts as one for trying now,
+ * because somebody said so, or because the word was lost. Their browser was set up for what stood then, so in each of these they come in anew.
+ */
+export function movedFrom({ run, origins, open = [] }) {
+  if (!existsSync(path.join(run, 'run.json'))) return { how: 'gone' };
+  const places = placesOf(run), now = origins.filter((origin) => isForTrying(run, places, origin));
+  const real = open.find((origin) => !now.includes(origin)), trial = now.find((origin) => !open.includes(origin));
+  return real ? { how: 'real', origin: real } : trial ? { how: 'trial', origin: trial, said: places[trial]?.is === 'trial' } : null;
+}
+
 /** How a business of the check ended for this run, or null: closed, left there, never opened, given back, or kept open for the round after each update (kept.mjs). */
 export const endOfSpace = (space) => ['gone', 'stays', 'failed', 'returned', 'kept'].find((k) => space[k]) ?? null;
 
 /** An address of this computer that counts as real only because another one of the run is, in words: it may be the check's own copy. */
 export function copyInWords(run, origins) {
-  const places = placesOf(run), at = origins.filter((o) => isHere(o) && !places[o]?.is && levelOf(run, o).level === 'look');
+  const places = placesOf(run), at = origins.filter((o) => isHere(o) && !places[o]?.is && levelOf(run, o).level === 'look' && !realBefore(run, o));
   return at.length ? `${at.join(', ')} is on this computer and nothing was said of it, so it counts as real beside the real one. If it is a copy of the check's own, whoever leads this check says so: ${at.map((o) => `audit.mjs place ${o} --is trial --says "…"`).join(', ')}` : null;
 }
 
@@ -193,11 +210,14 @@ function standOf(run, origin, eyes) {
 /** The numbers of the check at one address: of the records that it made and did not erase, and of what came into being in them. */
 export const ownOf = (run, origin, eyes) => standOf(run, origin, eyes).filter((m) => !m.gone);
 
-/** What may go out to each address now, with the records that this check made there and that are still there. `left`: those that were erased; one of them that is shown again is still ours. */
-export function standing(run, origins, { window, eyes } = {}) {
+/**
+ * What may go out to each address now, with the records that this check made there and that are still there. `left`: those that were erased; one of them that is
+ * shown again is still ours. `open`, for somebody who is in: the addresses that were for trying when they came in. Another one never becomes one for them.
+ */
+export function standing(run, origins, { window, eyes, open } = {}) {
   return Object.fromEntries(origins.map((origin) => {
-    const all = standOf(run, origin, eyes), left = all.filter((m) => m.gone);
-    return [origin, { ...levelOf(run, origin), ...(window ? { window } : {}), mine: all.filter((m) => !m.gone), ...(left.length ? { left } : {}) }];
+    const all = standOf(run, origin, eyes), left = all.filter((m) => m.gone), now = levelOf(run, origin);
+    return [origin, { ...(now.level === 'trial' && open && !open.includes(origin) ? { level: 'look' } : now), ...(window ? { window } : {}), mine: all.filter((m) => !m.gone), ...(left.length ? { left } : {}) }];
   }));
 }
 
@@ -232,10 +252,10 @@ const sessionsOf = (run) => recordsOf(run).flatMap((r) => r.sessions ?? []);
 /** Every address of the run: those that were said, and those that somebody was let into. */
 export const addressesOf = (run) => [...new Set([...Object.keys(placesOf(run)), ...sessionsOf(run).flatMap((s) => s.origins ?? [])])];
 
-/** Those of them where real people are. */
-export const realOf = (run) => addressesOf(run).filter((origin) => levelOf(run, origin).level !== 'trial');
+/** Those of them where real people are, by the words of the run itself: what another run said later changes nothing in what this one did. */
+export const realOf = (run) => { const places = placesOf(run); return addressesOf(run).filter((origin) => !isCalledTrial(places, origin)); };
 
-export const signedInReal = (run) => sessionsOf(run).some((s) => s.signedIn && (s.origins ?? []).some((o) => levelOf(run, o).level !== 'trial'));
+export const signedInReal = (run) => { const places = placesOf(run); return sessionsOf(run).some((s) => s.signedIn && (s.origins ?? []).some((o) => !isCalledTrial(places, o))); };
 
 /** Adds what a page sent to the count of one person. One name may stand twice: what was held before it was opened, and what went out after. */
 export function countSent(sent, rows) {

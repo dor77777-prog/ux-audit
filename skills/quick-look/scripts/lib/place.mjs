@@ -4,7 +4,9 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { Problem, isObject, readJson } from '../../../ux-audit/scripts/lib/base.mjs';
+import { homeOf, rootOf } from '../../../ux-audit/scripts/lib/places.mjs';
 import { isHere } from '../../../ux-audit/scripts/lib/real.mjs';
+import { realIn, saidIn } from '../../../ux-audit/scripts/lib/word.mjs';
 
 const FIELDS = ['address', 'again', 'also', 'project', 'avoid', 'trial', 'real', 'roles', 'pages', 'languages'];
 /** What a way in is made of. `into` is the name of a field, as it is read on the screen. */
@@ -57,12 +59,14 @@ export function readPlace(file) {
     if (typeof l?.name !== 'string') bad('languages: a list of { name, locale, in }');
     return { ...l, in: l.in ? stepsOf(l.in, l.name) : [] };
   });
-  const isTrial = (origin) => !said.real && (isHere(origin) || !!said.trial);
+  // what a check of this project said of an address of this computer holds here too, whatever this file says: only "audit.mjs place" takes it back
+  const home = origins.some(isHere) ? homeOf(rootOf(project ?? process.cwd())) : null, word = origins.map((o) => realIn(home, o)).find(Boolean), real = said.real ?? (word && `${word.origin}: real people use it, as was ${saidIn(word)}`);
+  const isTrial = (origin) => !real && (isHere(origin) || !!said.trial);
   return {
     address, again, also, origins, project, avoid: [].concat(said.avoid ?? []), pages: [].concat(said.pages ?? []), languages,
     roles: [...roles, { name: 'nobody' }],
-    trial: all.every((a) => isTrial(new URL(a).origin)),
+    trial: all.every((a) => isTrial(new URL(a).origin)), ...(word ? { word: real } : {}),
     /* as run.json keeps it, for whoever judges what may go out. What belongs to it from outside is only read */
-    places: Object.fromEntries(origins.map((o) => [o, { is: isTrial(o) && (isHere(o) || all.some((a) => new URL(a).origin === o)) ? 'trial' : 'real', says: said.real ?? said.trial ?? (isHere(o) ? 'it stands on this computer' : 'nobody said that it is for trying') }])),
+    places: Object.fromEntries(origins.map((o) => [o, { is: isTrial(o) && (isHere(o) || all.some((a) => new URL(a).origin === o)) ? 'trial' : 'real', says: real ?? said.trial ?? (isHere(o) ? 'it stands on this computer' : 'nobody said that it is for trying') }])),
   };
 }

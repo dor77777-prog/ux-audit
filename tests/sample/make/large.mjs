@@ -16,6 +16,7 @@ export function large() {
     id: `U${i + 1}`, title: `מה שנכתב ב${PARTS[i % 30]} לא מגיע ל${ROLES[(i + 5) % 12]}`, kind: KINDS[i % 8], priority: WEIGHTS[i % 8], state: 'new', area: PARTS[i < 30 ? i : 0], // eleven of them in the first part, as it happens in life
    
     who: ROLES[i % 12], where: `${PARTS[i % 30]}, כרטיס`, happened: 'נשמר, ומי שמחכה לזה לא ידע.', impact: 'מתקשרים לשאול.', proof: 'seen', repeated: '2 מתוך 2, בודק אחר', no_picture: 'הכיתוב "נשמר" ותו לא', fix: 'להראות את זה במסך הבית שלו.', check: 'רושמים, והאחר רואה בלי לחפש.',
+    before: 'הכרטיס פתוח', expected: 'מי שמחכה רואה', rule: 'README, "מחכה לך"', kept: 'shown', harm: 'כל מי שמחכה, כל יום', apart: 'מסך אחר, ותיקון משלו',
   }));
   // three findings to a step, the heavy ones first, as somebody would who joined them
   const heavy = findings.filter((f) => f.priority !== 'P3').sort((a, b) => a.priority.localeCompare(b.priority)), next = {
@@ -40,7 +41,7 @@ export function large() {
         { every: 'month', what: 'לסגור את החודש: חיוב, ומי לא שילם', who: ['הנהלת חשבונות', 'קבלה'], played: ['WORK1-END', 'FLOW1-K'] }, { every: 'month', what: 'תזכורת לבן משפחה, שלושים יום אחרי החיוב', who: ['בת משפחה'], clock: true, not: 'רק השעון של השרת שולח אותה, ולא הזזנו אותו' },
         { every: 'year', what: 'להעביר את תעריפי השנה לשנה הבאה', who: ['מנהלת הרשת'], clock: true, played: ['FLOW1-A'], moved: 'עותק שהשרת שלו הופעל ב-1 בינואר' },
       ],
-      panel_not: 'דוגמה שנכתבה ביד', reading_not: 'דוגמה שנכתבה ביד',
+      panel_not: 'דוגמה שנכתבה ביד', story_not: 'דוגמה שנכתבה ביד', reading_not: 'דוגמה שנכתבה ביד',
       decisions: [], keep: [{ says: 'השמירה מהירה', proof: 'seen' }], pretended: ['הכניסה: בוחרים אדם מרשימה, בלי קוד', 'ההודעות למשפחות: נכתבות לתיקייה ולא יוצאות', 'הנתונים: מומצאים, ונמחקים כשהשרת נסגר'], boundaries: ['קורא מסך: לא נבדק'], lessons: [], next, real: [{ try: 'לתת לאחות חדשה להוסיף רגישות', watch: 'אם היא יודעת מי יראה את זה', findings: ['U1'] }],
     },
   };

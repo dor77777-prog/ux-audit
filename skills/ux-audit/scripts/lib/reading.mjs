@@ -2,14 +2,20 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { isObject, readJson } from './base.mjs';
+import { casesOf } from './cases.mjs';
 import { claimsOf } from './claims.mjs';
 import { stepsOf } from './order.mjs';
+import { STORY } from './story-words.mjs';
 
 /** What a run is asked for, kept in its run.json: one that was opened before a thing was asked for is not refused for the lack of it.
  * 2: read by somebody who did not write it. 3: one order over every finding, pictures that were held, what a sweeper left, the work of a month, what was not real.
  * 4: why what stands after the first ten steps can wait.
- * 5: a list against what belongs in it, two things together, and against what a list or a saved thing was held that is called fine; where the map has papers or the run has a circles.json: the circles, what was expected of each, the papers, and why the rest was not carried to its end. */
-export const ASKS = 5;
+ * 5: a list against what belongs in it, two things together, and against what a list or a saved thing was held that is called fine; where the map has papers or the run has a circles.json: the circles, what was expected of each, the papers, and why the rest was not carried to its end.
+ * 6: what can be done on the screens and nobody did, where the hands kept it (RUN/acts).
+ * 7: each case of a finding that joins several notes.
+ * 8: a record followed over several days and roles, with an account of what is owed in it; what the project said beforehand (RUN/given.json); the facts by which a finding is mended, right in part, one cause in one finding.
+ * 9: the parts of the map dealt by "share" among those who go over the screens, and a row for each. */
+export const ASKS = 9;
 export const asksOf = (run) => readJson(path.join(run, 'run.json'), {}).asks ?? 1;
 
 /** What was written by those who hold the report against something, and not by those who saw the product. */
@@ -39,7 +45,7 @@ export function triedOf(run) {
     for (const claim of hand ? rows(data.claims) : []) {
       const count = countOf(claim.again);
       if (!count) continue;
-      const row = { by, id: `${by}:${claim.id}`, hand, came: count[0], of: count[1], what: text(claim.what) };
+      const row = { by, id: `${by}:${claim.id}`, hand, came: count[0], of: count[1], what: text(claim.what), holds: text(claim.holds), notSo: text(claim.not_so) };
       for (const note of hand === 'round' ? [row.id] : names(claim.of)) put(note, row);
     }
   }
@@ -95,7 +101,7 @@ export function unreadOf(run, data) {
   const answered = isObject(data.answered) ? data.answered : {}, stays = (key) => Boolean(text(answered[key])), or = (key, why = 'why it stays') => `, or "answered": {"${key}": "${why}"}`;
   const tried = triedOf(run), findings = rows(data.findings), left = rows(data.left_out);
   for (const f of findings) {
-    const checked = f.state === 'fixed' ? [] : triedIn(f, tried).filter((r) => r.hand === 'checker'), against = (r) => !r.came || (r.what && r.what !== 'product');
+    const checked = f.state === 'fixed' ? [] : triedIn(f, tried).filter((r) => r.hand === 'checker'), against = (r) => !r.came || (r.what && r.what !== 'product') || r.holds === 'no';
     if (checked.length && checked.every(against) && !stays(f.id)) out.push(`${f.id}: ${checked.map((r) => `${r.by} says ${r.came}/${r.of}, ${r.what}`).join('; ')}, and it stands as a finding. It goes into left_out${or(f.id)}`);
   }
   for (const s of rows(data.scenarios)) {
@@ -129,6 +135,11 @@ export function unreadOf(run, data) {
   return out;
 }
 
+/** The account of a story as the tool prints it. A name that is no story of the run is for "check" to say. */
+function accountOf(run, id) {
+  try { return STORY.show(run, [id]).split('\n').map((l) => `    ${l}`.trimEnd()); } catch { return []; }
+}
+
 /** The report laid beside its sources: {text, lines}, the lines of the report by their places. Nothing of the sources is cut. */
 function layOut(run, data) {
   const files = filesOf(run), said = new Map(claimsOf(run).claims.map((c) => [c.id, c.says])), tried = triedOf(run), out = [], lines = new Map();
@@ -158,6 +169,7 @@ function layOut(run, data) {
   for (const side of ['agree', 'split']) rows(data.group?.[side]).forEach((g, i) => { line(`group.${side}[${i}].says`, g.says); out.push(`  (said of ${names(g.who).join(', ')})`); });
   (Array.isArray(data.keep) ? data.keep : []).forEach((k, i) => line(`keep[${i}]`, k?.says ?? k));
   rows(data.handoffs).forEach((h, i) => { whole(`handoffs[${i}]`, h, ['what', 'sees', 'back', 'why']); out.push(`  (${text(h.from)} to ${text(h.to)}${names(h.between).length ? `, ${h.between.join(' to ')}` : ''}: ${text(h.result)}${names(h.findings).length ? `, ${h.findings.join(', ')}` : ''})`); });
+  rows(data.stories).forEach((s, i) => { whole(`stories[${i}]`, s, ['came']); out.push(...accountOf(run, s.id)); });
   stepsOf(data).forEach((s, i) => { whole(`next.order[${i}]`, s, ['title', 'why']); out.push(`  (this one mend is said to settle ${s.findings.join(', ')})`); });
   if (text(data.next?.until)) line('next.until', data.next.until);
   for (const when of ['now', 'decide', 'later']) names(data.next?.[when]).forEach((x, i) => line(`next.${when}[${i}]`, x));
@@ -167,7 +179,8 @@ function layOut(run, data) {
   const checks = new Map([...files].flatMap(([by, own]) => (by.startsWith('check') ? rows(own.claims).map((c) => [`${by}:${c.id}`, c]) : [])));
   for (const f of rows(data.findings)) {
     out.push(`### ${f.id} · ${text(f.priority)} · ${text(f.title)}`);
-    whole(f.id, f, ['where', 'happened', 'impact', 'fix', 'stays', 'elsewhere', 'repeated']);
+    whole(f.id, f, ['where', 'before', 'happened', 'expected', 'rule', 'kept', 'harm', 'not_so', 'impact', 'fix', 'stays', 'elsewhere', 'repeated']);
+    casesOf(f).forEach((c, i) => { line(`${f.id}.cases[${i}].says`, c.says); out.push(`  (made of ${names(c.of).join(', ')})`); });
     if (isObject(f.risk)) whole(`${f.id}.risk`, f.risk, ['touches', 'worse', 'so']);
     for (const r of triedIn(f, tried)) out.push(`  - tried again, ${r.id} ${r.came}/${r.of} ${r.what}`.trimEnd() + (checks.has(r.id) ? `: ${all(checks.get(r.id), ['id', 'again', 'what'])}` : ''));
     out.push(...names(f.from).map(note), '');

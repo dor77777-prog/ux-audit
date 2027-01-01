@@ -46,6 +46,8 @@ export function recordHere(words) {
   const labelOf = (el) => { const copy = el.labels?.[0]?.cloneNode(true); for (const x of copy?.querySelectorAll('input, select, textarea, button') ?? []) x.remove(); return tidy(copy?.textContent) || tidy(el.getAttribute('aria-label')); };
   const fields = all('input:not([type=hidden]):not([type=password]):not([type=submit]):not([type=button]):not([type=search]), select, textarea').filter((el) => shown(el) || el.type === 'checkbox'), inField = fields.some((el) => el.localName !== 'select' && has(el.value));
   const page = heading || (!rows.length && (loose.length > 0 || inField)), facts = {}, doubles = new Set();
+  /* the foot of the whole page speaks of the page: how long it took, which version it is */
+  const foot = (el) => { const f = el.closest('footer, [role=contentinfo]'); return !!f && !f.parentElement?.closest('article, aside, main, section, li, dialog, [role=dialog], [role=main]'); };
   const know = (name, value) => { const key = tidy(name).replace(/\s*[*:]+$/, ''); if (!key || key.length > 40 || !tidy(value)) return; if (facts[key] !== undefined && facts[key] !== tidy(value)) doubles.add(key); else facts[key] = tidy(value).slice(0, 200); };
   if (page) {
     for (const dt of all('dt').filter(shown)) { const dd = dt.nextElementSibling; if (dd?.matches('dd')) know(dt.innerText, textOf(dd)); }
@@ -55,7 +57,7 @@ export function recordHere(words) {
       if (!name || el.type === 'radio' || el.hasAttribute('data-ux-secret')) continue;
       if (el.localName === 'select') { know(name, el.selectedOptions[0]?.text); columns[name] ??= [...el.options].map((o) => tidy(o.text)).slice(0, 40); } else if (el.type !== 'checkbox') know(name, el.value);
     }
-    for (const el of all('p, li, div, span').filter((x) => shown(x) && !x.querySelector('input, select, textarea, p, li, div, table') && !x.closest('nav, table, dl, label'))) { const m = /^([^:]{2,30}):\s+(\S.{0,80})$/.exec(tidy(el.innerText)); if (m) know(m[1], m[2]); }
+    for (const el of all('p, li, div, span').filter((x) => shown(x) && !x.querySelector('input, select, textarea, p, li, div, table') && !x.closest('nav, table, dl, label') && !foot(x))) { const m = /^([^:]{2,30}):\s+(\S.{0,80})$/.exec(tidy(el.innerText)); if (m) know(m[1], m[2]); }
     /* a name that stands twice with two values is of things inside the record */
     for (const key of doubles) delete facts[key];
   }
@@ -95,6 +97,6 @@ export async function openRecord(tab, order, { ux, quiet, clean, unheard, record
   const frames = await Promise.all(tab.frames().slice(0, 10).map((frame) => quiet(frame.evaluate(recordHere, order.words), null)));
   const seen = frames.find((f) => f && (f.rows.length || f.page)) ?? frames[0] ?? { rows: [], facts: {}, columns: {}, lines: [], numbers: [], buttons: [], heading: '' };
   await Promise.all(tab.frames().map((frame) => quiet(frame.evaluate(markSecrets, { secrets: ux.secrets }))));
-  await quiet(tab.screenshot({ path: order.shot, scale: 'device', type: 'png', timeout: 8000, style: 'html,body{overflow-x:clip!important}', mask: tab.frames().map((f) => f.locator('[data-ux-secret]')) }));
+  if (order.shot) await quiet(tab.screenshot({ path: order.shot, scale: 'device', type: 'png', timeout: 8000, style: 'html,body{overflow-x:clip!important}', mask: tab.frames().map((f) => f.locator('[data-ux-secret]')) }));
   return { ...JSON.parse(clean(JSON.stringify(seen))), status: answer?.status() ?? (tab.url().startsWith('chrome-error:') ? 0 : 200), landed: tab.url() };
 }

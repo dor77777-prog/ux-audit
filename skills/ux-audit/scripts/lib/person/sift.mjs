@@ -1,17 +1,19 @@
 // `sift <member>`: a list held against itself. The table of the round is written after every part, so that a command that has no more time leaves what it did, and
 // the next one goes on from there. What is thought stands in sift-hold.mjs, and what is seen and pressed in sift-page.mjs.
+import { actsOf } from './signs.mjs';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { UsageError } from './args.mjs';
 import { fileOf, flatOf, headOf, hold, idOf, kindsOf, moved, nextVisits, say, settle, stepsInWords } from './sift-hold.mjs';
-import { readList, walkList } from './sift-page.mjs';
+import { itemsHere, readList, walkList } from './sift-page.mjs';
 import { folder, readJson, writeJson } from './store.mjs';
 import { left } from './tool.mjs';
 
 const refuse = (message) => { throw new UsageError(message); };
-const REAL = 'sift presses dozens of things one after the other, and real people use this place: there it is not done, and the filters are pressed one by one.';
+export const REAL = 'sift presses dozens of things one after the other, and real people use this place: there it is not done, and the filters are pressed one by one.';
 /* what is kept of a command's time for the last look and for writing it all down */
-const TO_END = 8000, PART = 13_000;
+const ACT = /^(new|add|create|edit|mark|download|print|share|copy|move|assign|merge|pay|send|save|חדש|הוסף|צור|ערוך|סמן|הורד|הדפס|שתף|העתק|העבר|שייך|שלם|שלח|שמור)(?![\p{L}])/iu;
+const TO_END = 8000, PART = 13_000, LANES = 3;
 const CEILING = { pages: 10, rows: 400 };
 
 const tableFolder = (run) => folder(run, 'tables');
@@ -24,7 +26,8 @@ const keep = (run, table) => { const head = headOf(table); writeJson(join(tableF
 function toReading(table, visit, got) {
   const find = (c) => got.choices.find((x) => x.how === c.how && x.words === c.words && x.group === c.group && (c.how !== 'select' || x.value === c.value)) ?? got.choices.find((x) => x.how === c.how && x.words === c.words && (x.label ?? '') === (c.label ?? ''));
   const on = [], counts = {}, stands = [];
-  for (const c of table.choices) { const there = find(c); if (there) stands.push(c.id); if (there?.on) on.push(c.id); if (there?.count !== undefined) counts[c.id] = there.count; }
+  for (const c of table.choices.filter((x) => x.how === 'menu')) { const there = got.menus?.find((m) => m.at === c.at); if (there) stands.push(c.id); if (there && there.words !== c.menu && there.words.includes(c.words)) on.push(c.id); }
+  for (const c of table.choices.filter((x) => x.how !== 'menu')) { const there = find(c); if (there) stands.push(c.id); if (there?.on) on.push(c.id); if (there?.count !== undefined) counts[c.id] = there.count; }
   const known = new Set(table.texts ?? []);
   return settle(table, { steps: visit.steps, ...(visit.anew ? { anew: true } : {}), url: got.url, pages: got.pages, whole: got.whole, stands, on, counts, around: got.around, says: got.texts.filter((t) => !known.has(t)).slice(0, 4), ...(got.gone ? { gone: got.gone } : {}), took: got.took });
 }
@@ -41,7 +44,7 @@ export async function sift(o, who, record, job, hands) {
   /** One part of a round in the browser. A window of the system that opens is closed with "cancel", and what led to it is left alone. */
   const walk = async (order) => {
     if (real()) refuse(REAL);
-    const time = Math.min(PART, left() - TO_END), answer = await inBrowser(who, `async page => (${walkList})(page, ${JSON.stringify({ time, ceiling: CEILING, quiet: 160, ...order })}, { readList: ${readList} })`, { timeout: Math.max(1000, Math.min(time + 9000, left() - 3000)) });
+    const time = Math.min(order.lanes > 1 ? 2 * PART : PART, left() - TO_END), answer = await inBrowser(who, `async page => (${walkList})(page, ${JSON.stringify({ time, ceiling: CEILING, quiet: 160, ...order })}, { readList: ${readList}, itemsHere: ${itemsHere} })`, { timeout: Math.max(1000, Math.min(time + 9000, left() - 3000)) });
     try { if (!answer.failed) return JSON.parse(answer.out); } catch { /* said below */ }
     const dialog = answer.late ? null : await dismiss();
     /* what was read before it opened, and at which step it did */
@@ -59,8 +62,13 @@ export async function sift(o, who, record, job, hands) {
     if (!first.found) refuse(o.rows ? `there is no list on this page in which a row holds "${o.rows}"` : 'no list was found on this page: nothing on it is a table, a list, or boxes that repeat. Go to the page of the list first, or say --rows "words of one row"');
     if (opened === false) refuse('the address of this page, opened by itself, does not bring this list back, and sift comes back to it before each step. Nothing was pressed: try this list by hand, and what a refresh does to it first');
     const found = first.search === undefined ? undefined : o.search;
+    /* what stands in menus that are built when they are opened. One that holds an act is no filter, and is not opened again */
+    if (first.menus?.length && left() > TO_END + 6000) {
+      const { menus = [] } = await walk({ menus: true, base: new URL(first.url, who.origins.find((at) => at === new URL(who.asked?.address ?? who.origins[0]).origin) ?? who.origins[0]).href, ask: { trail: first.trail, tag: first.tag, tokens: first.tokens, sign: first.sign, others: first.others } });
+      for (const m of menus) if (m.items.length > 1 && !m.items.some((i) => actsOf({ words: i.words, url: 'http://x/' }) || ACT.test(i.words))) for (const i of m.items) first.choices.push({ how: 'menu', group: `menu ${m.at}`, at: m.at, menu: m.words, label: m.words, words: i.words, on: i.on, folded: true });
+    }
     const table = {
-      member: o.member, n: nextNumber(who.run, o.member), at: new Date().toISOString(), address: first.url, most: o.most, ...kindsOf(first.choices, first.url, found), list: { trail: first.trail, tag: first.tag, tokens: first.tokens },
+      member: o.member, n: nextNumber(who.run, o.member), at: new Date().toISOString(), address: first.url, most: o.most, ...kindsOf(first.choices, first.url, found), list: { trail: first.trail, tag: first.tag, tokens: first.tokens, sign: first.sign, others: first.others },
       texts: first.texts, readings: {}, second: {}, pictures: {}, refused: [],
       notes: [...(o.search && !found ? [`no field for searching was found, so "${o.search}" was not searched for`] : []), ...(first.left ? [`not pressed, because nothing says that they only narrow the list: ${first.left.join(', ')}`] : [])],
     };
@@ -74,13 +82,14 @@ export async function sift(o, who, record, job, hands) {
 
   const inFull = (visit) => ({ ...visit, id: idOf(visit), steps: visit.steps.map((id) => table.choices.find((c) => c.id === id)) });
   const base = new URL(table.address, who.origins.find((at) => at === new URL(who.asked?.address ?? who.origins[0]).origin) ?? who.origins[0]).href;
-  const ask = { trail: table.list.trail, tag: table.list.tag, tokens: table.list.tokens };
+  const ask = { trail: table.list.trail, tag: table.list.tag, tokens: table.list.tokens, sign: table.list.sign, others: table.list.others };
   let stopped = null;
   /** Goes through these steps as far as the time carries, and puts them where they belong. Returns whether time is left. */
   const go = async (visits, place, extra = {}) => {
     const waiting = visits.map((v) => ({ ...inFull(v), ...(extra.of ? extra.of(v) : {}) }));
     while (waiting.length && left() > TO_END + 2500) {
-      const { seen, dialog, cut } = await walk({ base, ask, visits: waiting, refused: table.refused, grows: table.grows, ...(extra.quiet ? { quiet: extra.quiet } : {}) });
+      const { seen, dialog, cut, alone } = await walk({ base, ask, visits: waiting, refused: table.refused, grows: table.grows, ...(extra.quiet ? { quiet: extra.quiet } : {}), ...(place === table.readings && table.readings[''] && !table.alone ? { lanes: LANES } : {}) });
+      if (alone) table.alone = true;
       for (const got of seen) {
         const at = waiting.findIndex((v) => v.id === got.id);
         if (at < 0) continue;
@@ -104,6 +113,8 @@ export async function sift(o, who, record, job, hands) {
       }
       save();
     }
+    /* side by side they end in any order: the table keeps the order in which they were asked for */
+    for (const v of visits) { const id = idOf(v), got = place[id]; if (got) { delete place[id]; place[id] = got; } }
     return !waiting.length;
   };
 

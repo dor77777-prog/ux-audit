@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { takeAway } from './base.mjs';
 import { installedBrowser } from './person/tool.mjs';
 import { lighter } from './pictures.mjs';
 import { run, wayToCall, where } from './programs.mjs';
@@ -67,7 +68,7 @@ async function opens(tool) {
     await call('close');
     server.closeAllConnections?.();
     server.close();
-    rmSync(box, { recursive: true, force: true, maxRetries: 3 });
+    takeAway(box);
   }
 }
 

@@ -21,6 +21,11 @@ const FOUND = {
   decided: [],
   hands: [],
   stored: ['database', 'seeds'],
+  notBuilt: [],
+  sums: [],
+  states: [],
+  told: [],
+  settings: [],
 };
 /** What is easier to write after a sample: it stands as a question too, so nobody takes it for the thing itself. */
 const SAMPLED = ['space'];
@@ -37,15 +42,16 @@ function template(said, words) {
     ...Object.entries(FOUND).flatMap(([part, keys]) => ['', `## ${say(`about.titles.${part}`)}`, '', ...rows(keys), `? ${say(`about.questions.${part}`)}`, ...(SAMPLED.includes(part) ? [`? ${say(`about.samples.${part}`)}`] : [])])].join('\n');
 }
 
-const plain = (heading) => heading.replace(/[*_`]/g, '').replace(/\s+/g, ' ').replace(/[\s:.?!#]+$/, '').trim().toLowerCase();
+/* a comma, or a dash that somebody wrote for it, makes no other heading */
+const plain = (heading) => heading.replace(/[*_`,]/g, '').replace(/\s[–—-]\s/g, ' ').replace(/\s+/g, ' ').replace(/[\s:.?!#]+$/, '').trim().toLowerCase();
 
 /** Which of our headings this is, in any language that has words here, and that language. */
 function partOf(heading) {
   const said = plain(heading);
   for (const language of languages()) {
     for (const [part, title] of Object.entries(wordsOf(language).get('about.titles') ?? {})) {
-      const known = plain(title);
-      if (said === known || (said.startsWith(known) && /^[\s,:(—–-]/.test(said.slice(known.length)))) return { part, language };
+      const known = plain(title), first = plain(title.split(',')[0]);
+      if (said === known || said === first || (said.startsWith(known) && /^[\s,:(—–-]/.test(said.slice(known.length)))) return { part, language };
     }
   }
   return null;
@@ -55,21 +61,24 @@ function partOf(heading) {
 function partsOf(lines) {
   const parts = new Map();
   let at = null, fenced = false, language;
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     const heading = !fenced && /^\s{0,3}(#{1,6})\s+(.*)$/.exec(line);
     if (heading) {
       const found = partOf(heading[2]), deep = heading[1].length;
       if (found) {
         language ??= found.language;
-        at = { deep, ...(parts.get(found.part) ?? { said: false, asks: false }) };
+        at = { deep, ...(parts.get(found.part) ?? { said: false, asks: false, lines: [] }) };
         parts.set(found.part, at);
       } else if (at && deep <= at.deep) at = null;
       continue;
     }
     if (!at || !line.replace(/<!--.*?-->/g, '').trim()) continue;
     if (ASKED.test(line)) at.asks = true;
-    else at.said = true;
+    else {
+      at.said = true;
+      if (!fenced && !/^\s*(```|~~~)/.test(line)) at.lines.push({ n: i + 1, text: line });
+    }
   }
   return { parts, language };
 }
@@ -85,15 +94,23 @@ const secretWord = (folders) => (word) => {
 const wordsIn = (line) => line.split(/[\s|=]+|(?<=\])(?=\()/);
 const looksSecret = (folders, line) => holdsSecret(line) || wordsIn(line).some(secretWord(folders));
 
-/** What `about` says: {text, code}. `asked` is the language that was asked for, `usual` that of the last run. */
-export function about(root, { asked, usual, avoid = [] } = {}) {
+/** The file of a project read by its headings: {file, parts, language, secret(line)}, or null where it has none. */
+export function readAbout(root, avoid = []) {
   const file = aboutFile(root);
-  if (file && closedBy(avoid, file)) throw new Problem(`${file} is closed to the check by --avoid: it is not opened`);
-  if (!file) return { text: template(look(root, avoid), wordsOf(short(asked ?? usual ?? 'en'))), code: 0 };
+  if (!file) return null;
+  if (closedBy(avoid, file)) throw new Problem(`${file} is closed to the check by --avoid: it is not opened`);
   const full = path.join(root, file);
   if (lstatSync(full).size > MOST_BYTES) throw new Problem(`${file} is too large to be the short file of a project (over ${MOST_BYTES / 1000} KB)`);
   const lines = readFileSync(full, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
-  const { parts, language } = partsOf(lines);
+  const secret = (line) => looksSecret([root, path.dirname(full)], line.slice(0, 4000));
+  return { file, lines, secret, ...partsOf(lines) };
+}
+
+/** What `about` says: {text, code}. `asked` is the language that was asked for, `usual` that of the last run. */
+export function about(root, { asked, usual, avoid = [] } = {}) {
+  const read = readAbout(root, avoid);
+  if (!read) return { text: template(look(root, avoid), wordsOf(short(asked ?? usual ?? 'en'))), code: 0 };
+  const { file, lines, parts, language } = read;
   const { say } = wordsOf(short(asked ?? usual ?? language ?? 'en'));
   const rows = Object.keys(FOUND).map((part) => {
     const title = say(`about.titles.${part}`), is = parts.get(part);
@@ -101,6 +118,6 @@ export function about(root, { asked, usual, avoid = [] } = {}) {
     if (!is.said) return `  ${say('about.question')}: ${title}`;
     return `  ${say('about.there')}: ${title}${is.asks ? ` (${say('about.stands')})` : ''}`;
   });
-  const secret = lines.flatMap((line, i) => (looksSecret([root, path.dirname(full)], line.slice(0, 4000)) ? [`  ${say('about.secret', { line: i + 1 })}`] : []));
+  const secret = lines.flatMap((line, i) => (read.secret(line) ? [`  ${say('about.secret', { line: i + 1 })}`] : []));
   return { text: [`${file}: ${say('about.material')}`, ...rows, ...(secret.length ? ['', say('about.take'), ...secret] : [])].join('\n'), code: secret.length ? 1 : 0 };
 }

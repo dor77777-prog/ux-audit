@@ -2,8 +2,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Problem, readJson, writeJson, writeWhole } from './base.mjs';
+import { backToNow } from './clock/command.mjs';
 import { circlesOf } from './circles.mjs';
 import { ASKS_CIRCLES } from './circles-check.mjs';
+import { givenOf } from './given.mjs';
 import { compare } from './compare.mjs';
 import { worksOf } from './work.mjs';
 import { toldOf, voicesOf } from './group.mjs';
@@ -19,6 +21,7 @@ import { forReport } from './pictures.mjs';
 import { againIn, asksOf, readOf, triedIn, triedOf } from './reading.mjs';
 import { STATUSES, problemsOf } from './rules.mjs';
 import { auditOf } from './runs.mjs';
+import { fillStories } from './story-run.mjs';
 import { markSuggestions } from './suggested.mjs';
 import { auditsOf, metOf } from './use.mjs';
 import { wordsOf } from './words.mjs';
@@ -73,8 +76,11 @@ export function report(folder) {
   const updated = updatesFor(folder), newer = updated.length > 0 && JSON.stringify(updated) !== JSON.stringify(data.updated);
   if (newer) data.updated = updated;
   const marked = asksOf(folder) >= 3 && markSuggestions(data);
-  if (counted.length || moved || newer || marked) writeJson(path.join(folder, 'audit.json'), data);
-  const page = makePage(data, { picture: (file) => forReport(path.join(folder, file)), runs: compare(home, { upTo: name }), voices: voicesOf(folder), works: worksOf(toldOf(folder)), models: seatModels(folder), retried, read: readOf(folder, data), map, rounds: asksOf(folder) >= ASKS_CIRCLES ? { table: circlesOf(folder) } : null });
+  const storied = fillStories(folder, data);
+  /* the run ends here: no copy is left in another day, and what was moved stays in the run and in the page */
+  const back = backToNow(folder, 'report');
+  if (counted.length || moved || newer || marked || storied) writeJson(path.join(folder, 'audit.json'), data);
+  const page = makePage(data, { picture: (file) => forReport(path.join(folder, file)), runs: compare(home, { upTo: name }), voices: voicesOf(folder), works: worksOf(toldOf(folder)), models: seatModels(folder), retried, read: readOf(folder, data), given: givenOf(folder), map, rounds: asksOf(folder) >= ASKS_CIRCLES ? { table: circlesOf(folder) } : null });
   if (map && !existsSync(path.join(folder, 'map.json'))) writeJson(path.join(folder, 'map.json'), map);
   const file = path.join(folder, 'report.html');
   writeWhole(file, page);
@@ -93,6 +99,7 @@ export function report(folder) {
   return [file, `${data.scenarios.length} scenarios, ${data.findings.length} findings, ${Math.round(weight / 1024)} KB`,
     ...(weight > 20_000_000 ? ['The page is heavy to send. Fewer pictures in evidence, or a program that makes them lighter: audit.mjs doctor'] : []),
     ...(data.lessons.length ? [`${say('lessons').replace(/^#+\s*/, '')}: ${path.join(home, 'project.md')}`] : []),
+    ...(back ? [say('stop.clock')] : []),
     ...orderInWords(data, say), say('closing')].join('\n');
 }
 

@@ -4,6 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pause, readJson } from './base.mjs';
+import { backToNow } from './clock/command.mjs';
 import { idleOf, members, sleepers } from './person/store.mjs';
 import { run as call } from './programs.mjs';
 import { wordsOf } from './words.mjs';
@@ -170,5 +171,6 @@ export function stop(run, language) {
   const people = call(process.execPath, [PERSON, 'close', '--all', '--run', run], { timeout: 90_000 });
   const lines = people.ok ? people.out.trim().split('\n') : [say('stop.people_failed', { why: (people.err.trim().split('\n')[0] ?? '').slice(0, 160), run })];
   const done = servers(run, say);
+  if (backToNow(run)) done.lines.push(say('stop.clock'));
   return { text: [...lines, ...done.lines].join('\n'), code: people.ok && !done.failed ? 0 : 1 };
 }

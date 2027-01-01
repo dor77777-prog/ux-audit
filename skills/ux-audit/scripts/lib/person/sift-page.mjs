@@ -52,23 +52,40 @@ export function readList(ask) {
   const sameWords = (row, words) => plain(row.innerText).includes(words);
   const hint = ask.rows ? plain(ask.rows) : null;
   const semantic = (el) => (/^(tbody|ul|ol)$/.test(el.localName) || /^(list|feed|grid|table|rowgroup)$/.test(el.getAttribute('role') ?? '') ? 1.4 : 1);
-  const groups = [];
+  const groups = [], lone = [];
+  const signOf = (el) => `${trailOf(el)} ${classOf(el).split(/\s+/)[0]}`;
   for (const el of document.querySelectorAll('tbody, ul, ol, div, section, main, article, form, fieldset, [role=list], [role=feed], [role=grid], [role=rowgroup]')) {
     if (el.closest(AWAY) || (el.closest('header') && !el.closest('main, article, dialog'))) continue;
     const rows = kidsOf(el);
-    if (!rows.length || (rows.length < 2 && !hint && !ask.trail)) continue;
+    if (!rows.length) continue;
     /* choices in a row are no rows of a list */
     if (rows.filter((r) => { const a = r.localName === 'a' ? r : r.querySelector('a[href], button'); return a && tidy(a.innerText) === tidy(r.innerText) && (a.localName === 'button' || toSelf(a)); }).length > rows.length * 0.6) continue;
     if (!alike(rows)) continue;
     /* the room that it fills, and not the room that it has: three names across the whole page are less than a narrow table of thirteen rows */
     const area = rows.reduce((sum, r) => { const b = r.getBoundingClientRect(); return sum + b.height * Math.min(b.width, Math.max(60, tidy(r.innerText).length * 9)); }, 0);
-    groups.push({ el, rows, trail: trailOf(el), score: area * (rows.length > 1 ? 1 - 1 / rows.length : 0.2) * semantic(el) * (el.closest('aside') ? 0.3 : 1) });
+    (rows.length < 2 && !hint && !ask.trail ? lone : groups).push({ el, rows, trail: trailOf(el), sign: signOf(el), score: area * (rows.length > 1 ? 1 - 1 / rows.length : 0.2) * semantic(el) * (el.closest('aside') ? 0.3 : 1) });
   }
   groups.sort((a, b) => b.score - a.score);
-  const near = (g) => { const own = new Set(g.rows.slice(0, 5).flatMap(tokensOf)); return !ask.tokens.length || ask.tokens.filter((t) => own.has(t)).length >= ask.tokens.length * 0.5; };
+  const near = (g, tokens = ask.tokens) => { const own = new Set(g.rows.slice(0, 5).flatMap(tokensOf)); return !tokens.length || tokens.filter((t) => own.has(t)).length >= tokens.length * 0.5; };
+  /* The parts of a page are no rows: one of them holds the list itself, and its neighbours have nothing like it. Rows that are made alike may hold a list too, an order
+     that stands open with its lines, so there it has to be nearly all that is in the row. */
+  const tall = (el) => el.getBoundingClientRect().height;
+  const holdsAnother = (g) => {
+    const first = classOf(g.rows[0]).split(/\s+/)[0], twins = /^(tr|li)$/.test(g.rows[0].localName) || (first && g.rows.filter((r) => classOf(r).split(/\s+/)[0] === first).length > g.rows.length / 2);
+    return groups.some((h) => {
+      if (h === g || h.rows.length < Math.max(2, twins ? Math.max(5, g.rows.length * 2) : g.rows.length)) return false;
+      const row = g.rows.find((r) => r.contains(h.el));
+      if (!row || h.rows.reduce((sum, r) => sum + tall(r), 0) < tall(row) * (twins ? 0.6 : 0.15)) return false;
+      return g.rows.filter((r) => r !== row && groups.some((x) => x.trail === h.trail && r.contains(x.el))).length < (g.rows.length - 1) / 2;
+    });
+  };
   let best = null;
-  if (ask.trail) best = groups.find((g) => g.trail === ask.trail && near(g)) ?? groups.find((g) => g.rows[0].localName === ask.tag && near(g) && ask.tokens.length);
-  else best = (hint ? groups.filter((g) => g.rows.some((r) => sameWords(r, hint))) : groups)[0];
+  if (ask.trail) {
+    const known = groups.filter((g) => ask.others?.includes(g.sign)), may = groups.filter((g) => !known.includes(g) && near(g));
+    best = may.find((g) => g.trail === ask.trail && (!ask.sign || g.sign === ask.sign)) ?? may.find((g) => g.trail === ask.trail)
+      ?? may.find((g) => g.rows[0].localName === ask.tag && ask.tokens.length && !known.some((h) => h.el.contains(g.el) || g.el.contains(h.el)));
+  }
+  else { const own = hint ? groups.filter((g) => g.rows.some((r) => sameWords(r, hint))) : groups; best = own.find((g) => !holdsAnother(g)) ?? own[0]; }
   /* one list that is written in several pieces (a heading of a day, and its rows under it): the pieces stand side by side and are made alike */
   let rows = best?.rows ?? [], pieces = 1;
   if (best) {
@@ -82,8 +99,12 @@ export function readList(ask) {
   const table = listEl?.closest('table') ?? null;
   /* what a row says, without the names of its buttons */
   const wordsOf = (r) => { const all = tidy(r.innerText); let text = all; for (const b of r.querySelectorAll('button, [role=button]')) text = text.replace(tidy(b.innerText), ' '); return cut(tidy(text) || all, 300); };
+  const tokens = ask.tokens ?? rows.slice(0, 5).map(tokensOf).reduce((a, b) => a.filter((t) => b.includes(t)), rows[0] ? tokensOf(rows[0]) : []);
+  /* what looks like the list and is not it, a row that stays above it or the part of the page that holds both: where nothing fits what is chosen it stands there alone, and is not to be taken for the list then */
+  const others = best && !ask.trail && tokens.length ? [...new Set([...groups, ...lone].filter((g) => g.sign !== best.sign && near(g, tokens)).map((g) => g.sign))].slice(0, 20) : undefined;
   const out = {
-    found: !!best, trail: best?.trail ?? ask.trail, tag: rows[0]?.localName ?? ask.tag, tokens: ask.tokens ?? rows.slice(0, 5).map(tokensOf).reduce((a, b) => a.filter((t) => b.includes(t)), rows[0] ? tokensOf(rows[0]) : []), pieces, url: location.pathname + location.search + location.hash,
+    ...(ask.trail ? {} : { sign: best?.sign, others }),
+    found: !!best, trail: best?.trail ?? ask.trail, tag: rows[0]?.localName ?? ask.tag, tokens, pieces, url: location.pathname + location.search + location.hash,
     rows: rows.slice(0, 500).map((r) => ({ links: [...new Set([...(r.localName === 'a' ? [r] : []), ...r.querySelectorAll('a[href]')].map(linkOf).filter(Boolean))].slice(0, 8), words: wordsOf(r), ...(ask.column === undefined ? {} : { value: valueOf(cellAt(r, ask.column)) }) })),
   };
   const els = [], inRow = (el) => rows.some((r) => r.contains(el));
@@ -200,10 +221,25 @@ export function readList(ask) {
   }
   for (const box of document.querySelectorAll('input[type=checkbox], input[type=radio]')) {
     const form = formOf(box), label = labelFor(box);
-    if (barred(box) || box.disabled || !label || /select all|בחר הכל|סמן הכל/i.test(label) || (form !== 'get' && !(form === null && upTo(box, (at) => /filter|facet|refine|סינון|מסננ/i.test(says(at)))))) continue;
+    if (barred(box) || box.disabled || !label || /(select|check|tick|mark|toggle)\b.{0,12}\ball\b|בחר הכל|סמן הכל|בחירת הכל/i.test(label) || (form !== 'get' && !(form === null && upTo(box, (at) => /filter|facet|refine|סינון|מסננ/i.test(says(at)))))) continue;
     const radio = box.type === 'radio', field = box.closest('fieldset')?.querySelector('legend');
     take(box, { how: 'check', group: radio ? `radio ${box.name}` : `box ${label}`, label: radio ? cut(field?.textContent, 40) || box.name : label, words: label, value: radio ? box.value : undefined, on: box.checked, ...(radio ? {} : { toggle: true }), ...(form === 'get' ? { form } : {}), ...(shown(box) ? {} : { folded: true }) });
   }
+
+  /* menus beside the list with nothing in them yet: what they hold is built when they are opened. Opening one changes nothing, and what is in it is looked at first */
+  const menus = [], nth = new Map();
+  for (const el of document.querySelectorAll('button, summary, [role=button], [role=combobox], [aria-haspopup], [class*=dropdown], [class*=Dropdown]')) {
+    if (menus.length >= 12) break;
+    const opens = el.hasAttribute('aria-haspopup') ? !/^(false|dialog)$/.test(el.getAttribute('aria-haspopup')) : el.hasAttribute('aria-expanded') || el.getAttribute('role') === 'combobox' || (/(^|[\s_-])dropdown([\s_-]|$)/i.test(classOf(el)) && !/(menu|item|content|divider)s?(\s|$)/i.test(classOf(el).split(/\s+/).slice(0, 2).join(' ')));
+    if (!opens || el.matches('a[href], input, select, textarea') || barred(el) || holdsList(el) || !shown(el) || el.disabled || el.closest('header, nav, footer, thead, th, [aria-expanded=true]') || menus.some((m) => els[m.i].contains(el)) || choices.some((c) => el.contains(els[c.i]))) continue;
+    const words = cut(tidy(el.innerText) || el.getAttribute('aria-label') || el.title || '', 40);
+    if (!words || VERB.test(words) || HARD_VERB.test(words) || (listEl && !(el.compareDocumentPosition(listEl) & 4) && !forFilters(el))) continue;
+    const where = `${trailOf(el)}.${classOf(el).split(/\s+/)[0]}`, n = (nth.get(where) ?? 0) + 1;
+    nth.set(where, n);
+    els.push(el);
+    menus.push({ i: els.length - 1, at: `${where}:${n}`, words });
+  }
+  out.menus = menus;
 
   /* "10 per page" and "25 per page", "Table 1" and "Table 2", "January 2026" and "May 2026": a number that belongs to the name, and counts nothing */
   for (const group of new Set(choices.map((c) => c.group))) {
@@ -252,28 +288,46 @@ export function readList(ask) {
   return { ...out, choices: choices.map(({ full, ...c }) => c), around, texts, ...(left.length ? { left: [...new Set(left)] } : {}) };
 }
 
+/** What a menu shows once it is open. `mark`: before it is pressed, what can be seen is remembered; then: [{ i, words, on }], each a choice that was not seen before. */
+export function itemsHere(mark) {
+  const seen = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.getClientRects().length > 0, tidy = (t) => String(t ?? '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+  const all = () => [...document.querySelectorAll('[role=option], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=radio], [role=checkbox], li, a[href], label, [class*=item], [class*=option], [cmdk-item]')].filter(seen);
+  if (mark) { window.__uxWas = new WeakSet(all()); return []; }
+  const fresh = all().filter((el) => !window.__uxWas?.has(el) && !el.matches('input') && !el.querySelector('input[type=text], input[type=search], input:not([type]), textarea'));
+  /* the innermost box that says one thing, and not the box around several */
+  const own = fresh.filter((el) => { const text = tidy(el.innerText); return text && text.length <= 80 && !fresh.some((x) => x !== el && el.contains(x) && tidy(x.innerText) !== text) && !fresh.some((x) => x !== el && x.contains(el) && tidy(x.innerText) === text); });
+  const other = own.some((el) => { const a = el.matches('a[href]') ? el : el.closest('a[href]') ?? el.querySelector('a[href]'); return a && /^https?:$/.test(a.protocol) && !/^#|^$/.test(a.getAttribute('href')) && (a.origin !== location.origin || a.pathname !== location.pathname); });
+  window.__uxMenu = own;
+  const on = (el) => ['aria-selected', 'aria-checked', 'aria-current', 'aria-pressed'].some((a) => !['', 'false', null].includes(el.getAttribute(a))) || /(^|[\s_-])(selected|active|checked)([\s_-]|$)/i.test(typeof el.className === 'string' ? el.className : '');
+  return other ? [] : own.slice(0, 60).map((el, i) => ({ i, words: tidy(el.innerText).slice(0, 60), on: on(el) }));
+}
+
 /**
  * The browser goes through some steps of a round by itself: for each it comes back to where the list stood, chooses, waits until the page rests and reads all pages.
  * `order`: { base, visits: [{id, steps: [choice], anew, turned, picture: words of a row or ''}], ask, time, ceiling, quiet, first }. What a window of the system cut off stays in the
  * browser and comes with the next call. Returns { seen: [...], opened: whether a tab that opens the address by itself shows the list }.
  */
-export async function walkList(page, order, { readList }) {
+export async function walkList(page, order, { readList, itemsHere }) {
   const context = page.context(), ux = context.__ux, mine = ux.turn = (ux.turn ?? 0) + 1, cut = ux.sifting;
-  let tab = context.pages().at(-1);
+  const own = context.pages().at(-1);
   ux.asking ??= new WeakSet();
-  if (!ux.asking.has(tab)) { ux.asking.add(tab); tab.on('dialog', () => { if (ux.at === tab) ux.asked = ux.turn; }); }
-  ux.at = tab;
+  if (!ux.asking.has(own)) { ux.asking.add(own); own.on('dialog', () => { if (ux.at === own) ux.asked = ux.turn; }); }
+  ux.at = own;
   const unheard = () => ux.asked === mine || ux.turn !== mine;
   const quiet = (promise, other) => promise.catch(() => other), until = Date.now() + order.time;
   const seen = ux.sifted ??= [], keyOf = (r) => `${r.method()} ${r.url().split('?')[0]}`;
   ux.sifts ??= new Set();
+  const pageOf = (request) => { try { return request.frame().page(); } catch { return null; } };
+  /** All that is done in one tab. A few tabs may go side by side, each from the beginning of the list to the end of its own step. */
+  const walker = (tab) => {
   let sent = [];
   /* what went out after a press and was no question: such a choice is not pressed again */
   const heard = (request) => {
+    const from = pageOf(request);
+    if (from && from !== tab) return;
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method()) || request.resourceType() === 'ping' || /search|graphql|query|filter|list|livewire|trpc|analytics|telemetry|collect|beacon|track|metrics/i.test(request.url())) return;
     if (!/^\s*\{?\s*"?query"?/.test(request.postData() ?? '')) sent.push(`${request.method()} ${new URL(request.url()).pathname}`);
   };
-  context.on('request', heard);
   const rest = async (started, calm = order.quiet) => {
     let shape = '', since = Date.now();
     for (;;) {
@@ -282,7 +336,7 @@ export async function walkList(page, order, { readList }) {
       const now = await quiet(tab.evaluate(() => { const t = document.body?.innerText ?? ''; let h = 0; for (let i = 0; i < t.length; i += 1) h = (h * 31 + t.charCodeAt(i)) | 0; return `${document.readyState} ${h} ${document.getElementsByTagName('*').length} ${!!document.querySelector('[aria-busy="true"]')}`; }), String(Date.now()));
       if (now !== shape) { shape = now; since = Date.now(); }
       /* of a script or a sheet of a page that was left at that moment nobody hears the end: where the page stands still without it, it is not waited for */
-      const still = now.startsWith('complete') && Date.now() - since >= 1000, busy = [...ux.pending].filter(([r, from]) => from >= started && !ux.sifts.has(keyOf(r)) && ['document', 'xhr', 'fetch', ...(still ? [] : ['script', 'stylesheet'])].includes(r.resourceType()));
+      const still = now.startsWith('complete') && Date.now() - since >= 1000, busy = [...ux.pending].filter(([r, from]) => from >= started && [tab, null].includes(pageOf(r)) && !ux.sifts.has(keyOf(r)) && ['document', 'xhr', 'fetch', ...(still ? [] : ['script', 'stylesheet'])].includes(r.resourceType()));
       if (!busy.length && Date.now() - since >= calm && !now.startsWith('loading')) return true;
       /* what a page asks and never hears the end of is not waited for a second time */
       if (Date.now() - started >= 6000) { for (const [r] of busy) ux.sifts.add(keyOf(r)); return false; }
@@ -355,41 +409,43 @@ export async function walkList(page, order, { readList }) {
     const png = await quiet(tab.screenshot({ scale: 'device', type: 'png', timeout: 6000, style: 'html,body{overflow-x:clip!important}', mask: tab.frames().map((f) => f.locator('[data-ux-secret]')) }), null);
     if (png) visit.png = png.toString('base64');
   };
-  const markOf = (r) => ({ url: r.url, choices: r.choices.map(({ i, how, group, words, on, count, value, label }) => ({ how, group, words, on, count, value, label })), around: r.around, texts: r.texts });
+  const markOf = (r) => ({ url: r.url, menus: r.menus?.map(({ at, words }) => ({ at, words })), choices: r.choices.map(({ i, how, group, words, on, count, value, label }) => ({ how, group, words, on, count, value, label })), around: r.around, texts: r.texts });
 
-  let opened;
-  if (order.first) {
-    /* The list as it stands before anything is touched. Whether its address alone brings it is tried in a tab of its own, so that nothing is lost where it does not */
-    const r = await read();
-    if (!r.found) { context.off('request', heard); return { seen: [], first: r }; }
-    const extra = await quiet(context.newPage(), null);
-    if (extra) {
-      /* what this tab alone remembers (a sign-in, often) goes along: it stays in the tab for the whole round */
-      const was = tab, started = Date.now(), own = await quiet(was.evaluate(() => ({ at: location.origin, kept: Object.entries(sessionStorage) })), null);
-      if (own?.kept.length) await quiet(extra.addInitScript(({ at, kept }) => { if (location.origin === at) for (const [k, v] of kept) sessionStorage.setItem(k, v); }, own));
-      tab = extra;
-      await quiet(extra.goto(was.url(), { waitUntil: 'commit', timeout: 6000 }));
-      await rest(started);
-      const again = await read();
-      opened = again.found && again.rows.length > 0 && again.rows.filter((x) => r.rows.some((y) => y.words === x.words)).length >= Math.min(again.rows.length, r.rows.length) * 0.5;
-      tab = was;
-      await quiet(extra.close());
-      await quiet(tab.bringToFront());
+  /** A menu is opened, and what is in it then is given back. */
+  const openMenu = async (m) => {
+    const el = await element(m.i), started = Date.now();
+    if (!el) return [];
+    await quiet(tab.evaluate(itemsHere, true));
+    await press(el);
+    await rest(started, 260);
+    let items = await quiet(tab.evaluate(itemsHere, false), []);
+    if (!items.length) { await rest(Date.now(), 500); items = await quiet(tab.evaluate(itemsHere, false), []); }
+    return items;
+  };
+  /** The menus beside the list, each opened from a page that is fresh: [{ at, words, items }]. */
+  const menusHere = async () => {
+    const out = [];
+    let r = await home();
+    for (const { at } of r.menus ?? []) {
+      if (Date.now() + 3000 > until || unheard()) break;
+      const m = r.menus?.find((x) => x.at === at), url = tab.url();
+      if (!m) continue;
+      sent = [];
+      const items = await openMenu(m);
+      if (items.length && !sent.length && tab.url() === url) out.push({ at, words: m.words, items: items.map(({ words, on }) => ({ words, on })) });
+      if (unheard()) break;
+      await quiet(tab.keyboard.press('Escape'));
+      r = await home();
     }
-    context.off('request', heard);
-    return { seen: [], first: r, opened };
-  }
-
-  const refused = new Set(order.refused ?? []);
-  let longest = 1200;
-  for (const visit of order.visits) {
-    if (Date.now() + longest > until || unheard()) break;
+    return out;
+  };
+  /** One step of the round: what stands there after it, or null where a window of the system cut it off. `like`: how the list begins, where another tab may have moved it. */
+  const step = async (visit, like) => {
     const began = Date.now(), done = { id: visit.id };
-    ux.sifting = visit.id;
-    if (visit.steps.some((c) => refused.has(c.id))) continue;
     sent = [];
     let r = await home(), gone = r.found || r.rows.length || !order.ask.trail ? null : 'the list did not come back';
     if (gone) { await rest(Date.now(), 600); r = await read(); if (r.found) gone = null; }
+    if (like !== undefined && rowsIn(r) !== like) return { moved: true };
     const column = visit.steps.findLast((c) => c.how === 'sort')?.column;
     for (const [n, c] of visit.steps.entries()) {
       if (gone || unheard()) break;
@@ -405,6 +461,15 @@ export async function walkList(page, order, { readList }) {
           await quiet(field?.press('Enter', { timeout: 1500 }) ?? Promise.resolve());
           await rest(again);
         }
+      } else if (c.how === 'menu') {
+        const m = r.menus?.find((x) => x.at === c.at);
+        if (!m) { gone = `the menu "${c.menu}" does not stand there`; break; }
+        const item = (await openMenu(m)).find((x) => x.words === c.words), el = item && (await quiet(tab.evaluateHandle((i) => window.__uxMenu?.[i] ?? null, item.i), null))?.asElement(), pressed = Date.now();
+        if (!el) { gone = `"${c.words}" is not in the menu "${c.menu}"`; break; }
+        await press(el);
+        await rest(pressed);
+        /* a menu in which several can be chosen may wait until it is closed */
+        if (tab.url() === url && rowsIn(await read(more)) === before) { const closed = Date.now(); await quiet(tab.keyboard.press('Escape')); await rest(closed, 300); }
       } else {
         const found = matching(c, r.choices), el = found && await element(found.i);
         if (!el) { gone = `"${c.words}" does not stand there`; break; }
@@ -420,7 +485,7 @@ export async function walkList(page, order, { readList }) {
       r = await read(more);
       /* nothing moved yet: an answer may be on its way that the page waits a little to ask for */
       if (rowsIn(r) === before && tab.url() === url) { await rest(Date.now(), 350); r = await read(more); }
-      if (sent.length) { refused.add(c.id); done.refused = { id: c.id, sent: [...new Set(sent)].slice(0, 3) }; gone = `it sent ${done.refused.sent.join(', ')}, and is not pressed again`; }
+      if (sent.length) { done.refused = { id: c.id, sent: [...new Set(sent)].slice(0, 3) }; gone = `it sent ${done.refused.sent.join(', ')}, and is not pressed again`; }
       if (order.pathOf && new URL(tab.url()).pathname !== order.pathOf && !r.found) gone = 'it leads to another page';
     }
     if (!gone && visit.anew) {
@@ -429,17 +494,75 @@ export async function walkList(page, order, { readList }) {
       await rest(started);
       r = await read(column === undefined ? {} : { column });
     }
-    if (unheard()) break;
+    if (unheard()) return null;
     const first = markOf(r), all = gone ? { pages: [r.rows], whole: false } : await pagesOf(r, visit, column === undefined ? {} : { column });
-    if (unheard()) break;
+    if (unheard()) return null;
     if (gone) await shoot(visit, 1);
-    seen.push({ ...done, ...first, ...all, ...(gone ? { gone } : {}), ...(visit.png ? { png: visit.png } : {}), ...(visit.grew ? { grew: true } : {}), took: Date.now() - began });
-    longest = Math.max(longest * 0.7, Date.now() - began);
+    return { ...done, ...first, ...all, ...(gone ? { gone } : {}), ...(visit.png ? { png: visit.png } : {}), ...(visit.grew ? { grew: true } : {}), took: Date.now() - began };
+  };
+  context.on('request', heard);
+  return { tab, rest, read, home, step, menusHere, rowsIn, leave: () => context.off('request', heard) };
+  };
+
+  const main = walker(own), whatStays = await quiet(own.evaluate(() => ({ at: location.origin, kept: Object.entries(sessionStorage) })), null);
+  /* what this tab alone remembers (a sign-in, often) goes along: it stays in the tab for the whole round */
+  const beside = async () => { const tab = await quiet(context.newPage(), null); if (tab && whatStays?.kept.length) await quiet(tab.addInitScript(({ at, kept }) => { if (location.origin === at) for (const [k, v] of kept) sessionStorage.setItem(k, v); }, whatStays)); return tab; };
+  if (order.first) {
+    /* The list as it stands before anything is touched. Whether its address alone brings it is tried in a tab of its own, so that nothing is lost where it does not */
+    const r = await main.read();
+    let opened;
+    const extra = r.found ? await beside() : null;
+    if (extra) {
+      const other = walker(extra), started = Date.now();
+      await quiet(extra.goto(own.url(), { waitUntil: 'commit', timeout: 6000 }));
+      await other.rest(started);
+      const again = await other.read();
+      opened = again.found && again.rows.length > 0 && again.rows.filter((x) => r.rows.some((y) => y.words === x.words)).length >= Math.min(again.rows.length, r.rows.length) * 0.5;
+      other.leave();
+      await quiet(extra.close());
+      await quiet(own.bringToFront());
+    }
+    main.leave();
+    return { seen: [], first: r, opened };
   }
-  context.off('request', heard);
+  if (order.menus) { const menus = await main.menusHere(); main.leave(); return { seen: [], menus: unheard() ? [] : menus }; }
+  const refused = new Set(order.refused ?? []), may = (visit) => !visit.steps.some((c) => refused.has(c.id));
+  let waiting = [...order.visits], longest = 1200, alone;
+  const take = (got) => { if (got.refused) refused.add(got.refused.id); seen.push(got); longest = Math.max(longest * 0.7, got.took); };
+  /* Steps of which all stands in the address go side by side, each in a tab of its own. Where the list does not begin there as it does here, something is kept
+     elsewhere (the server remembers what was chosen last, or the list changes by itself), and they go one after the other */
+  const apart = order.lanes > 1 ? waiting.filter((v) => may(v) && v.steps.length && v.picture === undefined && v.steps.every((c) => c.how === 'link' || c.how === 'search' || c.form === 'get')) : [];
+  if (apart.length > 2) {
+    const like = main.rowsIn(await main.home()), left = [...apart], back = [];
+    const lane = async () => {
+      const tab = await beside();
+      if (!tab) return;
+      await quiet(tab.addInitScript(() => { window.__uxAsked = 0; window.alert = () => { window.__uxAsked += 1; }; window.confirm = () => { window.__uxAsked += 1; return false; }; window.prompt = () => { window.__uxAsked += 1; return null; }; window.print = () => {}; }));
+      const w = walker(tab);
+      try {
+        while (left.length && !alone && Date.now() + longest * 1.3 < until && !unheard()) {
+          const visit = left.shift(), got = await w.step(visit, like);
+          if (got?.moved) { alone = true; back.push(visit); } else if (!got || got.refused || await quiet(tab.evaluate(() => window.__uxAsked), 0)) back.push(visit); else take(got);
+        }
+      } finally { w.leave(); await quiet(tab.close()); }
+    };
+    await Promise.all(Array.from({ length: Math.min(order.lanes, apart.length) }, lane));
+    await quiet(own.bringToFront());
+    const done = new Set(apart.filter((v) => !left.includes(v) && !back.includes(v)));
+    waiting = waiting.filter((v) => !done.has(v));
+  }
+  for (const visit of waiting) {
+    if (Date.now() + longest > until || unheard()) break;
+    ux.sifting = visit.id;
+    if (!may(visit)) continue;
+    const got = await main.step(visit);
+    if (!got) break;
+    take(got);
+  }
+  main.leave();
   if (unheard()) return { seen: [] };
-  if (order.home) await home();
+  if (order.home) await main.home();
   delete ux.sifting;
   /* `cut`: the step that a window of the system cut off in the call before this one */
-  return { seen: seen.splice(0), url: tab.url(), cut };
+  return { seen: seen.splice(0), url: own.url(), cut, ...(alone ? { alone } : {}) };
 }

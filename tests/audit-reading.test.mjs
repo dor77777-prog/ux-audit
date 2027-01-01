@@ -212,3 +212,9 @@ test('under a conclusion the page counts who met it, so that nobody has to write
   const said = pageOf(run(t, { ...told(), scenarios: people, group: undefined }));
   assert.match(said, /נתקלו בזה: 1 מתוך 2 אנשים/);
 });
+
+test('each case that the report names is a line of the sheet, so that somebody holds it against the note', (t) => {
+  const { b, at } = run(t, told()), sheet = readFileSync(b.tool('sheet', at).trim().split('\n')[0], 'utf8');
+  assert.match(sheet, /U1\.cases\[1\]\.says: כך זה היה במקרה S1:2/);
+  assert.match(sheet, /U1\.cases\[1\][^\n]*\n[^\n]*S1:2/);
+});

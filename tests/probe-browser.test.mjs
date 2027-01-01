@@ -13,7 +13,7 @@ const test = (...args) => { count += 1; if (count % parts === part % parts) node
 
 const shop = product();
 const calls = [];
-let basket = 1;
+let basket = 1, trap = 'Rina';
 shop.more = (url, q, r, html, body) => {
   if (url.pathname === '/two') return html(`<form method="post" action="/two"><label>One <input name="a" value="x"></label><button>Save</button></form><form method="post" action="/two"><label>Two <input name="b" value="y"></label><button>Save</button></form>`);
   if (url.pathname === '/browser') return html(q.method === 'POST' ? '<p>Done</p>' : `<form method="post" action="/browser"><p><label>Count <input type="number" name="n" min="1" max="9" required></label></p><p><label>Word <input name="w" maxlength="5"></label></p><button>Save</button></form>`);
@@ -31,6 +31,11 @@ shop.more = (url, q, r, html, body) => {
     if (!f.name.trim()) return draw('Write a name', 422);
     if (!/^0\d\d-?\d{7}$/.test(f.phone)) return draw('A phone has ten digits', 422);
     basket = 0; r.writeHead(303, { location: '/thanks' }); r.end(); return true;
+  }
+  if (url.pathname === '/trap') {
+    /* two fields that no person sees: for a browser that fills in by itself, and for robots */
+    if (q.method === 'POST') { trap = Object.fromEntries(new URLSearchParams(body)).name; r.writeHead(303, { location: '/trap' }); r.end(); return true; }
+    return html(`<h1>Settings</h1><form method="post" action="/trap"><div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden"><input name="dummy_user" tabindex="-1"></div><p style="position:absolute;left:-5000px"><label>Web site <input name="site"></label></p><p><label>Name <input name="name" value="${trap.replace(/[&<"]/g, (x) => `&#${x.charCodeAt(0)};`)}"></label></p><button>Save</button></form>`);
   }
   if (url.pathname === '/thanks') return html('<h1>Thank you</h1>');
   if (url.pathname === '/draft') {
@@ -99,7 +104,7 @@ for (const [fault, rule] of [['breaks', 'Credit limit: broke'], ['turns', 'Credi
     assert.match(t.differs[0].picture, /^shots\/[\w-]+\.png$/);
     assert.ok(existsSync(join(hands.run, t.differs[0].picture)));
     assert.ok(t.differs[0].says.length > 20 && !t.differs[0].says.includes('\n'));
-    assert.match(out.split('\n')[0], new RegExp(`tables/probe-${m}-1\\.json`));
+    assert.equal(out.split('\n')[0], `probe 1 of ${m}: RUN/tables/probe-${m}-1.json`);
     assert.ok(t.differs[0].steps.length >= 3);
     assert.deepEqual(shop.customers[0], FIRST, 'and the record stands as it was');
   });
@@ -197,6 +202,14 @@ test('a password is never tried and never told, and it goes along with each send
   assert.ok(!readFileSync(join(hands.run, 'tables', `probe-${m}-1.json`), 'utf8').includes('Zq9'));
   assert.ok(shop.sent.length >= 4 && shop.sent.every((s) => s.includes('word=Zq9-hidden-55')), shop.sent.join('\n'));
   assert.ok(table(m).rows.every((r) => r.key === 'Name'));
+});
+
+test('a field that no person sees is no field: one in a box of one point, and one far outside the page', async () => {
+  const m = await come('/trap');
+  await all(m, '--most', '4');
+  const t = table(m);
+  assert.deepEqual([...new Set([...t.differs, ...t.look].map((d) => d.key))].filter((key) => /dummy|site/i.test(key)), []);
+  assert.doesNotMatch(JSON.stringify(t), /dummy_user|Web site/);
 });
 
 test('a page that asks before it is left half filled does not hold it', async () => {

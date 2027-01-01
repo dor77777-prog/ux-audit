@@ -19,9 +19,9 @@ function wasThere(run, row) {
 /**
  * Writes down what one browser has to say, and returns how things stand now at each of its addresses. `written` holds the names of the lines that were
  * written already: a line whose answer was lost on the way is said again, and stands once. `no`: the acts that may not go out. Two people who save at the
- * same moment both saw that nothing was made yet; here one of them comes first.
+ * same moment both saw that nothing was made yet; here one of them comes first. `open`: what was for trying when this browser came in (standing).
  */
-export async function keep({ run, member, origins, window, eyes }, { rows = [], read = [] }, written = new Set(lines(madeFile(run)).map((row) => row.k))) {
+export async function keep({ run, member, origins, window, eyes, open }, { rows = [], read = [] }, written = new Set(lines(madeFile(run)).map((row) => row.k))) {
   const no = [];
   const isSecond = ({ went, made, origin }) => !!went && !!made && !!levelOf(run, origin).waits?.includes(made);
   const work = () => {
@@ -32,7 +32,7 @@ export async function keep({ run, member, origins, window, eyes }, { rows = [], 
       append(madeFile(run), { ...((row.made || row.answers) && wasThere(run, row) ? { ...row, id: null, also: [] } : row), by: member, at: new Date().toISOString() });
       if (row.k) written.add(row.k);
     }
-    return { places: standing(run, origins, { window, eyes }), no };
+    return { places: standing(run, origins, { window, eyes, open }), no };
   };
   const until = Date.now() + 12000;
   return rows.length ? withLock(`book-${createHash('sha1').update(resolve(run)).digest('hex').slice(0, 8)}`, work, () => until - Date.now()) : work();

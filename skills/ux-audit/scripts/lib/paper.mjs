@@ -1,9 +1,9 @@
 // A paper that somebody would bring to a product: a card, a letter, a bill, a form or a photograph, of nobody and of no body, with SAMPLE across it.
 // Drawn on this computer by the browser that the testers use, with nothing from a network; whole, or spoiled in the way that was asked.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { Problem, readJson, writeJson } from './base.mjs';
+import { Problem, readJson, takeAway, writeJson } from './base.mjs';
 import { alone } from './lock.mjs';
 import { lockedPdf } from './locked.mjs';
 import { crc } from './person/png.mjs';
@@ -96,7 +96,7 @@ async function draw(shots) {
     return files.map((f) => readFileSync(f.file));
   } finally {
     await tool('close');
-    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    takeAway(work);
   }
 }
 

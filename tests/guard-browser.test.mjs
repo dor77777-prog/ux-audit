@@ -1,7 +1,7 @@
 // One way in a real browser, on small pages that this file serves in two versions: how it was, and how it is now.
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -63,7 +63,7 @@ async function place() {
 after(() => { for (const s of servers) { s.closeAllConnections(); s.close(); } rmSync(base, { recursive: true, force: true, maxRetries: 5 }); });
 
 let runs = 0;
-const newRun = () => { const run = path.join(base, `run ${runs += 1}`); mkdirSync(run); return run; };
+const newRun = () => { const run = path.join(base, `run ${runs += 1}`); mkdirSync(run); writeFileSync(path.join(run, 'run.json'), '{}'); return run; };
 const open = (where, more = {}) => ({ act: 'open', path: where, origin: 'http://localhost:4600', origins: ['http://localhost:4600'], device: 'phone', hands: 'both', zoom: 100, ...more });
 const way = (where, ...steps) => ({ id: 's1', chain: 's1', steps: [open(where), ...steps.map((s) => ({ job: 'one', ...s }))] });
 const walk = (here, w, which, more = {}) => walkWay({ way: w, origins: [here[which]], run: newRun(), ...more });

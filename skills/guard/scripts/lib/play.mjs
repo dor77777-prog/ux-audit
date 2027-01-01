@@ -7,6 +7,7 @@ import { homeOf, rootOf, settingsOf } from '../../../ux-audit/scripts/lib/places
 import { isHere, levelOf, placesOf } from '../../../ux-audit/scripts/lib/real.mjs';
 import { runsOf } from '../../../ux-audit/scripts/lib/runs.mjs';
 import { firstServed, updatedSince } from '../../../ux-audit/scripts/lib/served.mjs';
+import { realIn } from '../../../ux-audit/scripts/lib/word.mjs';
 import { businessOf, roundIn, sampleFor, stayingAt } from './living.mjs';
 import { beforeLeaving, deskOf, leave, takePicture } from './rounds.mjs';
 import { answersOf, cameBy, compare, markOf, openedBy, problemsOf, waysOf } from './steps.mjs';
@@ -34,7 +35,7 @@ function placesFor(home, origins) {
   const runs = runsOf(home).reverse(), places = {}, [stays] = stayingAt(home, origins);
   if (stays) throw new Problem(`${stays.address} is an address that real people use, and a business of the check, "${stays.name}", stays open there. A round is played only inside it, and says so: "business": "${stays.name}"`);
   for (const origin of origins) {
-    const run = runs.find((r) => placesOf(r.folder)[origin])?.folder, level = run ? levelOf(run, origin).level : isHere(origin) ? 'trial' : 'look';
+    const run = runs.find((r) => placesOf(r.folder)[origin])?.folder, level = run ? levelOf(run, origin).level : isHere(origin) && !realIn(home, origin) ? 'trial' : 'look';
     if (level !== 'trial') throw new Problem(`${origin} is an address that real people use, until somebody said otherwise: a round saves, approves and closes, and nothing of that is done there. If it surely is a place for trying, the person says so, and it is written down first: audit.mjs place ${origin} --is trial --says "who said so, and where it stands". In a living system a round is played inside a business of the check that the person left open after a check (audit.mjs space keep), and its steps name it: "business": "…"`);
     if (run) places[origin] = placesOf(run)[origin];
   }

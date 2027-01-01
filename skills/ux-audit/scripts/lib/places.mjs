@@ -5,19 +5,23 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { Problem, readJson, writeJson } from './base.mjs';
 import { alone } from './lock.mjs';
+import { isIn, LEFT_BEHIND, members, sleepers } from './person/store.mjs';
 import { git } from './programs.mjs';
 
-const OURS = ['project.md', 'ledger.json', 'people.json', 'settings.json', 'map.json', 'runs', 'states', 'rounds', 'spaces'];
+const OURS = ['project.md', 'ledger.json', 'people.json', 'settings.json', 'map.json', 'places.json', 'runs', 'states', 'rounds', 'spaces', 'walked.json'];
 const LEAVINGS = /^(\.DS_Store|Thumbs\.db|desktop\.ini|\.lock.*)$/;
 
-const whole = (folder) => {
-  const full = path.resolve(folder.replace(/^~(?=$|[\\/])/, homedir()));
+/** As the disk has it: links, the short names of Windows, the case of the letters. Of a folder that is not there yet, what stands above it is taken so. */
+const asKept = (full) => {
   try {
-    return realpathSync.native(full); // also the case of the letters, as the disk has it: one folder, one home
+    return realpathSync.native(full);
   } catch {
-    return full;
+    const above = path.dirname(full);
+    return above === full ? full : path.join(asKept(above), path.basename(full));
   }
 };
+// one folder, one home: also a path that was told before the folder was made is the one that is told after
+const whole = (folder) => asKept(path.resolve(folder.replace(/^~(?=$|[\\/])/, homedir())));
 
 /** The project's own folder. A worktree of git, and a folder inside a project, belong to the project they came from. */
 export function rootOf(folder) {
@@ -54,6 +58,7 @@ export function moveHome(root, folder) {
     if (existsSync(old)) {
       if (OURS.some((name) => existsSync(path.join(place, name)))) throw new Problem(`${place} holds audits already, and so does ${old}: join them by hand`);
       alone(old, () => {
+        nobodyIn(old);
         mkdirSync(place, { recursive: true });
         for (const name of OURS) if (existsSync(path.join(old, name))) carry(path.join(old, name), path.join(place, name));
       });
@@ -61,6 +66,13 @@ export function moveHome(root, folder) {
   }
   alone(shelf(), () => writeJson(placesFile(), { ...readJson(placesFile(), {}), [root]: place }));
   return place;
+}
+
+/** Whoever is in asks run.json before each act what the place is. It would move away under them, so they leave first: also who sleeps, and would wake there. */
+function nobodyIn(home) {
+  const runs = path.join(asKept(home), 'runs') + path.sep;
+  const here = [...members().filter(isIn), ...sleepers().filter((m) => Date.now() - m.moved < LEFT_BEHIND)].filter((m) => `${asKept(m.run)}${path.sep}`.startsWith(runs));
+  if (here.length) throw new Problem([`${here.map((m) => `${m.member} ${m.asleep ? 'sleeps' : 'is in'}`).join(', ')}, in a run that would move: what was said of the places moves with it, and nobody of the check would find it. Nothing was moved. First:`, ...here.map((m) => `  person.mjs close ${m.member} --run "${m.run}"`)].join('\n'));
 }
 
 function carry(from, to) {

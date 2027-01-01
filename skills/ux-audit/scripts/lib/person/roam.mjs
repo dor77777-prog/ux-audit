@@ -1,7 +1,10 @@
 // `roam`: by itself, over every page that a signed-in member can reach by links. It opens and never presses.
 import { chmodSync, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { noteActs } from './acts.mjs';
 import { DEVICES, UsageError } from './args.mjs';
+import { controlsHere } from './controls.mjs';
+import { hideSecret } from './page.mjs';
 import { leave, lookPage, visit, visits } from './roam-page.mjs';
 import { actsOf, addressOf, beside, findings, group, keyOf, kindOf, nextOf, shape, table } from './signs.mjs';
 import { folder, lines as logLines, home, lastOf, readJson, writeJson } from './store.mjs';
@@ -74,7 +77,7 @@ export async function roam(who, o, ask) {
       if (!batch.length) break;
       mkdirSync(temp, { recursive: true });
       const heldBefore = logLines(doorLog).length;
-      const answer = await ask(visits, { urls: batch.map((b) => b.url), sizes, lasts: Math.min(15_000, left() - REST), shot: join(temp, 'page') }, { visit, lookPage });
+      const answer = await ask(visits, { urls: batch.map((b) => b.url), sizes, lasts: Math.min(15_000, left() - REST), shot: join(temp, 'page') }, { visit, lookPage, controlsHere, hideSecret });
       const held = logLines(doorLog).length - heldBefore;
       if (!answer) {
         await ask(leave);
@@ -94,6 +97,7 @@ export async function roam(who, o, ask) {
         const url = addressOf(got.url);
         if (!who.origins.includes(new URL(url).origin)) { done.add(next.url); continue; }
         if (url !== next.url) { state.known[next.url] = next.url; done.add(next.url); if (done.has(url)) continue; }
+        noteActs(who, { controls: got.controls ?? undefined });
         const [first] = got.looks;
         const signIn = url !== next.url && first.password && !state.pages[0]?.password;
         asked = signIn ? asked + 1 : 0;

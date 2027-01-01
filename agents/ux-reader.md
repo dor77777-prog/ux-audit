@@ -30,10 +30,11 @@ Under each finding stand the notes that were joined into it, and here is where t
 | | |
 | --- | --- |
 | `gone` | after this `fix` and nothing else, what the note complains of is no more |
-| `told` | it stays, and whoever reads this finding knows of it |
+| `told` | it stays, and whoever reads this finding knows of it: its sentences or its `cases` name this place and this act, and not only "others too" |
 | `U7` | it stays, and that other finding tells of it: look, and do not suppose |
 | `lost` | none of these. Then it has a row in `passes_by` too |
 
+Each line of `cases` stands beside the note that it is made of. Does it say the same place, the same act and the same end? A case that is wider than its note, or tells of another one, is a line that does not stand (`more` or `nowhere`).
 Speaking of the same screen, the same button or the same person is not yet the same trouble. What is lost is mostly the second half of a thing: the finding tells that something is refused without a reason, and the note that nobody can take it back; the finding speaks of what one role does not see, and the note of another role; the finding is about one record, and the note about how it is when there are many, or a week later. No word is given by the heading of a note alone.
 
 Then every reason in what was left out: does it answer the note? "Decided", "known" and "did not come back" do, when they say where or by whom. "Small", "an idea", or a reason that speaks of something else, does not, when the note tells of a person who was held up or told what is not so. That is `thin`.

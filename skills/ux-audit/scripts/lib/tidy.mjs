@@ -11,7 +11,7 @@ import { keepWays, storedWays } from './ways.mjs';
 const waits = (run) => (waitingToGo(run).length ? `records that the check made wait to be removed: audit.mjs made list ${path.basename(run)}` : waitsOfSpaces(run)[0] ?? '');
 
 /** What a later run, a later reader and the page made again need. Copies of the project, saved entries, logs and drafts are none of it. */
-const STAYS = ['audit.json', 'cards', 'cast.json', 'circles.json', 'files', 'map.json', 'made.jsonl', 'plan.md', 'report.html', 'results', 'run.json', 'served.jsonl', 'shots', 'tables', 'ways'];
+const STAYS = ['acts', 'acts.json', 'audit.json', 'cards', 'cast.json', 'circles.json', 'clock.json', 'clock.json.seen', 'files', 'given.json', 'made.jsonl', 'map.json', 'plan.md', 'report.html', 'results', 'routes.json', 'run.json', 'served.jsonl', 'shots', 'story', 'tables', 'ways'];
 
 const megabytes = (bytes) => Math.round(bytes / 1024 / 1024);
 
@@ -43,7 +43,9 @@ export function leavingsOf(run) {
     if (!existsSync(folder) || !lstatSync(folder).isDirectory()) return [];
     return readdirSync(folder).filter((name) => !shown.has(`${kind}/${name}`) && !(kind === 'files' && said.includes(`files/${name}`))).map((name) => path.join(folder, name));
   });
-  return [...rest, ...unseen].map((at) => [at, sizeOf(at)]);
+  /* all that the pages said at each step of the routes: the table has what came of it */
+  const steps = [path.join(run, 'tables', 'walk-moments.jsonl')].filter((at) => existsSync(at));
+  return [...rest, ...unseen, ...steps].map((at) => [at, sizeOf(at)]);
 }
 
 export const heavyOf = (runs) => megabytes(runs.reduce((all, run) => all + leavingsOf(run).reduce((sum, [, size]) => sum + size, 0), 0));
