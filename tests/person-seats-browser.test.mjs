@@ -290,11 +290,11 @@ test('nothing that stays open stands in the folder from which it was opened', as
   assert.equal(said.code, 0, said.out);
   const who = s.member('dana', s.A), there = [who.doorPid, who.browserPid].map(standsIn);
   // the folder and whatever is beneath it: on Windows none of them could be renamed or removed while somebody is in
-  for (const at of there.filter(Boolean)) assert.ok(!at.startsWith(realpathSync(project)), at);
+  for (const at of there.filter(Boolean)) assert.ok(!at.startsWith(realpathSync.native(project)), at);
   // and it keeps to the same home, although that was named from the folder of the command
   if (process.platform !== 'win32') {
     const told = /UX_AUDIT_PERSON_HOME=(.*?)(?= [A-Za-z_]\w*=|$)/m.exec(execFileSync('ps', ['eww', '-o', 'command=', '-p', String(who.doorPid)], { encoding: 'utf8' }))[1];
-    assert.equal(realpathSync(resolve(s.home, told)), realpathSync(s.home), told);
+    assert.equal(realpathSync.native(resolve(s.home, told)), realpathSync.native(s.home), told);
     assert.ok(isAbsolute(told), told);
   }
   renameSync(project, `${project} of yesterday`);

@@ -14,7 +14,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: [20, 24]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # about a hundred minutes on a small Mac or Windows; a file that hangs is stopped long before, after 25 (tests/all.mjs)
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

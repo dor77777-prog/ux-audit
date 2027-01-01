@@ -1,6 +1,6 @@
 {
   "name": "ux-audit",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "description": "Simulated people try your product, role by role, and you get a report. For Claude Code.",
   "type": "module",
   "private": true,

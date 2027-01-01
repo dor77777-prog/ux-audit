@@ -1,5 +1,9 @@
 # What changed
 
+## 3.3.1, 2027-01-01
+
+Only the package's own tests are mended: two of them failed on Windows, where one folder has two spellings, and the public run gets more time. Nothing changes in how a check works.
+
 ## 3.3.0, 2027-01-01
 
 Follows one case for weeks of its life, tries many orders of steps with it, goes over every place a second time, and says each case of a fault by its name

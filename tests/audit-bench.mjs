@@ -25,7 +25,8 @@ export const nameHere = (name) => (process.platform === 'win32' ? name.trimEnd()
 
 /** A folder with a project in it, whose name ends with a space, and a home for its audits. */
 export function bench(t, { name = 'my app ' } = {}) {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ux-audit-test-')));
+  // as the tool itself spells it: on Windows the folder for what is temporary may be told by its short name (RUNNER~1)
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'ux-audit-test-')));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const project = path.join(root, nameHere(name)), home = path.join(root, 'audits');
   mkdirSync(project);
