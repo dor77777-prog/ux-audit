@@ -100,6 +100,11 @@ test('whoever has a shell of their own is told that nothing is stopped by its na
 
 /** Every line of a page is paid for each time it is read, so whoever wants more takes something out. In bytes. */
 const LONGEST = { 'SKILL.md': 18800, 'circles.md': 7600, 'connect.md': 7200, 'own-business.md': 11150, 'people.md': 6100, 'real.md': 11900, 'testers.md': 12600 };
+/* without it each agent thinks as hard as the conversation that started it: a person who keeps their own at the highest pays for that in seventy agents, and nobody measured what it brings */
+test('whoever works in an audit thinks as hard as it was measured, and not as hard as the conversation that began it', () => {
+  for (const file of [...readdirSync(AGENTS).filter((f) => f.endsWith('.md')).map((f) => path.join(AGENTS, f)), path.join(SKILL, 'SKILL.md')]) assert.match(readFileSync(file, 'utf8').split(/^---$/m)[1], /^effort: medium$/m, path.basename(file));
+});
+
 test('a page does not grow by itself, and what a living system alone needs stands in its own page', () => {
   const of = (name) => pages.find((p) => path.basename(p) === name);
   for (const [name, most] of Object.entries(LONGEST)) {

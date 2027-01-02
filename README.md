@@ -66,7 +66,7 @@ It can check what people already work with: a shop that sells, a system with cus
 
 ## On which models
 
-You choose: `/ux-audit full, the people on sonnet and the checkers on opus`, or in your own words. Four choices are ready: `strong` (the strong model for everybody who checks, which is how the quality was measured), `mixed` (people on several models, in one group too), `light` (cheaper), or one model for all. The choice is kept for the project, and the report says who ran on what. These are Claude's own models.
+You choose: `/ux-audit full, the people on sonnet and the checkers on opus`, or in your own words. Four choices are ready: `strong` (the strong model for everybody who checks, which is how the quality was measured), `mixed` (people on several models, in one group too), `light` (cheaper), or one model for all. The choice is kept for the project, and the report says who ran on what. These are Claude's own models. Everybody in a check thinks at the effort at which it was measured (`medium`), also where your own conversation works at a higher one, so your setting makes a check neither slower nor dearer.
 
 ## When
 

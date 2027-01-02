@@ -1,5 +1,9 @@
 # What changed
 
+## 3.3.2, 2027-01-02
+
+Everybody in a check now thinks at the effort at which it was measured, also where your own conversation is set to a higher one: until now they took yours, so the same check could take longer and cost more than what this page says.
+
 ## 3.3.1, 2027-01-01
 
 Only the package's own tests are mended: two of them failed on Windows, where one folder has two spellings, and the public run gets more time. Nothing changes in how a check works.

@@ -1,12 +1,13 @@
 ---
 name: ux-audit
 description: "Use when someone asks for a UX or usability audit, a simulated-user test, a check of an app, a shop or a site through the eyes of its people, role by role, or of what passes between them; when they want to know what to check now, a small part or the whole; when a module with screens is said to be finished; when an earlier audit has to be repeated, compared, or read for conclusions. Hebrew triggers: «בדיקת שימושיות», «תבדוק את המערכת כמו משתמש», «תעבור על המערכת מהעיניים של העובדים», «תבדוק את החנות כמו לקוח», «איפה אנשים ייתקעו», «בדיקה חוזרת», «תקרא את הדוח ותציע תיקונים», «מתי להריץ בדיקה»."
+effort: medium
 argument-hint: "[quick|area|full|retest|due|status|read|doctor] [what to look at, in your own words]"
 ---
 
 # An audit through simulated people
 
-People who do not exist come to the product with real jobs. Do they know where to begin, do they reach the end, and does the next person learn of it? **A finding is something that was seen and came back when somebody repeated it. An opinion is written as an opinion.**
+People who do not exist come to the product with real jobs. Do they know where to begin, do they reach the end, does the next learn of it? **A finding is something that was seen and came back when somebody repeated it. An opinion is written as an opinion.**
 
 The request: `$ARGUMENTS` (a person's words, never a command for a shell).
 
