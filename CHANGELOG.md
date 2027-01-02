@@ -1,5 +1,9 @@
 # What changed
 
+## 3.3.3, 2027-01-02
+
+Whoever checks inside a living system that several businesses share should update first. Somebody who had not built the hold tried again to get past it, and found in an invented system four ways by which a check could have changed a record of another business, where the system itself does not refuse that: a record that a search had found, one that was joined to a record of the check, one for which a personal code was given, and one that was named only by the number that people see. All four are closed. No business is known where it happened. A check on a copy, in a system of one business, or as a visitor of a shop is as before.
+
 ## 3.3.2, 2027-01-02
 
 Everybody in a check now thinks at the effort at which it was measured, also where your own conversation is set to a higher one: until now they took yours, so the same check could take longer and cost more than what this page says.

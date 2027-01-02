@@ -1016,9 +1016,13 @@ export function judge(asked, place) {
     const isPlain = (e, words, end) => DAY.test(e.v) || AMOUNT.test(end) || WHEN.test(end) || COUNTS.test(end) || (ABOUT.test(end) && end !== 'code') || DESCRIBES.test(end) || (words.length > 0 && OFLIST.test(end));
     /* a column is called by a word as well: columnId: "done" */
     const isKey = (v, kind) => /^[a-z][a-z_-]{0,30}$/i.test(v) && !at(sp.locked, v) && !isBiz(kind) && !serious(kind) && !isPerson(norm(kind));
+    const doubtOf = (v) => (long(v) && !at(sp.shown, v) ? (at(sp.unsure, v) ?? []).find((k) => k && serious(k)) : undefined);
     const refOf = (e) => {
       const words = wordsOf(e.name).map(one).filter((w, i, all1) => all1.length < 2 || !/^(eq|in)$/.test(w)), end = words.at(-1) ?? '', named1 = fieldOf(e.name).kind;
       if (/^(0|-\d+|new|(new|tmp|temp|temporary|draft|local|optimistic)[-_]?[\w-]*)$/i.test(e.v)) return null;
+      /* { keepId, removeId }, { sourceId }: the name says no kind, or another one. A long number that was shown here as work or somebody of whom nothing says whose they are is that one */
+      const shownAs = doubtOf(e.v);
+      if (shownAs && !(named1 && fits(shownAs, named1))) return { ...e, kind: shownAs };
       if (e.isId) { const kind = named1 || wayKind((e.way ?? []).slice(0, -1)) || (e.asked && !inPath.length ? target : '') || target; return OFLIST.test(endOf(kind)) || DESCRIBES.test(endOf(kind)) || isKey(e.v, kind) ? null : { ...e, kind, unnamed: !named1 && !wayKind((e.way ?? []).slice(0, -1)), target: !named1 && !wayKind((e.way ?? []).slice(0, -1)) || same(norm(kind), norm(target)) }; }
       if (e.who) return null;
       if (e.listed && !(end !== 'order' && isPlain(e, words, end))) return { ...e, kind: isNoun(named1) && end !== 'order' ? named1 : '' };
@@ -1044,7 +1048,9 @@ export function judge(asked, place) {
     /* and { id: { _eq: 17 } } that is written into a GraphQL text itself */
     const asksWhere = isGraph ? [json].flat().map((op) => String(op?.query ?? '')).join(' ') : '';
     const inWhere = [...asksWhere.matchAll(/(\w+)\s*:\s*\{\s*_?(?:eq|equals|in)\s*:\s*(\[[^\]]*\]|"[^"]*"|[\w-]+)/g)].filter(([, name]) => fieldOf(name).isId).map(([, name, v]) => { const kind = fieldOf(name).kind; return { name, v: v.replace(/[[\]"\s]/g, ''), kind: kind || target, target: !kind || same(norm(kind), norm(target)), way: ['where', name] }; });
-    const refs = [...pathRefs, ...sentIds.map(refOf).filter(Boolean), ...inWhere, ...kinded].flatMap(apart);
+    /* and several in one value: { orders: "…,…" }, "order:…", "/orders/…" */
+    const joined1 = leaves.filter((l) => typeof l.value === 'string' && l.value.length < 5000 && /[,;|:/]/.test(l.value) && !/\s/.test(l.value)).flatMap((l) => l.value.split(/[,;|:/]/).filter((v) => doubtOf(v)).map((v) => ({ name: l.name, v, kind: doubtOf(v), way: l.way })));
+    const refs = [...pathRefs, ...sentIds.map(refOf).filter(Boolean), ...inWhere, ...kinded, ...joined1].flatMap(apart);
     /* THE PLACE OF A FILE is an address as well: "garage/3/calls/700/card.pdf" in `key`, in `path` or in the name of the file. The folder of a business and the folder of a record are asked like the
        numbers of any address. They only hold: a place in a store proves nothing of what the request is on */
     const placesIn = (text) => {
@@ -1123,9 +1129,33 @@ export function judge(asked, place) {
     }
     if (sp.tries && door === 'in') return tell(false, 'tries');
     if (strays.length && !opening && door !== 'out') return tell(false, 'another');
+    /* A CODE THAT DOES SOMETHING TO A RECORD (`otp/verify { orderId, otp }` hands it over) is an act on it: whoever is in gives one only for what is surely ours, and none that pays */
+    if (plainly.go && plainly.kind === 'entry' && door === 'in' && sp.in) {
+      const isAsked0 = (l) => /^(challenge|request|verification|attempt|transaction|otp|code)( ?id| token| ref)$/.test(wordsOf(l.name).map(one).join(' '));
+      const on = refs.filter((r) => serious(r.kind) && !isBiz(r.kind) && !isPerson(norm(r.kind)) && !some(r.kind, STAFF) && !/^(session|request)$/.test(endOf(r.kind)) && !leaves.some((l) => isAsked0(l) && String(l.value) === r.v)), off = on.filter((r) => !stands(sp.shown, r.v, r.kind) || (stands(sp.unsure, r.v, r.kind) && !at(sp.shown, r.v)?.some((k) => k && fits(k, r.kind))));
+      if (on.length && sp.stopped) return tell(false, 'stopped');
+      if (off.length) return tell(false, off.every((r) => stands(sp.unsure, r.v, r.kind)) ? 'unsure' : 'unshown');
+      if (leaves.some((l) => /^(purpose|reason|action|scope|for|kind|type)$/i.test(l.name) && wordsOf(String(l.value ?? '')).map(one).some((w) => /^(pay|payment|charge|checkout|purchase|transfer|withdraw|withdrawal|payout|refund)$/.test(w)))) return tell(false, 'pay');
+      /* nor one that closes or erases what it does not name */
+      if (!on.length && leaves.some((l) => /^(purpose|reason|action|scope|for|kind|type)$/i.test(l.name) && wordsOf(String(l.value ?? '')).map(one).some((w) => /^(close|delete|remove|erase|cancel|terminate|deactivate|disable|destroy|wipe|reset|transfer)$/.test(w)))) return tell(false, 'system');
+    }
     if (plainly.go && ['read', 'entry'].includes(plainly.kind)) return known ? tell(false, 'another') : older ? tell(false, 'older') : tell(true, plainly.kind);
     if (door === 'out' && !numbers.length) return tell(true, 'entry');
     if (plainly.kind === 'counts') return tell(false, 'counts');
+
+    /* `{ barcode: 1042 }`, `{ number }`: an act on work that says which one by nothing but the number that people see. Each business may count from one, so it goes only where that number was shown here as ours */
+    const actOf = wordsOf(nameOf(parts.at(-1) ?? '')).map(one), isPart0 = /^(note|comment|remark|photo|picture|image|file|attachment|line|item|step)$/.test(actOf.at(-1) ?? ''), isNew0 = !isNumber(parts.at(-1) ?? '') && (/^(open|create|add|new|insert|register|book)$/.test(actOf[0] ?? '') || (actOf.length === 1 && many(wordsOf(nameOf(parts.at(-1) ?? ''))[0])));
+    const isOnlyNumber = (l) => {
+      const v = String(l.value ?? '').trim().replace(/^eq\./, ''), short1 = v.replace(/^[^\d]+/, ''), kindsOf = (map, x) => (at(map, x) ?? []).filter((k) => k && serious(k)), isOne = (x) => (at(sp.shown, x) ?? []).some((k) => !k || !target || same(endOf(k), endOf(target)) || (isPart0 && serious(k)));
+      if (!/^\p{L}{0,8}[ #№/-]{0,2}\d[\d/-]{0,11}[a-z]?$/iu.test(v) || DAY.test(v) || isOne(v) || isOne(short1)) return false;
+      const w = wordsOf(l.name).map(one), says = w.every((x) => /^(reference|ref|no|num|nr|number|docket|record|doc|document|barcode|qr|scan|scanned|slip|ticket|tag|folio|serial|identifier|code|key|internal|display|public|short|מספר)$/.test(x));
+      /* the number under which a doubtful one was shown here, under whatever name it goes, also for something new that is tied to it */
+      if (!COUNTS.test(w.at(-1) ?? '') && !AMOUNT.test(w.at(-1) ?? '') && [v, short1].some((x) => x.length > 2 && !at(sp.shown, x) && (kindsOf(sp.unsure, x).length || kindsOf(sp.locked, x).length)) && !fieldOf(l.name).isId) return true;
+      /* a day, a shelf and a house have numbers of their own: it is which one only of work and of people */
+      const isWork0 = !target || norm(target).split(' ').every((x) => /^(get|find|search|lookup|query|scan|and|or|then)$/.test(x) || CHANGES.test(x)) || /^(work|scan)$/.test(endOf(target)) || (serious(target) && !/^(profile|contact|by)$/.test(endOf(target))) || [sp.unsure, sp.locked].some((map) => Object.values(map ?? {}).flat().some((k) => k && same(norm(k), norm(target))));
+      return says && isWork0 && (!isNew0 || isPart0);
+    };
+    const isLooking = actOf.some((w) => /^(search|find|lookup|filter|query)$/.test(w)) && !actOf.some((w) => CHANGES.test(w)), isWhich0 = (l) => !reading && !isLooking && isOnlyNumber(l) && ![...refs, ...placed].some((r) => isOwn(r.v) || stands(sp.shown, r.v, r.kind));
 
     const strange = leaves.filter((l) => {
       if (!strangerIn(l) || / serial $/.test(line(wordsOf(l.name).map(one).filter((w) => !/^(no|number|num|code)$/.test(w))))) return false;
@@ -1159,6 +1189,7 @@ export function judge(asked, place) {
     }
     if (sp.stopped) return tell(false, 'stopped');
     if (opening) return tell(false, 'again');
+    if (leaves.some(isWhich0)) return tell(false, 'unshown');
 
     /* somebody who is in does not sign up once more, by whatever address */
     if (signsUp) return tell(false, 'again');
@@ -1179,7 +1210,7 @@ export function judge(asked, place) {
     /* one that was given is closed by whoever gave it, and so is its plan */
     if (sp.given) {
       const biz = (kind) => isBiz(kind) || /^(garage|business|tenant|org|organi[sz]ation|workspace|company|clinic|shop|store|school|franchise|studio|gym|salon|account|me)$/.test(endOf(kind)), at1 = plainParts.at(-1) ?? '';
-      const ends = /^(close|deactivate|disable|terminate|cancel|suspend|archive|shut|freeze|erase|delete|remove|destroy|leave|wipe|purge|reset|transfer)$/, itself = biz(target) && (biz(kindIn(at1)) || isGraph || DOES.test(at1.toLowerCase()) || ends.test(at1.toLowerCase()));
+      const ends = /^(close|deactivate|disable|terminate|cancel|suspend|archive|shut|freeze|erase|delete|remove|destroy|leave|wipe|purge|reset|transfer)$/, itself = biz(target) && (biz(kindIn(at1)) || toldActs.some((a1) => biz(kindIn(a1))) || isGraph || DOES.test(at1.toLowerCase()) || ends.test(at1.toLowerCase()));
       if (endsPlan || (itself && (erases || says1(ends) || leaves.some((l) => /^(is )?(active|enabled|disabled|statu|status|state|closed|suspended|archived|deleted|frozen)( at)?$/.test(wordsOf(l.name).map(one).join(' ')))))) return tell(false, 'given');
     }
     if (endsPlan) return isAllowed && !sp.unwatched ? tell(true, 'space') : tell(false, really ? 'pay' : 'system');
@@ -1225,7 +1256,7 @@ export function judge(asked, place) {
     const asksBy = /\bwhere\s*:\s*\{/.test(asksWhere) || leaves.some((l) => isWhere(l.way.slice(0, -1)));
     const says2 = refs.some((r) => (!isBiz(r.kind) || isBiz(target)) && (!asksBy || r.inPath || isWhere(r.way)));
     const listed1 = doing.map((d) => wordsOf(nameOf(d))).findLast((w) => kindIn(w.join(' '))) ?? [], isList1 = listed1.some((w) => many(w)) && (isNoun(target) && !/^(setting|preference|hour|permission|detail|option)$/.test(endOf(target)));
-    if (!quiet && !isAllowed && changes && !inOne && (flags || negates || (verbs.some((w) => /^(all|every|everything)$/.test(w))) || (!says2 && (sweeps || isList1 || verbs.includes('bulk'))))) return tell(false, 'many');
+    if (!quiet && !isAllowed && changes && !inOne && (flags || negates || (verbs.some((w) => /^(all|every|everything)$/.test(w))) || (!says2 && (sweeps || isList1 || verbs.includes('bulk') || (erases && !target && !refs.length && !leaves.some((l) => isOn(l.value))))))) return tell(false, 'many');
 
     /* A LIST THAT ALL SHARE may be pointed at, and is not changed. A list of the world is taken for one before anybody was shown it */
     const WORLD = /(^| )(city|town|country|street|currency|language|locale|time ?zone|holiday|bank|maker|manufacturer)$/;
@@ -1398,7 +1429,12 @@ export function judge(asked, place) {
       }
 
       /* WHAT EACH NUMBER IS */
-      const rows = [], ownNow = (v) => isOwn(v) || got.own.some(([, o]) => o === String(v)), makes1 = plainly.kind !== 'read' && makes, UNIT = (kind) => INSIDE.test(endOf(kind)) && !isBusiness(kind), FREE = /^(hour|setting|preference|option|permission|day|schedule|counter|sequence|profile|page|layout|widget|dashboard|view|column|notification|session|device|token|account)$/;
+      const rows = [], ownNow = (v) => isOwn(v) || got.own.some(([, o]) => o === String(v)), /* what an answer shows was made by the act only where the act is called by making (`open_order`, `orders`). One that looks for something, takes the next one or does something else to it (`search_orders`, `price_order`) made nothing of it */
+        acted = (isGraph ? wordsOf(written[0] ?? '') : toldActs.length ? wordsOf(toldActs[0]) : wordsOf(nameOf(plainParts.at(-1) ?? ''))).map(one), ASKS = /^(get|list|fetch|find|search|count|query|lookup|browse)$/, MAKING = /^(open|create|add|new|insert|register|start|book|make|save|store|submit|duplicate|copy|clone|import|schedule|issue|generate|draft|post|put|upsert|plan|record|log|build|split|convert|write|set|place|invite|upload|attach|quick|sign|begin|onboard|intake|walk|request|enroll|admit|הוסף|צור|פתח|חדש|חדשה)$/,
+        /* `receive_order { title, customerName }`: it came in, and what is said of it are two things that the check wrote */
+        brings = acted.some((w) => /^(receive|take|check|checkin|pickup|collect|accept|arrive|repeat|commit|sync)$/.test(w)) && new Set(leaves.filter((l) => typeof l.value === 'string' && wrote(l.value) && !wordsOf(l.name).some((w) => STAFF.test(one(w)))).map((l) => l.value.trim().toLowerCase())).size > 1,
+        seeks = acted.some((w) => ASKS.test(w) || /^(scan|next|last|current|previou|previous|by)$/.test(w)) || !(!acted.length || brings || !!asked.action || MAKING.test(acted[0]) || MAKING.test(acted.at(-1)) || acted.every((w, n) => names.has(w) || THING.test(w) || WORKS.test(w) || isPerson(w) || STAFF.test(w) || isBiz(w) || (n === acted.length - 1 && acted.length === 1) || /^(my|our|rest|api|item|line|part)$/.test(w))),
+        makes1 = plainly.kind !== 'read' && makes && !seeks, UNIT = (kind) => INSIDE.test(endOf(kind)) && !isBusiness(kind), FREE = /^(hour|setting|preference|option|permission|day|schedule|counter|sequence|profile|page|layout|widget|dashboard|view|column|notification|session|device|token|account)$/;
       const isAlias = (k, kind) => { const w = wordsOf(k).map(one), rest = w.slice(0, -1).join(' '); return /^(no|num|number|nr|ref|code|slug|handle|reference)$/.test(w.at(-1) ?? '') && (!rest || same(norm(rest), norm(kind))); };
       const TEXT = /(name|title|subject|description|note|text|comment|remark|address|plate|phone|mobile|mail|complaint|problem|label|message|content|children|summary|model|שם|כותרת|תיאור|הערה)s?$/i;
       const walk = (at1, kind, ctx, deep) => {
@@ -1580,8 +1616,9 @@ export function judge(asked, place) {
         if (cells) { contacts.push(...cells.flatMap(contactsIn)); texts.push(...cells); }
         const strange = contacts.filter((v) => !isNobodys(v)), times = [...timesOf(fields1, kind), ...(cells ?? []).map((c) => /^([^\d]{0,40}?)[-\s]*(\d{4}[-/.]\d\d?[-/.]\d\d?.*|\d\d?[-/.]\d\d?[-/.]\d{4}.*)$/.exec(c.trim())).filter((m) => m && (m[1].toLowerCase().match(/\p{L}+/gu) ?? []).every((w) => BORN.test(w) || /^(at|on|date|by|the|תאריך|ב|בתאריך|פתיחה|יצירה)$/.test(w))).map((m) => when(m[2])).filter(Boolean)];
         const foreign = biz.filter(([, id, name]) => (id !== null && !ownNow(id) && (ownKinds.size > 0 || got.own.length > 0)) || (id === null && !!name && !name.includes(NAME)) || (!!name && !name.includes(NAME) && !(id !== null && ownNow(id)))), ourBiz = biz.some(([, id, name]) => (id !== null && ownNow(id)) || (!!name && name.includes(NAME)));
-        const mine1 = makes1 && !got.failed && !!kind && (!row.listed || !row.many) && !row.bare && (same(norm(target), kind) || endOf(target) === endOf(kind)), nameStrange = names.length > 0 && !names.every(wrote) && !wrote(names.join(' '));
-        const strong = ourBiz || (got.session === 'ours' && !row.listed && !cells) || times.some(withOpening) || (mine1 && (!isWho || !nameStrange || times.some(justNow))) || (row.alone && makes1 && endOf(target) === endOf(kind));
+        /* { order, existing }: of two that come together nobody knows which was made, unless its words say so */
+        const isOne1 = new Set(rows.filter((x) => (x.bare ? x.alone : !x.listed || !x.many) && endOf(x.kind) === endOf(kind)).map((x) => x.id)).size < 2, mine1 = isOne1 && makes1 && !got.failed && !!kind && (!row.listed || !row.many) && !row.bare && (same(norm(target), kind) || endOf(target) === endOf(kind)), nameStrange = names.length > 0 && !names.every(wrote) && !wrote(names.join(' '));
+        const strong = ourBiz || (got.session === 'ours' && !row.listed && !cells) || times.some(withOpening) || (mine1 && (!isWho || !nameStrange || times.some(justNow))) || (row.alone && isOne1 && makes1 && endOf(target) === endOf(kind));
         return { biz, foreign, refs1, guests, strange, contacts, texts, names, nameStrange, older: times.some(isBefore), strong, isWho };
       };
       /* What only work has, also where nobody knows its name: somebody whom it is for, or a state that it goes through */
